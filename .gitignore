@@ -1,10 +1,18 @@
 # SQLite databases & runtime locks
+# Gerçek hekim/hasta verisi içerir (KVKK) — asla depoya eklenmemeli.
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/*.db-journal
 data/*.db.lock
 # Manual backups taken before running migrations locally
 data/*.db.*
+data/*.backup*
+# Otomatik/elle alınan yedekler (backup_service) ve WhatsApp oturum verisi
+data/backups/*
+!data/backups/.gitkeep
+data/*.sqlite*
+
 __pycache__/
 *.pyc
 
@@ -18,6 +26,8 @@ venv/
 # Test/coverage artifacts
 .coverage
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 output/
 tmp/
 instance/
