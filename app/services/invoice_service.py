@@ -66,7 +66,7 @@ def _normalize_item(item_data: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"Yüzde iskonto 100'ü aşamaz (girilen: {discount_value}).")
     if discount_type == "amount" and discount_value > unit_price * quantity:
         raise ValueError(
-            f"Tutar iskontosu ({discount_value:.2f} €) satır tutarını " f"({unit_price * quantity:.2f} €) aşamaz."
+            f"Tutar iskontosu ({discount_value:.2f} €) satır tutarını ({unit_price * quantity:.2f} €) aşamaz."
         )
 
     item_type_value = str(item_data.get("item_type", "treatment")).lower()
@@ -125,7 +125,7 @@ class InvoiceService:
             .limit(1)
         ).scalar_one_or_none()
         if rate is None:
-            raise ValueError(f"No exchange rate found for date {target_date}. " "Please add an exchange rate first.")
+            raise ValueError(f"No exchange rate found for date {target_date}. Please add an exchange rate first.")
         return rate.eur_to_try
 
     @staticmethod

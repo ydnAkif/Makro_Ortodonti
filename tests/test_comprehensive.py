@@ -807,7 +807,7 @@ def test_reports_aging_report(client, app):
                     {
                         "item_type": "treatment",
                         "treatment_id": 1,
-                        "description": f"Tedavi {i+1}",
+                        "description": f"Tedavi {i + 1}",
                         "quantity": 1,
                         "unit_price_eur": 200.00,
                     }
@@ -845,7 +845,7 @@ def test_party_work_order_totals_on_detail(client, app):
                     party_id=party_id,
                     work_date=date.today(),
                     apparatus_type="Aparey",
-                    patient_name=f"Hasta {i+1}",
+                    patient_name=f"Hasta {i + 1}",
                     apparatus_price=Decimal("300.00"),
                     extra_price=Decimal("0.00"),
                     total_price=Decimal("300.00"),

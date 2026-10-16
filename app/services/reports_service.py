@@ -54,7 +54,7 @@ def _resolve_rate(work_date: date, applied: Decimal | None) -> Decimal:
     if rate and rate > 0:
         return rate
     logger.warning(
-        "Kur bulunamadı, %s tarihli iş emri için 1:1 varsayılan kur kullanılıyor " "— rapor tutarları yanlış olabilir.",
+        "Kur bulunamadı, %s tarihli iş emri için 1:1 varsayılan kur kullanılıyor — rapor tutarları yanlış olabilir.",
         work_date,
     )
     return Decimal("1")

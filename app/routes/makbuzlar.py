@@ -22,7 +22,7 @@ STATUS_LABELS = {
 
 
 def _work_orders_for_period(party_id: int, year: int, month: int) -> list[WorkOrder]:
-    return (
+    return list(
         db.session.execute(
             db.select(WorkOrder)
             .where(

@@ -627,7 +627,7 @@ class TestBackupService:
 
         # 5 sahte yedek dosyası oluştur (farklı mtime için kısa bekleme)
         for i in range(5):
-            name = f"makroortodonti_202601{i+1:02d}_000000.db"
+            name = f"makroortodonti_202601{i + 1:02d}_000000.db"
             (self._backup_dir / name).write_bytes(b"SQLite")
             time.sleep(0.01)
 
