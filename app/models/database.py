@@ -9,8 +9,6 @@ from .seeds import (  # noqa: F401
     _is_valid_bcrypt_hash,
     _resolve_admin_password,
     _seed_parties,
-    link_invoices_to_parties,
-    migrate_patients_to_parties,
     seed_sample_data,
 )
 

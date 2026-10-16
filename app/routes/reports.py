@@ -10,7 +10,7 @@ from flask_login import login_required
 from io import BytesIO
 
 from app.authz import permissions_required
-from app.models.models import INVOICE_CATEGORY_LABELS
+from app.models.models import CATEGORY_LABELS
 from app.services.reports_service import (
     MONTH_NAMES,
     build_aging_buckets,
@@ -159,12 +159,9 @@ def index():
     overview = build_period_overview(
         start_date,
         end_date,
-        data["invoices"],
-        data["payments"],
         data["work_orders"],
         data["makbuzlar"],
         data["all_makbuzlar"],
-        data.get("receivable_invoices"),
     )
     doctor_summaries = build_doctor_summaries(
         start_date,
@@ -172,7 +169,7 @@ def index():
         data["work_orders"],
         data["all_makbuzlar"],
     )
-    aging = build_aging_buckets(end_date, data["all_makbuzlar"], data.get("receivable_invoices"))
+    aging = build_aging_buckets(end_date, data["all_makbuzlar"])
     treatment_stats = build_treatment_stats(data["work_orders"])
     category_stats = build_category_stats(data["work_orders"])
     vat_summary = build_vat_summary(data["makbuzlar"])
@@ -203,7 +200,7 @@ def index():
         aging=aging,
         treatment_stats=treatment_stats,
         category_stats=category_stats,
-        category_labels=INVOICE_CATEGORY_LABELS,
+        category_labels=CATEGORY_LABELS,
         vat_summary=vat_summary,
         daily_rows=daily_rows,
         trend_rows=trend_rows,
@@ -326,12 +323,9 @@ def period_pdf():
     overview = build_period_overview(
         start_date,
         end_date,
-        data["invoices"],
-        data["payments"],
         data["work_orders"],
         data["makbuzlar"],
         data["all_makbuzlar"],
-        data.get("receivable_invoices"),
     )
     doctor_summaries = build_doctor_summaries(
         start_date,
@@ -339,7 +333,7 @@ def period_pdf():
         data["work_orders"],
         data["all_makbuzlar"],
     )
-    aging = build_aging_buckets(end_date, data["all_makbuzlar"], data.get("receivable_invoices"))
+    aging = build_aging_buckets(end_date, data["all_makbuzlar"])
     vat_data = build_vat_summary(data["makbuzlar"])
 
     period_lbl = _period_label(start_date, end_date)

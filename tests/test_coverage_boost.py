@@ -19,135 +19,12 @@ import pytest
 from conftest import login
 
 
-def _make_invoice(session, party_id, items, invoice_date=None, due_date=None):
-    from app.models.models import Invoice, InvoiceItem, InvoiceItemType
-
-    invoice_date = invoice_date or date.today()
-    invoice = Invoice(
-        party_id=party_id,
-        invoice_number=f"MKR-COV-{party_id}-{session.query(Invoice).count() + 1:04d}",
-        invoice_date=invoice_date,
-        due_date=due_date,
-        exchange_rate=40.0,
-    )
-    session.add(invoice)
-    session.flush()
-
-    for item_data in items:
-        unit_eur = Decimal(str(item_data.get("unit_price_eur", 50.0)))
-        qty = item_data.get("quantity", 1)
-        vat = Decimal(str(item_data.get("vat_rate", 0)))
-        item = InvoiceItem(
-            invoice_id=invoice.id,
-            item_type=item_data.get("item_type", InvoiceItemType.TREATMENT),
-            treatment_id=item_data.get("treatment_id"),
-            description=item_data.get("description", "Test Item"),
-            quantity=qty,
-            unit_price_eur=unit_eur,
-            unit_price_try=unit_eur * Decimal("40.0"),
-            vat_rate=vat,
-        )
-        session.add(item)
-
-    session.flush()
-    invoice.recalculate_totals()
-    session.commit()
-    return invoice
-
-
 # ============================================================
 # database.py (0% → target 80%+)
 # ============================================================
 
 
 class TestDatabaseMigration:
-    def test_migrate_patients_creates_party_for_unlinked(self, client, app):
-        from app.extensions import db
-        from app.models.models import Patient, Party, PartyType
-        from app.models.database import migrate_patients_to_parties
-
-        with app.app_context():
-            p = Patient(first_name="Migrate", last_name="Me", phone="5550000001")
-            db.session.add(p)
-            db.session.commit()
-
-            count = migrate_patients_to_parties()
-            assert count >= 1
-
-            linked = db.session.get(Patient, p.id)
-            assert linked.party_id is not None
-            party = db.session.get(Party, linked.party_id)
-            assert party.party_type == PartyType.PATIENT
-            assert party.first_name == "Migrate"
-
-    def test_migrate_patients_links_to_existing_party(self, client, app):
-        from app.extensions import db
-        from app.models.models import Patient, Party, PartyType
-        from app.models.database import migrate_patients_to_parties
-
-        with app.app_context():
-            party = Party(
-                party_type=PartyType.PATIENT,
-                name="Existing Party",
-                first_name="Existing",
-                last_name="Party",
-                phone="5550000002",
-            )
-            db.session.add(party)
-            db.session.flush()
-
-            p = Patient(first_name="Existing", last_name="Party", phone="5550000002")
-            db.session.add(p)
-            db.session.commit()
-
-            count = migrate_patients_to_parties()
-            assert count >= 1
-            assert db.session.get(Patient, p.id).party_id == party.id
-
-    def test_migrate_patients_no_op_when_all_linked(self, client, app):
-        from app.models.database import migrate_patients_to_parties
-
-        with app.app_context():
-            count = migrate_patients_to_parties()
-            assert count == 0
-
-    def test_link_invoices_to_parties(self, client, app):
-        from app.extensions import db
-        from app.models.models import Invoice, Patient, Party, PartyType
-        from app.models.database import link_invoices_to_parties
-
-        with app.app_context():
-            patient = db.session.execute(db.select(Patient).limit(1)).scalar_one()
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            patient.party_id = party.id
-            db.session.flush()
-
-            inv = Invoice(
-                patient_id=patient.id,
-                party_id=None,
-                invoice_number="LINK-TEST-001",
-                invoice_date=date.today(),
-                total_eur=Decimal("100.00"),
-                total_try=Decimal("4000.00"),
-                exchange_rate=Decimal("40.0000"),
-                status="pending",
-            )
-            db.session.add(inv)
-            db.session.commit()
-
-            count = link_invoices_to_parties()
-            assert count >= 1
-            assert db.session.get(Invoice, inv.id).party_id == party.id
-
-    def test_link_invoices_no_op_when_all_linked(self, client, app):
-        from app.models.database import link_invoices_to_parties
-
-        with app.app_context():
-            count = link_invoices_to_parties()
-            assert count == 0
-
     def test_hash_password(self):
         from app.models.database import _hash_password
 
@@ -207,17 +84,12 @@ class TestDatabaseMigration:
             User,
             Party,
             ExchangeRate,
-            PatientTreatment,
-            Invoice,
-            InvoiceItem,
-            Payment,
-            Patient,
         )
         from app.models.database import seed_sample_data
 
         with app.app_context():
             db.session.execute(db.text("PRAGMA foreign_keys = OFF"))
-            for model in [Payment, InvoiceItem, Invoice, PatientTreatment, Treatment, Patient, Party, ExchangeRate]:
+            for model in [Treatment, Party, ExchangeRate]:
                 db.session.execute(db.delete(model))
             admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one_or_none()
             if admin:
@@ -606,45 +478,6 @@ class TestWhatsAppService:
             result = WhatsAppService.send_message("+905551112222", "hello")
             assert result["success"] is False
 
-    def test_send_invoice_message_party_phone(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-        from app.services.whatsapp_service import WhatsAppService
-
-        with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            invoice = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            WhatsAppService._connected = False
-            result = WhatsAppService.send_invoice_message(invoice)
-            assert result["success"] is False
-            assert "telefon" in result["message"] or "bağlı" in result["message"]
-
-    def test_send_invoice_message_no_phone(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-        from app.services.whatsapp_service import WhatsAppService
-
-        with app.app_context():
-            party = Party(party_type=PartyType.COMPANY_CUSTOMER, name="No Phone Corp")
-            db.session.add(party)
-            db.session.flush()
-            invoice = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            WhatsAppService._connected = False
-            result = WhatsAppService.send_invoice_message(invoice)
-            assert result["success"] is False
-
     def test_send_reminder_with_phone(self, app):
         from app.services.whatsapp_service import WhatsAppService
 
@@ -910,75 +743,6 @@ class TestEmailService:
                 config = get_smtp_config()
                 assert "smtp_server" in config
                 assert "smtp_port" in config
-
-    def test_send_email_no_recipient(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-        from app.services.email_service import send_invoice_email
-
-        with app.app_context():
-            party = Party(party_type=PartyType.COMPANY_CUSTOMER, name="No Email Co")
-            db.session.add(party)
-            db.session.flush()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            success, msg = send_invoice_email(inv)
-            assert not success
-
-    def test_send_email_smtp_not_configured(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType, Settings
-        from app.services.email_service import send_invoice_email
-
-        with app.app_context():
-            party = Party(party_type=PartyType.COMPANY_CUSTOMER, name="Email Party", email="test@example.com")
-            db.session.add(party)
-            db.session.flush()
-
-            for key in ("smtp_username", "smtp_password"):
-                s = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one()
-                s.value = ""
-            db.session.commit()
-
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            success, msg = send_invoice_email(inv)
-            assert not success
-            assert "SMTP" in msg
-
-    def test_send_email_smtp_connection_error(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType, Settings
-        from app.services.email_service import send_invoice_email
-
-        with app.app_context():
-            s = db.session.execute(db.select(Settings).where(Settings.key == "smtp_username")).scalar_one()
-            s.value = "test@example.com"
-            s2 = db.session.execute(db.select(Settings).where(Settings.key == "smtp_password")).scalar_one()
-            s2.value = "testpass"
-            db.session.commit()
-
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-
-            with patch("app.services.email_service.smtplib.SMTP", side_effect=Exception("Connection refused")):
-                success, msg = send_invoice_email(inv)
-                assert not success
 
 
 # ============================================================
@@ -1424,39 +1188,6 @@ class TestModelsExtra:
             t = db.session.execute(db.select(Treatment).limit(1)).scalar_one()
             assert "Treatment" in repr(t)
 
-    def test_invoice_repr(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-
-        with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Repr Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            assert "Invoice" in repr(inv)
-
-    def test_invoice_item_repr(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-
-        with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "Item Repr", "quantity": 2, "unit_price_eur": 50}],
-                invoice_date=date.today(),
-            )
-            item = inv.items[0]
-            assert "InvoiceItem" in repr(item)
-
     def test_settings_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Settings
@@ -1497,95 +1228,6 @@ class TestModelsExtra:
         with app.app_context():
             u = db.session.execute(db.select(User).limit(1)).scalar_one()
             assert "User" in repr(u)
-
-    def test_patient_treatment_repr(self, client, app):
-        from app.extensions import db
-        from app.models.models import PatientTreatment
-
-        with app.app_context():
-            pt = db.session.execute(db.select(PatientTreatment).limit(1)).scalar_one()
-            assert "PatientTreatment" in repr(pt)
-
-    def test_invoice_category_mixed(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-
-        with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[
-                    {"item_type": "service", "description": "Svc", "quantity": 1, "unit_price_eur": 100},
-                    {"item_type": "product", "description": "Prod", "quantity": 1, "unit_price_eur": 50},
-                ],
-                invoice_date=date.today(),
-            )
-            _ = inv.category_keys
-            _ = inv.category_key
-            _ = inv.category_label
-
-    def test_invoice_item_no_discount(self, client, app):
-        from app.extensions import db
-        from app.models.models import InvoiceItem
-
-        with app.app_context():
-            items = db.session.execute(db.select(InvoiceItem)).scalars().all()
-            for item in items:
-                _ = item.line_total_eur
-                _ = item.line_total_try
-                _ = item.vat_amount_eur
-                _ = item.vat_amount_try
-
-    def test_invoice_item_with_amount_discount(self, client, app):
-        from app.extensions import db
-        from app.models.models import InvoiceItem
-
-        with app.app_context():
-            items = (
-                db.session.execute(db.select(InvoiceItem).where(InvoiceItem.discount_type == "amount")).scalars().all()
-            )
-            for item in items:
-                _ = item.line_total_eur
-                _ = item.line_total_try
-
-    def test_patient_treatment_effective_price(self, client, app):
-        from app.extensions import db
-        from app.models.models import PatientTreatment
-
-        with app.app_context():
-            pt = db.session.execute(db.select(PatientTreatment).limit(1)).scalar_one()
-            _ = pt.effective_price_eur
-
-
-# ============================================================
-# invoice_service — extra coverage
-# ============================================================
-
-
-class TestPdfServiceExtra:
-    def test_pdf_with_due_date(self, client, app):
-        from app.extensions import db
-        from app.models.models import Party, PartyType
-        from app.services.pdf_service import generate_invoice_pdf
-
-        with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-            ).scalar_one()
-            inv = _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[{"item_type": "service", "description": "PDF Test", "quantity": 1, "unit_price_eur": 100}],
-                invoice_date=date.today(),
-            )
-            inv.due_date = date.today() + timedelta(days=30)
-            db.session.flush()
-            pdf = generate_invoice_pdf(inv)
-            assert len(pdf) > 0
-            assert pdf[:4] == b"%PDF"
 
 
 # ============================================================

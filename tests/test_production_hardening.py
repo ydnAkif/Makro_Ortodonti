@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from decimal import Decimal
-
 from app.extensions import db
-from app.models.models import AuditLog, Invoice, Party, PartyType
+from app.models.models import AuditLog, Party, PartyType, Settings
 from conftest import login
 
 
@@ -81,57 +79,26 @@ def test_whatsapp_connected_send_formats_jid(monkeypatch, app):
     assert message == "Merhaba"
 
 
-def test_email_success_path_uses_tls_login_and_pdf(monkeypatch, app):
-    from app.services import email_service
+def test_get_smtp_config_decrypts_stored_password_and_applies_defaults(app):
+    from app.services.email_service import get_smtp_config
+    from app.services.security_service import encrypt_value
 
-    class SMTP:
-        sent = False
-
-        def __init__(self, host, port):
-            assert (host, port) == ("smtp.test", 587)
-
-        def starttls(self):
-            pass
-
-        def login(self, username, password):
-            assert (username, password) == ("u@test", "secret")
-
-        def send_message(self, _message):
-            self.sent = True
-
-        def quit(self):
-            pass
-
-    monkeypatch.setattr(
-        email_service,
-        "get_smtp_config",
-        lambda: {
-            "smtp_server": "smtp.test",
-            "smtp_port": "587",
-            "smtp_username": "u@test",
-            "smtp_password": "secret",
-        },
-    )
-    monkeypatch.setattr("app.services.pdf_service.generate_invoice_pdf", lambda _invoice: b"%PDF-test")
-    monkeypatch.setattr(email_service.smtplib, "SMTP", SMTP)
     with app.app_context():
-        invoice = db.session.execute(db.select(Invoice).limit(1)).scalar_one_or_none()
-        if invoice is None:
-            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalar_one()
-            party.email = "patient@test"
-            invoice = Invoice(
-                party=party,
-                invoice_number="TEST-EMAIL",
-                invoice_date=__import__("datetime").date.today(),
-                total_eur=Decimal("10.00"),
-                total_try=Decimal("400.00"),
-                exchange_rate=Decimal("40.0000"),
-                status="pending",
-            )
-            db.session.add(invoice)
-            db.session.commit()
-        else:
-            invoice.party.email = "patient@test"
-        ok, message = email_service.send_invoice_email(invoice)
-    assert ok is True
-    assert "başarıyla" in message
+        for key, value in (
+            ("smtp_server", "smtp.test"),
+            ("smtp_username", "u@test"),
+            ("smtp_password", encrypt_value("secret")),
+        ):
+            row = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one_or_none()
+            if row is None:
+                db.session.add(Settings(key=key, value=value))
+            else:
+                row.value = value
+        db.session.commit()
+
+        config = get_smtp_config()
+
+    assert config["smtp_server"] == "smtp.test"
+    assert config["smtp_username"] == "u@test"
+    assert config["smtp_password"] == "secret"
+    assert config["smtp_port"] == "587"

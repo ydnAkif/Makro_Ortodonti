@@ -69,50 +69,59 @@ def upgrade():
 
     inspector = inspect(bind)
     # Adopt legacy patient rows before clinical histories are re-keyed.
-    op.execute(
-        sa.text(
-            "UPDATE patients SET party_id = (SELECT id FROM parties WHERE "
-            "parties.party_type = 'PATIENT' AND parties.first_name = patients.first_name "
-            "AND parties.last_name = patients.last_name "
-            "AND COALESCE(parties.phone, '') = COALESCE(patients.phone, '') LIMIT 1) "
-            "WHERE party_id IS NULL"
-        )
-    )
-    op.execute(
-        sa.text(
-            "INSERT INTO parties (party_type, name, first_name, last_name, phone, email, address, notes, "
-            "date_of_birth, treatment_status, is_active, created_at, updated_at) "
-            "SELECT 'PATIENT', trim(first_name || ' ' || last_name), first_name, last_name, phone, email, "
-            "address, notes, date_of_birth, treatment_status, is_active, created_at, updated_at "
-            "FROM patients WHERE party_id IS NULL"
-        )
-    )
-    op.execute(
-        sa.text(
-            "UPDATE patients SET party_id = (SELECT id FROM parties WHERE "
-            "parties.party_type = 'PATIENT' AND parties.first_name = patients.first_name "
-            "AND parties.last_name = patients.last_name "
-            "AND COALESCE(parties.phone, '') = COALESCE(patients.phone, '') ORDER BY id DESC LIMIT 1) "
-            "WHERE party_id IS NULL"
-        )
-    )
-    patient_treatment_columns = {c["name"] for c in inspector.get_columns("patient_treatments")}
-    if "party_id" not in patient_treatment_columns:
-        with op.batch_alter_table("patient_treatments") as batch:
-            batch.add_column(sa.Column("party_id", sa.Integer(), nullable=True))
-            batch.create_foreign_key("fk_patient_treatments_party", "parties", ["party_id"], ["id"])
-            batch.create_index("ix_patient_treatments_party_id", ["party_id"])
+    # NOT: `patients`/`patient_treatments` legacy tabloları kaldırılmıştır
+    # (migration 20261016_02). Taze veritabanlarında bu tablolar hiç oluşmaz;
+    # bu blok yalnızca legacy şeması hâlâ mevcutken çalışmalıdır.
+    if "patients" in inspector.get_table_names():
         op.execute(
             sa.text(
-                "UPDATE patient_treatments SET party_id = "
-                "(SELECT party_id FROM patients WHERE patients.id = patient_treatments.patient_id)"
+                "UPDATE patients SET party_id = (SELECT id FROM parties WHERE "
+                "parties.party_type = 'PATIENT' AND parties.first_name = patients.first_name "
+                "AND parties.last_name = patients.last_name "
+                "AND COALESCE(parties.phone, '') = COALESCE(patients.phone, '') LIMIT 1) "
+                "WHERE party_id IS NULL"
             )
         )
-        null_count = bind.execute(sa.text("SELECT COUNT(*) FROM patient_treatments WHERE party_id IS NULL")).scalar()
-        if null_count:
-            raise RuntimeError("PatientTreatment migration found orphan patients; migrate patients to parties first")
-        with op.batch_alter_table("patient_treatments") as batch:
-            batch.alter_column("party_id", existing_type=sa.Integer(), nullable=False)
+        op.execute(
+            sa.text(
+                "INSERT INTO parties (party_type, name, first_name, last_name, phone, email, address, notes, "
+                "date_of_birth, treatment_status, is_active, created_at, updated_at) "
+                "SELECT 'PATIENT', trim(first_name || ' ' || last_name), first_name, last_name, phone, email, "
+                "address, notes, date_of_birth, treatment_status, is_active, created_at, updated_at "
+                "FROM patients WHERE party_id IS NULL"
+            )
+        )
+        op.execute(
+            sa.text(
+                "UPDATE patients SET party_id = (SELECT id FROM parties WHERE "
+                "parties.party_type = 'PATIENT' AND parties.first_name = patients.first_name "
+                "AND parties.last_name = patients.last_name "
+                "AND COALESCE(parties.phone, '') = COALESCE(patients.phone, '') ORDER BY id DESC LIMIT 1) "
+                "WHERE party_id IS NULL"
+            )
+        )
+        if "patient_treatments" in inspector.get_table_names():
+            patient_treatment_columns = {c["name"] for c in inspector.get_columns("patient_treatments")}
+            if "party_id" not in patient_treatment_columns:
+                with op.batch_alter_table("patient_treatments") as batch:
+                    batch.add_column(sa.Column("party_id", sa.Integer(), nullable=True))
+                    batch.create_foreign_key("fk_patient_treatments_party", "parties", ["party_id"], ["id"])
+                    batch.create_index("ix_patient_treatments_party_id", ["party_id"])
+                op.execute(
+                    sa.text(
+                        "UPDATE patient_treatments SET party_id = "
+                        "(SELECT party_id FROM patients WHERE patients.id = patient_treatments.patient_id)"
+                    )
+                )
+                null_count = bind.execute(
+                    sa.text("SELECT COUNT(*) FROM patient_treatments WHERE party_id IS NULL")
+                ).scalar()
+                if null_count:
+                    raise RuntimeError(
+                        "PatientTreatment migration found orphan patients; migrate patients to parties first"
+                    )
+                with op.batch_alter_table("patient_treatments") as batch:
+                    batch.alter_column("party_id", existing_type=sa.Integer(), nullable=False)
 
     for table, columns in NUMERIC_COLUMNS.items():
         if table not in inspector.get_table_names():

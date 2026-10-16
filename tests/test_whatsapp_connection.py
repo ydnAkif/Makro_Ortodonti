@@ -10,7 +10,6 @@ import sys
 import threading
 import time
 import types
-from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -487,28 +486,6 @@ class TestSending:
         result = WhatsAppService.send_makbuz_message(self._makbuz_mock(), b"%PDF")
         assert result["success"] is False
         assert not mock_client.send_document.called
-
-    def test_send_invoice_message_legacy_patient_phone(self, app):
-        mock_client = MagicMock()
-        WhatsAppService._client = mock_client
-        WhatsAppService._connected = True
-
-        invoice = MagicMock()
-        invoice.party = None
-        invoice.patient.phone = "+905551112233"
-        invoice.patient.full_name = "Ayşe Yılmaz"
-        invoice.invoice_date = date(2026, 7, 1)
-        invoice.invoice_number = "MKR-1"
-        invoice.total_try = 4000.0
-        invoice.total_eur = 100.0
-        invoice.status = "pending"
-        invoice.due_date = date(2026, 7, 15)
-
-        result = WhatsAppService.send_invoice_message(invoice)
-        assert result["success"] is True
-        text = mock_client.send_message.call_args.args[1]
-        assert "Ayşe Yılmaz" in text
-        assert "Son Ödeme: 15.07.2026" in text
 
     def test_send_reminder_success(self, app):
         mock_client = MagicMock()

@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import Base, SoftDeleteMixin, TimestampMixin
+from .base import Base, TimestampMixin
 
 
 class TreatmentCategory:
@@ -40,32 +40,12 @@ class PartyType(PyEnum):
     COMPANY_CUSTOMER = "company_customer"
 
 
-class InvoiceItemType(PyEnum):
-    TREATMENT = "treatment"
-    PRODUCT = "product"
-    SERVICE = "service"
-    LAB = "lab"
-    CUSTOM = "custom"
-
-
-INVOICE_CATEGORY_LABELS = {
+CATEGORY_LABELS = {
     TreatmentCategory.ANA_ISLEMLER: "Ana İşlemler",
     TreatmentCategory.EKSTRA_ISLEMLER: "Ekstra İşlemler",
     TreatmentCategory.OTHER: "Diğer",
-    InvoiceItemType.PRODUCT.value: "Ürün",
-    InvoiceItemType.SERVICE.value: "Hizmet",
-    InvoiceItemType.LAB.value: "Laboratuvar",
-    InvoiceItemType.CUSTOM.value: "Özel kalem",
     "mixed": "Karma",
 }
-
-
-def invoice_item_category_key(item: "InvoiceItem") -> str:
-    """Return the business-facing category for an invoice line."""
-    item_type = item.item_type.value if isinstance(item.item_type, InvoiceItemType) else str(item.item_type)
-    if item_type == InvoiceItemType.TREATMENT.value and item.treatment:
-        return item.treatment.category or TreatmentCategory.OTHER
-    return item_type if item_type in INVOICE_CATEGORY_LABELS else TreatmentCategory.OTHER
 
 
 class Party(Base, TimestampMixin):
@@ -81,9 +61,8 @@ class Party(Base, TimestampMixin):
     - COMPANY_CUSTOMER: contact_person, contact_phone
     - DENTIST_CUSTOMER: name, phone (doktor müşterisi)
 
-    Patient modeli (`patient.py`) legacy.read-only uyumluluk içindir; yeni klinik
-    verileri Party.PATIENT türü ile yönetilir. Invoice.patient_id FK'si mevcut
-    verilerle uyumluluk için korunmaktadır.
+    Eski `Patient`/`Invoice` modelleri kaldırılmıştır (migration 20261016_02);
+    hasta kayıtları Party.PATIENT türü ile yönetilir.
     """
 
     __tablename__ = "parties"
@@ -121,9 +100,6 @@ class Party(Base, TimestampMixin):
     referred_by = relationship("Party", remote_side="Party.id", foreign_keys=[referred_by_id], lazy="selectin")
 
     # Relationships
-    invoices: Mapped[list["Invoice"]] = relationship(back_populates="party", lazy="selectin")
-    patient: Mapped["Patient"] = relationship(back_populates="party", uselist=False, lazy="selectin")
-    treatments: Mapped[list["PatientTreatment"]] = relationship(back_populates="party", lazy="selectin")
     work_orders: Mapped[list["WorkOrder"]] = relationship(back_populates="party", lazy="selectin")
     previous_balance_payments: Mapped[list["PartyPayment"]] = relationship(
         back_populates="party",
@@ -208,79 +184,10 @@ class Treatment(Base, TimestampMixin):
             symbol = "₺"
         return f"{symbol}{self.price_eur:.2f}"
 
-    patient_treatments: Mapped[list["PatientTreatment"]] = relationship(back_populates="treatment", lazy="selectin")
-    invoice_items: Mapped[list["InvoiceItem"]] = relationship(back_populates="treatment", lazy="selectin")
-
     __table_args__ = (UniqueConstraint("name", name="uq_treatment_name"),)
 
     def __repr__(self) -> str:
         return f"<Treatment {self.name} {self.price_formatted}>"
-
-
-class Patient(Base, TimestampMixin, SoftDeleteMixin):
-    """Read-only legacy compatibility model; new clinical data belongs to Party.
-
-    Bu model mevcut verilerle geriye dönük uyumluluk için korunmaktadır.
-    Yeni hasta kayıtları Party(party_type=PATIENT) olarak oluşturulmalıdır.
-
-    Kullanım alanları:
-    - Test fixture'larında (conftest.py)
-    - Invoice.patient_id FK referansları (eski faturalar)
-    - Gelecekte tamamen kaldırılabilir; migration stratejisi henüz belirlenmemiştir.
-    """
-
-    __tablename__ = "patients"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    phone: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
-    email: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    address: Mapped[str | None] = mapped_column(Text, nullable=True)
-    date_of_birth: Mapped[date | None] = mapped_column(nullable=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    treatment_status: Mapped[str] = mapped_column(String(30), default="active", nullable=False, index=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
-    party_id: Mapped[int | None] = mapped_column(ForeignKey("parties.id"), nullable=True, index=True)
-
-    patient_treatments: Mapped[list["PatientTreatment"]] = relationship(back_populates="patient", lazy="selectin")
-    invoices: Mapped[list["Invoice"]] = relationship(back_populates="patient", lazy="selectin")
-    party: Mapped["Party"] = relationship(back_populates="patient", lazy="selectin")
-
-    __table_args__ = (UniqueConstraint("first_name", "last_name", "phone", name="uq_patient_identity"),)
-
-    @property
-    def full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}"
-
-    def __repr__(self) -> str:
-        return f"<Patient {self.full_name}>"
-
-
-class PatientTreatment(Base, TimestampMixin):
-    __tablename__ = "patient_treatments"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id"), nullable=True, index=True)
-    party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"), nullable=False, index=True)
-    treatment_id: Mapped[int] = mapped_column(ForeignKey("treatments.id"), nullable=False, index=True)
-    treatment_date: Mapped[date] = mapped_column(nullable=False, index=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    price_override_eur: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
-    is_completed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-
-    patient: Mapped["Patient"] = relationship(back_populates="patient_treatments")
-    party: Mapped["Party"] = relationship(back_populates="treatments")
-    treatment: Mapped["Treatment"] = relationship(back_populates="patient_treatments")
-
-    @property
-    def effective_price_eur(self) -> Decimal:
-        if self.price_override_eur is not None:
-            return self.price_override_eur
-        return self.treatment.price_eur
-
-    def __repr__(self) -> str:
-        return f"<PatientTreatment party={self.party_id} treatment={self.treatment_id}>"
 
 
 class ExchangeRate(Base, TimestampMixin):
@@ -296,114 +203,6 @@ class ExchangeRate(Base, TimestampMixin):
 
     def __repr__(self) -> str:
         return f"<ExchangeRate {self.rate_date}: 1€ = {self.eur_to_try:.2f}₺, 1$ = {self.usd_to_try or 0:.2f}₺>"
-
-
-class Invoice(Base, TimestampMixin):
-    __tablename__ = "invoices"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id"), nullable=True, index=True)
-    party_id: Mapped[int | None] = mapped_column(ForeignKey("parties.id"), nullable=True, index=True)
-    invoice_number: Mapped[str] = mapped_column(String(30), nullable=False, unique=True, index=True)
-    invoice_date: Mapped[date] = mapped_column(nullable=False, index=True)
-    due_date: Mapped[date | None] = mapped_column(nullable=True)
-    total_eur: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
-    total_try: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
-    exchange_rate: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False, index=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
-
-    patient: Mapped["Patient"] = relationship(back_populates="invoices")
-    party: Mapped["Party"] = relationship(back_populates="invoices")
-    items: Mapped[list["InvoiceItem"]] = relationship(
-        back_populates="invoice", lazy="selectin", cascade="all, delete-orphan"
-    )
-    payments: Mapped[list["Payment"]] = relationship(
-        back_populates="invoice", lazy="selectin", cascade="all, delete-orphan"
-    )
-
-    __table_args__ = (UniqueConstraint("invoice_number", name="uq_invoice_number"),)
-
-    STATUS_PENDING = "pending"
-    STATUS_PAID = "paid"
-    STATUS_OVERDUE = "overdue"
-    STATUS_CANCELLED = "cancelled"
-
-    def recalculate_totals(self) -> None:
-        self.total_eur = money(sum((item.line_total_eur + item.vat_amount_eur for item in self.items), Decimal("0")))
-        self.total_try = money(sum((item.line_total_try + item.vat_amount_try for item in self.items), Decimal("0")))
-
-    @property
-    def category_keys(self) -> list[str]:
-        return sorted({invoice_item_category_key(item) for item in self.items})
-
-    @property
-    def category_key(self) -> str:
-        keys = self.category_keys
-        if not keys:
-            return TreatmentCategory.OTHER
-        return keys[0] if len(keys) == 1 else "mixed"
-
-    @property
-    def category_label(self) -> str:
-        return INVOICE_CATEGORY_LABELS.get(self.category_key, self.category_key)
-
-    def __repr__(self) -> str:
-        return f"<Invoice {self.invoice_number} €{self.total_eur:.2f}>"
-
-
-class InvoiceItem(Base, TimestampMixin):
-    __tablename__ = "invoice_items"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True)
-    item_type: Mapped[InvoiceItemType] = mapped_column(
-        SQLEnum(InvoiceItemType, values_callable=lambda obj: [e.value for e in obj]),
-        nullable=False,
-        default=InvoiceItemType.TREATMENT,
-    )
-    treatment_id: Mapped[int | None] = mapped_column(ForeignKey("treatments.id"), nullable=True, index=True)
-    reference_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # for product/service/lab
-    description: Mapped[str] = mapped_column(String(300), nullable=False)
-    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    unit_price_eur: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    unit_price_try: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    vat_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal("0.00"))
-    discount_type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # percent, amount
-    discount_value: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
-
-    invoice: Mapped["Invoice"] = relationship(back_populates="items")
-    treatment: Mapped["Treatment"] = relationship(back_populates="invoice_items")
-
-    @property
-    def line_total_eur(self) -> Decimal:
-        base = self.unit_price_eur * self.quantity
-        if self.discount_type == "percent":
-            return money(base * (Decimal("1") - self.discount_value / Decimal("100")))
-        elif self.discount_type == "amount":
-            return base - self.discount_value
-        return base
-
-    @property
-    def line_total_try(self) -> Decimal:
-        base = self.unit_price_try * self.quantity
-        if self.discount_type == "percent":
-            return money(base * (Decimal("1") - self.discount_value / Decimal("100")))
-        elif self.discount_type == "amount":
-            return base - self.discount_value
-        return base
-
-    @property
-    def vat_amount_eur(self) -> Decimal:
-        return money(self.line_total_eur * (self.vat_rate / Decimal("100")))
-
-    @property
-    def vat_amount_try(self) -> Decimal:
-        return money(self.line_total_try * (self.vat_rate / Decimal("100")))
-
-    def __repr__(self) -> str:
-        return f"<InvoiceItem {self.description} x{self.quantity} ({self.item_type.value})>"
 
 
 class Settings(Base, TimestampMixin):
@@ -483,29 +282,6 @@ class PaymentMethod(PyEnum):
     TRANSFER = "transfer"
     CHECK = "check"
     OTHER = "other"
-
-
-class Payment(Base, TimestampMixin):
-    __tablename__ = "payments"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), nullable=False, index=True)
-    payment_date: Mapped[date] = mapped_column(nullable=False, index=True)
-    amount_eur: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    amount_try: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    exchange_rate: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
-    method: Mapped[str] = mapped_column(
-        SQLEnum(PaymentMethod, values_callable=lambda obj: [e.value for e in obj]),
-        nullable=False,
-        default=PaymentMethod.CASH,
-    )
-    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    invoice: Mapped["Invoice"] = relationship(lazy="selectin")
-
-    def __repr__(self) -> str:
-        return f"<Payment {self.invoice_id} €{self.amount_eur:.2f} ₺{self.amount_try:.2f}>"
 
 
 class WorkOrder(Base, TimestampMixin):

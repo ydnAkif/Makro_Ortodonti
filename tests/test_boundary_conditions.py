@@ -2,7 +2,7 @@
 
 Bu dosya, review sürecinde tespit edilen eksik test alanlarını kapsar:
 - Permission boundary (staff = clinical.delete yapamaz)
-- Exchange rate staleness (3+ günlük kur ile fatura)
+- Exchange rate staleness (3+ günlük kur ile işlem)
 - Makbuz lock bypass denemeleri
 - TreatmentCategory.OTHER fallback
 """
@@ -15,10 +15,8 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.models.models import (
+    CATEGORY_LABELS,
     ExchangeRate,
-    Invoice,
-    InvoiceItem,
-    InvoiceItemType,
     Makbuz,
     Party,
     PartyType,
@@ -273,55 +271,19 @@ class TestMakbuzLockBypass:
 
 
 class TestCategoryFallback:
-    def test_invoice_item_category_key_with_unknown_treatment_category(self, app):
-        """Bilinmeyen treatment category'de raw category string dönmeli (label fallback template'de)."""
-        with app.app_context():
-            t = Treatment(
-                name="Unknown Cat Treatment",
-                category="unknown_category_xyz",
-                price_eur=Decimal("25.00"),
-            )
-            db.session.add(t)
-            db.session.flush()
-
-            from app.models.models import INVOICE_CATEGORY_LABELS, invoice_item_category_key
-
-            inv = Invoice(
-                invoice_number="CAT-FALLBACK-001",
-                invoice_date=date.today(),
-                total_eur=Decimal("25.00"),
-                total_try=Decimal("1000.00"),
-                exchange_rate=Decimal("40.0000"),
-                status="pending",
-            )
-            db.session.add(inv)
-            db.session.flush()
-
-            item = InvoiceItem(
-                invoice_id=inv.id,
-                item_type=InvoiceItemType.TREATMENT,
-                treatment_id=t.id,
-                description="Test",
-                quantity=1,
-                unit_price_eur=Decimal("25.00"),
-                unit_price_try=Decimal("1000.00"),
-                vat_rate=Decimal("0.00"),
-                discount_value=Decimal("0.00"),
-            )
-            db.session.add(item)
-            db.session.commit()
-
-            key = invoice_item_category_key(item)
-            # Raw category string döner; label fallback Invoice.category_label'da yapılır
-            assert key == "unknown_category_xyz"
-            # Label lookup fallback'ı: bilinmeyen key için raw key döner
-            assert INVOICE_CATEGORY_LABELS.get(key, key) == "unknown_category_xyz"
-
-    def test_invoice_category_label_for_other(self, app):
+    def test_category_label_for_other(self):
         """OTHER category_key için label 'Diğer' olmalı."""
-        from app.models.models import INVOICE_CATEGORY_LABELS
+        assert CATEGORY_LABELS.get(TreatmentCategory.OTHER) == "Diğer"
 
-        assert INVOICE_CATEGORY_LABELS.get(TreatmentCategory.OTHER) == "Diğer"
+    def test_category_labels_cover_known_categories(self):
+        """Bilinen tüm kategoriler ve 'mixed' için Türkçe etiket tanımlı olmalı."""
+        assert CATEGORY_LABELS[TreatmentCategory.ANA_ISLEMLER] == "Ana İşlemler"
+        assert CATEGORY_LABELS[TreatmentCategory.EKSTRA_ISLEMLER] == "Ekstra İşlemler"
+        assert CATEGORY_LABELS["mixed"] == "Karma"
+
+    def test_unknown_category_label_falls_back_to_raw_key(self):
+        """Bilinmeyen kategori için etiket araması raw key'e düşmeli (template fallback'i)."""
+        assert CATEGORY_LABELS.get("unknown_category_xyz", "unknown_category_xyz") == "unknown_category_xyz"
 
 
 # Boundary test: vat_rate edge cases

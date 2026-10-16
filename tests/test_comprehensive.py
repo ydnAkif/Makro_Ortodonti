@@ -6,57 +6,54 @@ from datetime import date, timedelta
 from decimal import Decimal
 import io
 import json
+from urllib.parse import urlsplit
+
 import pytest
 
 from app.extensions import db
 from app.models.models import (
     ExchangeRate,
-    Invoice,
-    InvoiceItem,
-    InvoiceItemType,
+    Makbuz,
     Party,
     PartyType,
-    Payment,
     PaymentMethod,
     Settings,
     Treatment,
     WorkOrder,
 )
+from app.services.makbuz_account_service import record_payment
+from app.services.makbuz_service import generate_makbuz
 from conftest import login
 
 
-def _make_invoice(session, party_id, items, invoice_date=None, due_date=None):
-    invoice_date = invoice_date or date.today()
-    invoice = Invoice(
-        party_id=party_id,
-        invoice_number=f"MKR-TEST-{party_id}-{session.query(Invoice).count() + 1:04d}",
-        invoice_date=invoice_date,
-        due_date=due_date,
-        exchange_rate=40.0,
-    )
-    session.add(invoice)
-    session.flush()
-
-    for item_data in items:
-        unit_eur = Decimal(str(item_data.get("unit_price_eur", 50.0)))
-        qty = item_data.get("quantity", 1)
-        vat = Decimal(str(item_data.get("vat_rate", 0)))
-        item = InvoiceItem(
-            invoice_id=invoice.id,
-            item_type=item_data.get("item_type", InvoiceItemType.TREATMENT),
-            treatment_id=item_data.get("treatment_id"),
-            description=item_data.get("description", "Test Item"),
-            quantity=qty,
-            unit_price_eur=unit_eur,
-            unit_price_try=unit_eur * Decimal("40.0"),
-            vat_rate=vat,
+def _make_statement(party_id, work_date, amount, vat_applied=False):
+    """Tek is emri olusturup o aya ait aylik hesap ozetini (Makbuz) uretir; Makbuz id doner."""
+    amount = Decimal(str(amount))
+    db.session.add(
+        WorkOrder(
+            party_id=party_id,
+            work_date=work_date,
+            apparatus_type="Aparey",
+            patient_name="Rapor Hastasi",
+            apparatus_price=amount,
+            extra_price=Decimal("0.00"),
+            total_price=amount,
         )
-        session.add(item)
+    )
+    db.session.flush()
+    makbuz = generate_makbuz(
+        party_id,
+        work_date.year,
+        work_date.month,
+        vat_applied=vat_applied,
+        vat_rate=Decimal("10.00") if vat_applied else Decimal("0.00"),
+    )
+    db.session.commit()
+    return makbuz.id
 
-    session.flush()
-    invoice.recalculate_totals()
-    session.commit()
-    return invoice
+
+def _first_dentist_id():
+    return db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
 
 
 # ==================== AUTH ====================
@@ -125,7 +122,7 @@ def test_patient_list(client, app):
     login(client, "admin", "admin-pass")
     response = client.get("/patients/", follow_redirects=False)
     assert response.status_code == 302
-    assert "/parties/" in response.location
+    assert urlsplit(response.location).path == "/parties/"
 
 
 def test_patient_add(client, app):
@@ -161,7 +158,7 @@ def test_patient_detail(client, app):
 
     response = client.get(f"/patients/{patient_id}", follow_redirects=False)
     assert response.status_code == 302
-    assert f"/parties/{patient_id}" in response.location
+    assert urlsplit(response.location).path == "/parties/"
 
 
 def test_patient_edit(client, app):
@@ -207,26 +204,31 @@ def test_patient_delete(client, app):
         assert party.is_active is False
 
 
-def test_patient_add_treatment(client, app):
-    """Patients route redirect olmali."""
+def test_patient_nested_legacy_paths_redirect_to_party_list(client, app):
+    """Eski /patients/<id>/... yer imleri hekim listesine yonlendirilmeli; yazma istekleri kabul edilmemeli."""
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        patient_id = (
-            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
-        )
+        patient_id = _first_dentist_id()
+
+    response = client.get(f"/patients/{patient_id}/add-treatment", follow_redirects=False)
+    assert response.status_code == 302
+    assert urlsplit(response.location).path == "/parties/"
 
     response = client.post(
         f"/patients/{patient_id}/add-treatment",
-        data={
-            "treatment_id": 1,
-            "treatment_date": date.today().isoformat(),
-            "price_override": "",
-            "notes": "Test tedavi",
-        },
+        data={"treatment_id": 1, "treatment_date": date.today().isoformat(), "notes": "Test tedavi"},
         follow_redirects=False,
     )
-    assert response.status_code in (302, 404, 405)
+    assert response.status_code == 405
+
+
+def test_patient_paths_require_login(client, app):
+    """Giris yapilmamis kullanici /patients/... adreslerinden /login'e yonlendirilmeli."""
+    for path in ("/patients/", "/patients/1", "/patients/1/add-treatment"):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 302
+        assert urlsplit(response.location).path == "/login"
 
 
 # ==================== TREATMENTS CRUD ====================
@@ -571,42 +573,6 @@ def test_payments_list_no_crash(client, app):
     assert response.status_code == 200
 
 
-def test_email_service_party_only(client, app):
-    """Bug #2: Email servisi party faturalarinda craslamamali."""
-    from app.services.email_service import send_invoice_email
-
-    with app.app_context():
-        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
-        invoice = _make_invoice(
-            session=db.session,
-            party_id=party.id,
-            items=[{"item_type": "service", "description": "Email Test", "quantity": 1, "unit_price_eur": 100}],
-            invoice_date=date.today(),
-        )
-
-        # Should NOT crash, should return error message about missing email
-        success, message = send_invoice_email(invoice)
-        assert not success  # No SMTP configured in test
-
-
-def test_whatsapp_service_party_only(client, app):
-    """Bug #3: WhatsApp servisi party faturalarinda craslamamali."""
-    from app.services.whatsapp_service import WhatsAppService
-
-    with app.app_context():
-        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
-        invoice = _make_invoice(
-            session=db.session,
-            party_id=party.id,
-            items=[{"item_type": "service", "description": "WA Test", "quantity": 1, "unit_price_eur": 100}],
-            invoice_date=date.today(),
-        )
-
-        # Should NOT crash, should return error about disconnected
-        result = WhatsAppService.send_invoice_message(invoice)
-        assert not result["success"]  # WhatsApp not connected in test
-
-
 # ==================== UI CONTRACT TESTS ====================
 
 
@@ -709,43 +675,33 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
-        treatment = db.session.execute(db.select(Treatment).where(Treatment.name == "Consultation")).scalar_one()
-        invoice = _make_invoice(
-            session=db.session,
-            party_id=party.id,
-            items=[
-                {
-                    "item_type": "treatment",
-                    "treatment_id": treatment.id,
-                    "description": treatment.name,
-                    "quantity": 1,
-                    "unit_price_eur": 50.0,
-                }
-            ],
-            invoice_date=date.today(),
-        )
-        invoice_id = invoice.id
+        makbuz_id = _make_statement(_first_dentist_id(), date.today(), "2000.00")
 
     report = client.get("/reports/").get_data(as_text=True)
     assert "Tahsil edilen" in report
     assert "Muhasebe Raporları" in report
+    assert "<span>Tahsil edilen (₺)</span><strong>₺0.00</strong>" in report
+    assert "<span>Açık bakiye (₺)</span><strong>₺2,000.00</strong>" in report
 
     with app.app_context():
-        db.session.add(
-            Payment(
-                invoice_id=invoice_id,
-                payment_date=date.today(),
-                amount_eur=20.0,
-                amount_try=800.0,
-                exchange_rate=40.0,
-                method=PaymentMethod.CASH,
-            )
+        makbuz = db.session.get(Makbuz, makbuz_id)
+        record_payment(
+            makbuz,
+            payment_date=date.today(),
+            amount=Decimal("800.00"),
+            method=PaymentMethod.CASH.value,
         )
         db.session.commit()
+        # Tahsilat hem MakbuzPayment satırında hem Makbuz.paid_amount alanında tutulur;
+        # rapor aynı tahsilatı iki kez saymamalı.
+        assert makbuz.paid_amount == Decimal("800.00")
 
     report_after_payment = client.get("/reports/").get_data(as_text=True)
-    assert "800.00" in report_after_payment
+    assert (
+        "<span>Tahsil edilen (₺)</span><strong>₺800.00</strong><small>1 ödeme hareketi</small>" in report_after_payment
+    )
+    assert "<span>Açık bakiye (₺)</span><strong>₺1,200.00</strong>" in report_after_payment
+    assert "₺1,600.00" not in report_after_payment
 
 
 def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app):
@@ -753,78 +709,92 @@ def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app
     old_date = date.today().replace(day=1) - timedelta(days=10)
 
     with app.app_context():
-        party = db.session.execute(db.select(Party).limit(1)).scalar_one()
-        invoice = Invoice(
-            party_id=party.id,
-            invoice_number="MKR-OLD-0001",
-            invoice_date=old_date,
-            due_date=old_date,
-            total_eur=100.0,
-            total_try=4000.0,
-            exchange_rate=40.0,
-            status=Invoice.STATUS_PENDING,
-        )
-        db.session.add(invoice)
-        db.session.flush()
-        db.session.add(
-            Payment(
-                invoice_id=invoice.id,
-                payment_date=date.today(),
-                amount_eur=50.0,
-                amount_try=2500.0,
-                exchange_rate=50.0,
-                method=PaymentMethod.CASH,
-            )
+        makbuz_id = _make_statement(_first_dentist_id(), old_date, "4000.00")
+        record_payment(
+            db.session.get(Makbuz, makbuz_id),
+            payment_date=date.today(),
+            amount=Decimal("2500.00"),
+            method=PaymentMethod.CASH.value,
         )
         db.session.commit()
 
+    # Bu ay: onceki aydan kalan 1.500 TL acik bakiye gorunur, 2.500 TL tahsilat bu doneme aittir.
     current_report = client.get("/reports/").get_data(as_text=True)
-    assert "₺1,500.00" in current_report
+    assert "<span>Açık bakiye (₺)</span><strong>₺1,500.00</strong>" in current_report
+    assert "<span>Tahsil edilen (₺)</span><strong>₺2,500.00</strong>" in current_report
 
+    # Gecmis donem: ozet o doneme dahil, bugunku tahsilat gecmis doneme yazilmaz,
+    # ancak acik bakiye (tum donemlerden kalan) hala 1.500 TL'dir.
     historical_report = client.get(f"/reports/?period=custom&start_date={old_date}&end_date={old_date}").get_data(
         as_text=True
     )
-    assert "₺4,000.00" in historical_report
+    assert "1 iş emri · 1 aylık özet" in historical_report
+    assert "<span>Tahsil edilen (₺)</span><strong>₺0.00</strong><small>0 ödeme hareketi</small>" in historical_report
+    assert "<span>Açık bakiye (₺)</span><strong>₺1,500.00</strong>" in historical_report
 
 
 def test_reports_aging_report(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
-
-        due_dates = [
-            date.today(),
-            date.today() - timedelta(days=15),
-            date.today() - timedelta(days=45),
-            date.today() - timedelta(days=75),
-        ]
-        for i, due_date in enumerate(due_dates):
-            _make_invoice(
-                session=db.session,
-                party_id=party.id,
-                items=[
-                    {
-                        "item_type": "treatment",
-                        "treatment_id": 1,
-                        "description": f"Tedavi {i + 1}",
-                        "quantity": 1,
-                        "unit_price_eur": 200.00,
-                    }
-                ],
-                invoice_date=date.today(),
-                due_date=due_date,
-            )
+        _make_statement(_first_dentist_id(), date.today().replace(day=1) - timedelta(days=10), "1000.00")
 
     response = client.get("/reports/")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
+    assert "Toplam açık bakiye: ₺1,000.00" in html
     assert "Devreden & Açık Borçlar" in html
     assert "Vadesi henüz gelmedi" in html
     assert "1–30 gün gecikmiş" in html
     assert "31–60 gün gecikmiş" in html
     assert "61–90 gün gecikmiş" in html
     assert "91+ gün gecikmiş" in html
+
+
+def test_aging_buckets_use_outstanding_balance_of_statements_and_opening_debt(app):
+    """Vade kovalari acik hesap ozeti bakiyelerini ve devreden borcu (91+ gun) dogru toplamali."""
+    from app.services.reports_service import build_aging_buckets
+
+    with app.app_context():
+        party_id = _first_dentist_id()
+        party = db.session.get(Party, party_id)
+        party.previous_balance = Decimal("700.00")
+        db.session.commit()
+
+        # Vade = izleyen ayin 15'i; rapor bitis tarihi 2026-07-31.
+        statements = {
+            (2026, 7): _make_statement(party_id, date(2026, 7, 10), "100.00"),  # vade 15 Agu -> henuz gelmedi
+            (2026, 6): _make_statement(party_id, date(2026, 6, 10), "200.00"),  # vade 15 Tem -> 16 gun
+            (2026, 5): _make_statement(party_id, date(2026, 5, 10), "300.00"),  # vade 15 Haz -> 46 gun
+            (2026, 4): _make_statement(party_id, date(2026, 4, 10), "400.00"),  # vade 15 May -> 77 gun
+            (2026, 3): _make_statement(party_id, date(2026, 3, 10), "500.00"),  # vade 15 Nis -> 107 gun
+            (2026, 2): _make_statement(party_id, date(2026, 2, 10), "600.00"),  # tamamen odenecek
+        }
+        # Nisan kismen, Subat tamamen tahsil edilir; yalnizca kalan bakiye kovaya girmeli.
+        record_payment(
+            db.session.get(Makbuz, statements[(2026, 4)]),
+            payment_date=date(2026, 7, 1),
+            amount=Decimal("150.00"),
+            method=PaymentMethod.CASH.value,
+        )
+        record_payment(
+            db.session.get(Makbuz, statements[(2026, 2)]),
+            payment_date=date(2026, 7, 1),
+            amount=Decimal("600.00"),
+            method=PaymentMethod.TRANSFER.value,
+        )
+        db.session.commit()
+
+        all_makbuzlar = db.session.execute(db.select(Makbuz).order_by(Makbuz.year, Makbuz.month)).scalars().all()
+        buckets = build_aging_buckets(date(2026, 7, 31), all_makbuzlar)
+
+    assert [(b.count, b.amount) for b in buckets] == [
+        (1, Decimal("100.00")),
+        (1, Decimal("200.00")),
+        (1, Decimal("300.00")),
+        (1, Decimal("250.00")),
+        (2, Decimal("1200.00")),  # Mart ozeti (500) + acilis borcu (700)
+    ]
 
 
 # ==================== PAYMENT TESTS ====================
@@ -1049,7 +1019,7 @@ def test_party_crud_company_customer(client, app):
         assert party.display_name == "ABC Saglik A.S."
 
 
-def test_changing_patient_type_deactivates_legacy_patient(client, app):
+def test_editing_dentist_keeps_type_and_active_status(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():

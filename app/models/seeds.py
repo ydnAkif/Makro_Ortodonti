@@ -12,10 +12,8 @@ from sqlalchemy.orm import Session, scoped_session
 
 from .models import (
     ExchangeRate,
-    Invoice,
     Party,
     PartyType,
-    Patient,
     Settings,
     Treatment,
     TreatmentCategory,
@@ -303,66 +301,3 @@ def seed_sample_data() -> str | None:
     if is_generated:
         generated_password = admin_password
     return generated_password
-
-
-def migrate_patients_to_parties() -> int:
-    """Migrate existing patients to Party records. Must be called inside app context."""
-    from app.extensions import db
-
-    migrated = 0
-    patients = db.session.execute(db.select(Patient).where(Patient.party_id.is_(None))).scalars().all()
-
-    for patient in patients:
-        existing = db.session.execute(
-            db.select(Party).where(
-                Party.party_type == PartyType.PATIENT,
-                Party.first_name == patient.first_name,
-                Party.last_name == patient.last_name,
-                Party.phone == patient.phone,
-            )
-        ).scalar_one_or_none()
-
-        if existing:
-            patient.party_id = existing.id
-        else:
-            party = Party(
-                party_type=PartyType.PATIENT,
-                name=f"{patient.first_name} {patient.last_name}",
-                first_name=patient.first_name,
-                last_name=patient.last_name,
-                phone=patient.phone,
-                email=patient.email,
-                address=patient.address,
-                tax_id=getattr(patient, "tax_id", None),
-                notes=patient.notes,
-                date_of_birth=patient.date_of_birth,
-                treatment_status=patient.treatment_status,
-                is_active=patient.is_active,
-            )
-            db.session.add(party)
-            db.session.flush()
-            patient.party_id = party.id
-        migrated += 1
-
-    if migrated > 0:
-        db.session.commit()
-
-    return migrated
-
-
-def link_invoices_to_parties() -> int:
-    """Link existing invoices to parties via their patients. Must be called inside app context."""
-    from app.extensions import db
-
-    linked = 0
-    invoices = db.session.execute(db.select(Invoice).where(Invoice.party_id.is_(None))).scalars().all()
-
-    for invoice in invoices:
-        if invoice.patient and invoice.patient.party_id:
-            invoice.party_id = invoice.patient.party_id
-            linked += 1
-
-    if linked > 0:
-        db.session.commit()
-
-    return linked
