@@ -1,10 +1,17 @@
-# Makro Ortodonti (v3.1.1) 🌟
+# Makro Ortodonti (v3.1.2) 🌟
 
 [![Python Version](https://img.shields.io/badge/python-3.13%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![Flask Version](https://img.shields.io/badge/flask-3.x-green.svg)](https://flask.palletsprojects.com/)
 [![Test Suite](https://img.shields.io/badge/pytest-passing-success.svg)]()
 
 Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve aparey takiplerini, **TRY (₺)**, **EUR (€)** ve **USD ($)** çoklu para birimli fiyatlandırmayı, bilgilendirme amaçlı hesap özetlerini, devreden borç takibini, WhatsApp bildirimlerini ve klinik raporlamayı tek noktadan yöneten Flask tabanlı klinik operasyon yazılımıdır. Uygulamadaki hesap özetleri resmi fatura veya makbuz değildir; e-fatura süreçleri uygulama dışında yürütülür.
+
+---
+
+## 🧹 v3.1.2 Teknik Borç Temizliği: Legacy Modeller & Katalog Tek Kaynağı
+
+- **🗑️ Legacy EUR fatura modelleri kaldırıldı**: `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ile `invoice_service.py`/`pdf_service.py` silindi; aktif akış yalnızca **WorkOrder → Makbuz → MakbuzPayment/PartyPayment**. Legacy tablolar `20261016_02` migration'ı ile düşürülür (tablo boş değilse işlem durur — sessiz veri kaybı yok). Hasta kayıtları artık `Party` modelinde `party_type = PATIENT` ile tutulur; `/patients/*` yalnızca `/parties/`'e yönlendirir.
+- **📚 Tedavi kataloğu tek kaynakta**: `ANA_ISLEMLER` / `EKSTRA_ISLEMLER` / `TREATMENT_CATALOG` artık yalnızca `app/constants.py`'da tanımlı; hem `seeds.py` hem de `20260720_02` migration'ı buradan beslenir. `Z Zemberek` fiyatı ve ekstra işlem para birimleri üretim verisiyle hizalandı; migration **idempotent** hâle getirildi (katalog zaten güncelse silme/ekleme yapmaz).
 
 ---
 
@@ -94,7 +101,7 @@ Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve apar
 - **📦 `parties.py` Refactoring**: `_compute_monthly_totals()` ve `_compute_previous_debt()` helper fonksiyonları çıkarıldı; `detail_party` fonksiyonu sadeleştirildi.
 - **🔑 ENCRYPTION_KEY Dokümantasyonu**: `config.py`'da Fernet şifreleme kullanımı açıklandı.
 - **🔒 Brute Force Koruması Dokümantasyonu**: `auth.py` login fonksiyonuna koruma detayları eklendi.
-- **🧬 Party/Patient Mimari Kararı**: `Party` (STI) ve `Patient` (legacy) modelleri docstring'ler ile dokümante edildi.
+- **🧬 Party/Patient Mimari Kararı**: Hasta kayıtları tek `Party` modelinde `party_type = PATIENT` ile tutulur; pre-v3 `Patient`/`Invoice` modelleri kaldırılmıştır (bkz. v3.1.2).
 - **📝 `Treatment.price_eur` İsim Karmaşası**: Sütun adının historical olduğu, `base_price` property'sinin kullanılması gerektiği açıklandı.
 - **🗂️ Test Dosyası Birleştirme**: `test_makbuz_fixes.py` → `test_makbuz.py`'a taşındı.
 - **📦 requirements-dev.txt Genişletme**: `ruff`, `mypy`, `pre-commit` eklendi.

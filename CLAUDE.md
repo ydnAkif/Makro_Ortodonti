@@ -40,7 +40,7 @@ run.py           Application entry point
 | `app/config.py` | All environment-variable configuration |
 | `app/cli.py` | `flask db-tools seed / reset-password / backup` |
 | `app/models/models.py` | **All domain models** (see below) |
-| `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, status labels |
+| `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, `MAKBUZ_STATUS_LABELS`, `TREATMENT_CATALOG` (single source for the treatment catalogue) |
 | `app/authz.py` | Central permission matrix (`admin = *`; `staff` limited) |
 | `app/services/makbuz_service.py` | Generates/syncs a monthly `Makbuz` from work orders |
 | `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment`, excess allocation |
@@ -51,7 +51,6 @@ run.py           Application entry point
 | `app/services/backup_service.py` | Verified SQLite backups into `data/backups/` (keeps 30) |
 | `app/services/exchange_service.py` | Frankfurter/ECB + TCMB fallback rate fetch |
 | `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
-| `app/services/invoice_service.py` | **Legacy** EUR invoice service (see "Legacy" below) |
 | `app/static/css/style.css` | **Design system** — all CSS custom properties live here |
 
 Routes: `parties.py` (dentist CRUD, work orders, live search), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (read-only JSON), `health.py`.
@@ -77,9 +76,9 @@ Party (DENTIST)
 - Statement breakdown shown everywhere (UI, PDF, WhatsApp): this month's work → this month's KDV → this month's total → carried-over debt → total payable.
 - No draft/approval step: work orders hit the balance immediately. `Makbuz.STATUS_DRAFT` still exists as the initial value; `sent` = delivered via WhatsApp (does **not** lock editing); `paid` = fully collected. A statement with `MakbuzPayment` rows cannot be deleted until those movements are removed.
 
-### Legacy (kept for history, do not build on it)
+### Legacy EUR invoice design (removed)
 
-`Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` + `app/services/invoice_service.py` belong to the pre-v3 EUR invoice design. They have **no UI routes and 0 rows in production data**, but are still referenced by `reports_service.fetch_report_data`, `settings` (data reset), seeds and many tests. Removing them requires a dedicated refactor + a table-drop migration. `/patients/*` only redirects old bookmarks to `/parties`.
+`Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment`, `app/services/invoice_service.py` and `app/services/pdf_service.py` belonged to the pre-v3 EUR invoice design and have been **removed**: migration `20261016_02` drops the tables and `Base.metadata` no longer defines the models. Patient-like records are now `Party` rows with `party_type = PATIENT`; `/patients/*` only redirects old bookmarks to `/parties`. Reports read `Makbuz`/`WorkOrder`/`Party` only. Do not reintroduce these models.
 
 ### Key enums / constants
 

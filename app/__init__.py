@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "3.1.1"
+__version__ = "3.1.2"
 
 
 logger = logging.getLogger(__name__)
