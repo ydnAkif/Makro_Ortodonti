@@ -16,7 +16,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 # Yedek dosya adı güvenlik filtresi (path traversal engellemek için)
-_SAFE_FILENAME_RE = re.compile(r'^makroortodonti_\d{8}_\d{6}\.db$')
+_SAFE_FILENAME_RE = re.compile(r"^makroortodonti_\d{8}_\d{6}\.db$")
 
 BACKUP_KEEP = 30  # saklanacak maksimum yedek sayısı
 
@@ -36,6 +36,7 @@ def _db_path() -> Path | None:
     """SQLAlchemy URI'sinden SQLite dosya yolunu çıkar."""
     try:
         from app.extensions import db
+
         uri: str = db.engine.url.database or ""
         if uri and uri != ":memory:":
             return Path(uri).resolve()
@@ -46,33 +47,51 @@ def _db_path() -> Path | None:
     return candidate if candidate.exists() else None
 
 
+def verify_backup(path: Path) -> bool:
+    """Yedek dosyasının sağlam bir SQLite veritabanı olduğunu doğrular."""
+    import sqlite3
+
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            return conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
 def create_backup() -> Path:
     """Veritabanının anlık yedeğini alır ve yedek dosyasının yolunu döndürür.
 
-    SQLite'ın kendi backup API'sini (wal_checkpoint dahil) kullanmak yerine
-    dosyayı doğrudan kopyalarız — SQLite WAL modunda bile güvenlidir çünkü
-    SQLite'ın SQLITE_CHECKPOINT_PASSIVE moduyla çalışan shutil.copy2, tutarlı
-    bir snapshot üretir.  Daha güvenli bir alternatif için sqlite3.connect +
-    .backup() kullanılabilir.
+    Dosya kopyalamak yerine sqlite3'ün `.backup()` API'si kullanılır; bu API
+    WAL modunda bile tutarlı bir snapshot üretir. Yedek alındıktan sonra
+    `PRAGMA integrity_check` ile doğrulanır; bozuksa dosya silinir ve hata
+    fırlatılır (böylece bozuk bir yedek eski sağlam yedeklerin yerini almaz).
     """
     source = _db_path()
     if not source or not source.exists():
-        raise FileNotFoundError(
-            f"Veritabanı dosyası bulunamadı: {source!s}"
-        )
+        raise FileNotFoundError(f"Veritabanı dosyası bulunamadı: {source!s}")
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     dest = _backup_dir() / f"makroortodonti_{stamp}.db"
 
-    # sqlite3 modülünün .backup() API'si WAL journal'ını da flusher — en güvenli yol.
     import sqlite3
+
     src_conn = sqlite3.connect(str(source))
     dst_conn = sqlite3.connect(str(dest))
     try:
         src_conn.backup(dst_conn)
+        # Kaynak WAL modundaysa yedek de WAL başlığını miras alır ve yanında
+        # -wal/-shm artıkları bırakır; yedeği tek, taşınabilir dosya yap.
+        dst_conn.execute("PRAGMA journal_mode=DELETE")
     finally:
         dst_conn.close()
         src_conn.close()
+
+    if not verify_backup(dest):
+        dest.unlink(missing_ok=True)
+        raise RuntimeError(f"Yedek doğrulaması başarısız, dosya silindi: {dest.name}")
 
     logger.info("Veritabanı yedeği alındı: %s", dest.name)
     _prune_old_backups()
@@ -90,17 +109,19 @@ def list_backups() -> list[dict]:
     result = []
     for f in files:
         stat = f.stat()
-        ts_str = f.name[len("makroortodonti_"):-len(".db")]
+        ts_str = f.name[len("makroortodonti_") : -len(".db")]
         try:
             ts = datetime.strptime(ts_str, "%Y%m%d_%H%M%S")
             label = ts.strftime("%d.%m.%Y %H:%M:%S")
         except ValueError:
             label = ts_str
-        result.append({
-            "filename": f.name,
-            "label": label,
-            "size_kb": round(stat.st_size / 1024, 1),
-        })
+        result.append(
+            {
+                "filename": f.name,
+                "label": label,
+                "size_kb": round(stat.st_size / 1024, 1),
+            }
+        )
     return result
 
 

@@ -15,6 +15,7 @@ def seed_db_command():
         migrate_patients_to_parties,
         link_invoices_to_parties,
     )
+
     click.echo("Initializing database tables...")
     init_db()
     click.echo("Seeding catalog and sample data...")
@@ -41,9 +42,7 @@ def reset_password_command(username, password):
     from app.models.models import User
     import bcrypt
 
-    user = db.session.execute(
-        db.select(User).where(User.username == username)
-    ).scalar_one_or_none()
+    user = db.session.execute(db.select(User).where(User.username == username)).scalar_one_or_none()
 
     if not user:
         click.echo(f"Hata: '{username}' adında bir kullanıcı bulunamadı.", err=True)
@@ -52,6 +51,23 @@ def reset_password_command(username, password):
     user.password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     db.session.commit()
     click.echo(f"Başarılı: '{username}' kullanıcısının şifresi güncellendi.")
+
+
+@db_cli.command("backup")
+def backup_command():
+    """Veritabanının doğrulanmış bir yedeğini data/backups/ altına alır.
+
+    Uygulama süreci çalışmıyorken de (ör. cron) kullanılabilir:
+        flask --app run:app db-tools backup
+    """
+    from app.services.backup_service import create_backup
+
+    try:
+        dest = create_backup()
+    except Exception as exc:
+        click.echo(f"Hata: yedek alınamadı: {exc}", err=True)
+        raise SystemExit(1) from exc
+    click.echo(f"Yedek alındı ve doğrulandı: {dest}")
 
 
 def register_cli_commands(app):
