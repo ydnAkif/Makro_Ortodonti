@@ -259,7 +259,7 @@ def mark_paid(makbuz_id):
 
         if makbuz.outstanding_amount > 0:
             flash(
-                f"Kısmi ödeme kaydedildi: ₺{paid_amount:,.2f}. " f"Kalan bakiye: ₺{makbuz.outstanding_amount:,.2f}",
+                f"Kısmi ödeme kaydedildi: ₺{paid_amount:,.2f}. Kalan bakiye: ₺{makbuz.outstanding_amount:,.2f}",
                 "success",
             )
             return redirect(url_for("payments.list_payments", tab="pending"))
@@ -325,7 +325,7 @@ def pay_previous_balance(party_id):
         remaining = party.previous_balance_outstanding
         if remaining > 0:
             flash(
-                f"Devreden borç tahsilatı kaydedildi: ₺{amount:,.2f}. " f"Kalan: ₺{remaining:,.2f}",
+                f"Devreden borç tahsilatı kaydedildi: ₺{amount:,.2f}. Kalan: ₺{remaining:,.2f}",
                 "success",
             )
         else:

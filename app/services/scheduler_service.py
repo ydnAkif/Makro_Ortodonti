@@ -10,14 +10,26 @@ import logging
 import os
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import Any, cast
 
 from apscheduler.schedulers.background import BackgroundScheduler
+from sqlalchemy.engine import CursorResult
 
 from app.constants import MONTH_NAMES, VAT_RATE
 
 logger = logging.getLogger(__name__)
 
 _scheduler: BackgroundScheduler | None = None
+
+
+def _rowcount(result: Any) -> int:
+    """DML (UPDATE/DELETE) sonucundan etkilenen satır sayısını döndürür.
+
+    SQLAlchemy 2.1 tip ipuçlarında ``Result`` sınıfı ``rowcount`` içermiyor;
+    gerçek çalışma zamanı nesnesi ise ``CursorResult``'tur.
+    """
+    return cast(CursorResult, result).rowcount
+
 
 SETTINGS_KEY = "makbuz_auto_run_date"
 AUTO_SEND_RUN_KEY = "makbuz_auto_send_run_date"
@@ -55,7 +67,7 @@ def _claim_todays_run(key: str = SETTINGS_KEY, description: str | None = None) -
         db.update(Settings).where(Settings.key == key, Settings.value != today_str).values(value=today_str)
     )
     db.session.commit()
-    return result.rowcount == 1
+    return _rowcount(result) == 1
 
 
 def auto_send_enabled() -> bool:
@@ -321,7 +333,7 @@ def _purge_old_login_attempts(app) -> None:
         try:
             result = db.session.execute(db.delete(LoginAttempt).where(LoginAttempt.created_at < cutoff))
             db.session.commit()
-            logger.info("LoginAttempt temizliği: %s kayıt silindi (>30 gün).", result.rowcount)
+            logger.info("LoginAttempt temizliği: %s kayıt silindi (>30 gün).", _rowcount(result))
         except Exception as exc:
             db.session.rollback()
             logger.warning("LoginAttempt temizliği başarısız: %s", exc)
@@ -339,7 +351,7 @@ def _purge_old_audit_logs(app) -> None:
         try:
             result = db.session.execute(db.delete(AuditLog).where(AuditLog.occurred_at < cutoff))
             db.session.commit()
-            logger.info("AuditLog temizliği: %s kayıt silindi (%s günden eski).", result.rowcount, days)
+            logger.info("AuditLog temizliği: %s kayıt silindi (%s günden eski).", _rowcount(result), days)
         except Exception as exc:
             db.session.rollback()
             logger.warning("AuditLog temizliği başarısız: %s", exc)

@@ -57,10 +57,10 @@ def send_invoice_email(invoice) -> tuple[bool, str]:
 
         body = f"""Sayın {recipient_name},
 
-{invoice.invoice_date.strftime('%d.%m.%Y')} tarihli {invoice.invoice_number} numaralı faturanız ekte gönderilmiştir.
+{invoice.invoice_date.strftime("%d.%m.%Y")} tarihli {invoice.invoice_number} numaralı faturanız ekte gönderilmiştir.
 
 Toplam Tutar: ₺{invoice.total_try:,.2f} (€{invoice.total_eur:,.2f})
-{"Son Ödeme Tarihi: " + invoice.due_date.strftime('%d.%m.%Y') if invoice.due_date else ""}
+{"Son Ödeme Tarihi: " + invoice.due_date.strftime("%d.%m.%Y") if invoice.due_date else ""}
 
 Ödeme durumunuzla ilgili sorularınız için bizimle iletişime geçebilirsiniz.
 
