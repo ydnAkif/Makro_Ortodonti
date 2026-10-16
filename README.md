@@ -234,7 +234,16 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 
 > **Önemli Not:** WhatsApp entegrasyonu nedeniyle Gunicorn `--workers 1` ile çalıştırılmalıdır.
 >
-> **Yedekleme:** Gece 02:00 yedeği uygulama içi zamanlayıcıyla alınır ve yalnızca süreç o saatte açıksa çalışır. Garanti için `db-tools backup` komutunu ayrıca cron/launchd ile zamanlayın, örneğin her gece 02:15:
+> **Yedekleme:** Gece 02:00 yedeği uygulama içi zamanlayıcıyla alınır ve yalnızca süreç o saatte açıksa çalışır. Garanti için `db-tools backup` komutunu ayrıca işletim sistemi zamanlayıcısıyla çalıştırın.
+>
+> **macOS (launchd):** Hazır kurulum betiği — uygulama kapalı olsa bile her gece 02:15'te yedek alır:
+> ```bash
+> bash scripts/install_backup_schedule.sh              # kur
+> bash scripts/install_backup_schedule.sh --uninstall  # kaldır
+> ```
+> Betik `scripts/backup_schedule/com.makroortodonti.backup.plist` şablonunu `~/Library/LaunchAgents/` altına yerleştirir; günlükler `logs/backup.log` dosyasına yazılır. Hemen denemek için: `launchctl kickstart -k gui/$(id -u)/com.makroortodonti.backup`.
+>
+> **Linux/macOS (cron) alternatifi:**
 > ```cron
 > 15 2 * * * cd /yol/Makro_Ortodonti && .venv/bin/flask --app run:app db-tools backup
 > ```

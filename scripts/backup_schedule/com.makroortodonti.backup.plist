@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Gece yedekleme görevi (macOS launchd şablonu).
+
+  Uygulama içi zamanlayıcı yalnızca süreç açıkken çalışır; bu görev ise
+  uygulama kapalı olsa bile her gece 02:15'te `db-tools backup` komutunu
+  çalıştırır. `__PROJECT_DIR__` yer tutucusu install_backup_schedule.sh
+  tarafından gerçek proje yolu ile değiştirilir.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.makroortodonti.backup</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PROJECT_DIR__/.venv/bin/python</string>
+        <string>-m</string>
+        <string>flask</string>
+        <string>--app</string>
+        <string>run:app</string>
+        <string>db-tools</string>
+        <string>backup</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__PROJECT_DIR__</string>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>15</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>__PROJECT_DIR__/logs/backup.log</string>
+    <key>StandardErrorPath</key>
+    <string>__PROJECT_DIR__/logs/backup.err.log</string>
+
+    <key>RunAtLoad</key>
+    <false/>
+</dict>
+</plist>

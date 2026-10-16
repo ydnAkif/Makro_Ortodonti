@@ -111,7 +111,7 @@ Party (DENTIST)
 | Sunday 03:00 | Purge old `LoginAttempt` rows |
 | 1st of month 03:30 | Purge `AuditLog` older than `AUDIT_RETENTION_DAYS` |
 
-The scheduler only runs while the app process is up. For guaranteed backups also schedule `flask --app run:app db-tools backup` via cron/launchd.
+The scheduler only runs while the app process is up. For guaranteed backups also schedule `flask --app run:app db-tools backup` via cron/launchd. On macOS, `bash scripts/install_backup_schedule.sh` installs a LaunchAgent that runs it daily at 02:15 even when the app is closed (`--uninstall` removes it).
 
 ---
 

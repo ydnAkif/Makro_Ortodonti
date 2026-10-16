@@ -32,5 +32,8 @@ output/
 tmp/
 instance/
 
+# launchd günlükleri (bkz. scripts/install_backup_schedule.sh)
+logs/
+
 # Editor/OS noise
 .DS_Store
