@@ -10,8 +10,17 @@ import pytest
 
 from app.extensions import db
 from app.models.models import (
-    ExchangeRate, Invoice, InvoiceItem, InvoiceItemType, Party, PartyType, Payment, PaymentMethod,
-    Settings, Treatment, WorkOrder
+    ExchangeRate,
+    Invoice,
+    InvoiceItem,
+    InvoiceItemType,
+    Party,
+    PartyType,
+    Payment,
+    PaymentMethod,
+    Settings,
+    Treatment,
+    WorkOrder,
 )
 from conftest import login
 
@@ -50,8 +59,8 @@ def _make_invoice(session, party_id, items, invoice_date=None, due_date=None):
     return invoice
 
 
-
 # ==================== AUTH ====================
+
 
 def test_login_invalid_password(client):
     """Yanlis sifre ile giris yapilamaz."""
@@ -83,23 +92,24 @@ def test_unauthenticated_redirect(client):
 
 # ==================== DASHBOARD ====================
 
+
 def test_dashboard_loads(client, app):
     """Dashboard sayfasi acilmali ve temel bilgileri gostermeli."""
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
-        db.session.add(WorkOrder(
-            party_id=party.id,
-            work_date=date.today(),
-            apparatus_type="Aparey",
-            patient_name="Dashboard Test",
-            apparatus_price=Decimal("100.00"),
-            extra_price=Decimal("0.00"),
-            total_price=Decimal("100.00"),
-        ))
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+        db.session.add(
+            WorkOrder(
+                party_id=party.id,
+                work_date=date.today(),
+                apparatus_type="Aparey",
+                patient_name="Dashboard Test",
+                apparatus_price=Decimal("100.00"),
+                extra_price=Decimal("0.00"),
+                total_price=Decimal("100.00"),
+            )
+        )
         db.session.commit()
 
     response = client.get("/")
@@ -108,6 +118,7 @@ def test_dashboard_loads(client, app):
 
 
 # ==================== PATIENTS CRUD ====================
+
 
 def test_patient_list(client, app):
     """Hasta listesi redirect olmali."""
@@ -121,18 +132,20 @@ def test_patient_add(client, app):
     """Dis hekimi ekleme + otomatik Party olusturma."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/parties/add", data={
-        "name": "Dr. Zeynep Kaya",
-        "phone": "5559998877",
-        "email": "zeynep@test.com",
-        "is_active": "on",
-    }, follow_redirects=False)
+    response = client.post(
+        "/parties/add",
+        data={
+            "name": "Dr. Zeynep Kaya",
+            "phone": "5559998877",
+            "email": "zeynep@test.com",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.name == "Dr. Zeynep Kaya")
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.name == "Dr. Zeynep Kaya")).scalar_one()
         assert party.phone == "5559998877"
         assert party.party_type == PartyType.DENTIST
 
@@ -142,7 +155,9 @@ def test_patient_detail(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        patient_id = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        patient_id = (
+            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        )
 
     response = client.get(f"/patients/{patient_id}", follow_redirects=False)
     assert response.status_code == 302
@@ -154,14 +169,20 @@ def test_patient_edit(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        patient_id = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        patient_id = (
+            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        )
 
-    response = client.post(f"/parties/{patient_id}/edit", data={
-        "name": "Dr. Guncellenmis Hekim",
-        "phone": "5550001122",
-        "email": "updated@test.com",
-        "is_active": "on",
-    }, follow_redirects=False)
+    response = client.post(
+        f"/parties/{patient_id}/edit",
+        data={
+            "name": "Dr. Guncellenmis Hekim",
+            "phone": "5550001122",
+            "email": "updated@test.com",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
@@ -174,7 +195,9 @@ def test_patient_delete(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        patient_id = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        patient_id = (
+            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        )
 
     response = client.post(f"/parties/{patient_id}/delete", follow_redirects=False)
     assert response.status_code == 302
@@ -189,18 +212,25 @@ def test_patient_add_treatment(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        patient_id = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        patient_id = (
+            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
+        )
 
-    response = client.post(f"/patients/{patient_id}/add-treatment", data={
-        "treatment_id": 1,
-        "treatment_date": date.today().isoformat(),
-        "price_override": "",
-        "notes": "Test tedavi",
-    }, follow_redirects=False)
+    response = client.post(
+        f"/patients/{patient_id}/add-treatment",
+        data={
+            "treatment_id": 1,
+            "treatment_date": date.today().isoformat(),
+            "price_override": "",
+            "notes": "Test tedavi",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code in (302, 404, 405)
 
 
 # ==================== TREATMENTS CRUD ====================
+
 
 def test_treatment_list(client, app):
     """Tedavi listesi gorunmeli."""
@@ -229,18 +259,20 @@ def test_treatment_add(client, app):
     """Tedavi ekleme (admin)."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/treatments/add", data={
-        "name": "New Treatment",
-        "description": "A new test treatment",
-        "category": "ana_islemler",
-        "price_eur": 150.00,
-    }, follow_redirects=False)
+    response = client.post(
+        "/treatments/add",
+        data={
+            "name": "New Treatment",
+            "description": "A new test treatment",
+            "category": "ana_islemler",
+            "price_eur": 150.00,
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
-        t = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "New Treatment")
-        ).scalar_one()
+        t = db.session.execute(db.select(Treatment).where(Treatment.name == "New Treatment")).scalar_one()
         assert t.category == "ana_islemler"
         assert t.price_eur == 150.00
 
@@ -250,16 +282,18 @@ def test_treatment_edit(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        treatment_id = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "Consultation")
-        ).scalar_one().id
+        treatment_id = db.session.execute(db.select(Treatment).where(Treatment.name == "Consultation")).scalar_one().id
 
-    response = client.post(f"/treatments/{treatment_id}/edit", data={
-        "name": "Consultation Updated",
-        "description": "Updated desc",
-        "category": "ana_islemler",
-        "price_eur": 75.00,
-    }, follow_redirects=False)
+    response = client.post(
+        f"/treatments/{treatment_id}/edit",
+        data={
+            "name": "Consultation Updated",
+            "description": "Updated desc",
+            "category": "ana_islemler",
+            "price_eur": 75.00,
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
@@ -273,9 +307,7 @@ def test_treatment_delete(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        treatment_id = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "Extraction")
-        ).scalar_one().id
+        treatment_id = db.session.execute(db.select(Treatment).where(Treatment.name == "Extraction")).scalar_one().id
 
     response = client.post(f"/treatments/{treatment_id}/delete", follow_redirects=False)
     assert response.status_code == 302
@@ -290,11 +322,10 @@ def test_treatment_api_update(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        treatment_id = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "Crown")
-        ).scalar_one().id
+        treatment_id = db.session.execute(db.select(Treatment).where(Treatment.name == "Crown")).scalar_one().id
 
-    response = client.post("/treatments/api/update",
+    response = client.post(
+        "/treatments/api/update",
         data=json.dumps({"id": treatment_id, "name": "Crown Updated", "price_eur": 250.00}),
         content_type="application/json",
     )
@@ -309,7 +340,8 @@ def test_treatment_api_update_invalid_id(client, app):
     """Var olmayan tedavi guncellenemez."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/treatments/api/update",
+    response = client.post(
+        "/treatments/api/update",
         data=json.dumps({"id": 99999, "name": "X"}),
         content_type="application/json",
     )
@@ -321,6 +353,7 @@ def test_treatment_import_xlsx(client, app):
     login(client, "admin", "admin-pass")
 
     from openpyxl import Workbook
+
     wb = Workbook()
     ws = wb.active
     ws.append(["Tedavi Adi", "Kategori", "Fiyat (EUR)", "Aciklama"])
@@ -332,7 +365,8 @@ def test_treatment_import_xlsx(client, app):
     wb.save(buf)
     buf.seek(0)
 
-    response = client.post("/treatments/import",
+    response = client.post(
+        "/treatments/import",
         data={"file": (buf, "test.xlsx")},
         content_type="multipart/form-data",
         follow_redirects=True,
@@ -352,9 +386,7 @@ def test_treatment_import_xlsx(client, app):
         ).scalar_one_or_none()
         assert t2 is not None
 
-        consult = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "Consultation")
-        ).scalar_one()
+        consult = db.session.execute(db.select(Treatment).where(Treatment.name == "Consultation")).scalar_one()
         assert consult.price_eur == 55.0
 
 
@@ -362,7 +394,8 @@ def test_treatment_import_invalid_file(client, app):
     """Gecersiz dosya turu reddedilmeli."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/treatments/import",
+    response = client.post(
+        "/treatments/import",
         data={"file": (io.BytesIO(b"test"), "test.txt")},
         content_type="multipart/form-data",
         follow_redirects=True,
@@ -385,6 +418,7 @@ def test_treatment_import_invalid_file(client, app):
 
 # ==================== SETTINGS ====================
 
+
 def test_settings_page_loads(client, app):
     """Ayarlar sayfasi acilmali."""
     login(client, "admin", "admin-pass")
@@ -396,18 +430,20 @@ def test_settings_update_clinic_info(client, app):
     """Klinik bilgileri guncellenebilmeli."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/settings/update", data={
-        "clinic_name": "Guncellenmis Klinik",
-        "clinic_phone": "02121112233",
-        "clinic_email": "info@klinik.com",
-        "clinic_address": "Ankara",
-    }, follow_redirects=True)
+    response = client.post(
+        "/settings/update",
+        data={
+            "clinic_name": "Guncellenmis Klinik",
+            "clinic_phone": "02121112233",
+            "clinic_email": "info@klinik.com",
+            "clinic_address": "Ankara",
+        },
+        follow_redirects=True,
+    )
     assert response.status_code == 200
 
     with app.app_context():
-        name = db.session.execute(
-            db.select(Settings.value).where(Settings.key == "clinic_name")
-        ).scalar_one()
+        name = db.session.execute(db.select(Settings.value).where(Settings.key == "clinic_name")).scalar_one()
         assert name == "Guncellenmis Klinik"
 
 
@@ -415,10 +451,14 @@ def test_exchange_rate_add_manual(client, app):
     """Manuel kur ekleme."""
     login(client, "admin", "admin-pass")
 
-    response = client.post("/settings/exchange-rate/add", data={
-        "rate_date": "2025-01-15",
-        "eur_try_rate": "38.5000",
-    }, follow_redirects=True)
+    response = client.post(
+        "/settings/exchange-rate/add",
+        data={
+            "rate_date": "2025-01-15",
+            "eur_try_rate": "38.5000",
+        },
+        follow_redirects=True,
+    )
     assert response.status_code == 200
 
     with app.app_context():
@@ -431,6 +471,7 @@ def test_exchange_rate_add_manual(client, app):
 
 # ==================== REPORTS ====================
 
+
 def test_reports_page_loads(client, app):
     """Raporlar sayfasi acilmali."""
     login(client, "admin", "admin-pass")
@@ -441,14 +482,13 @@ def test_reports_page_loads(client, app):
 
 # ==================== PARTY SEARCH ====================
 
+
 def test_party_search(client, app):
     """Kisi arama calismali."""
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
 
     response = client.get(f"/parties/?search={party.name}")
     assert response.status_code == 200
@@ -476,31 +516,36 @@ def test_party_referred_by(client, app):
         db.session.add(referred)
         db.session.commit()
 
-        party = db.session.execute(
-            db.select(Party).where(Party.name == "Sevkli Hasta")
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.name == "Sevkli Hasta")).scalar_one()
         assert party.referred_by_id == dentist.id
 
 
 # ==================== BUG FIX TESTS ====================
+
 
 def test_party_list_enum_badges(client, app):
     """Parties listesi dogru bicimde calismali."""
     login(client, "admin", "admin-pass")
 
     # Create DENTIST parties (is_active must be "on" to appear in list)
-    client.post("/parties/add", data={
-        "party_type": "dentist",
-        "name": "Dr. Badge Test 1",
-        "phone": "5559990001",
-        "is_active": "on",
-    })
-    client.post("/parties/add", data={
-        "party_type": "dentist",
-        "name": "Dr. Badge Test 2",
-        "phone": "5559990002",
-        "is_active": "on",
-    })
+    client.post(
+        "/parties/add",
+        data={
+            "party_type": "dentist",
+            "name": "Dr. Badge Test 1",
+            "phone": "5559990001",
+            "is_active": "on",
+        },
+    )
+    client.post(
+        "/parties/add",
+        data={
+            "party_type": "dentist",
+            "name": "Dr. Badge Test 2",
+            "phone": "5559990002",
+            "is_active": "on",
+        },
+    )
 
     # All parties page
     response = client.get("/parties/")
@@ -531,9 +576,7 @@ def test_email_service_party_only(client, app):
     from app.services.email_service import send_invoice_email
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
         invoice = _make_invoice(
             session=db.session,
             party_id=party.id,
@@ -551,9 +594,7 @@ def test_whatsapp_service_party_only(client, app):
     from app.services.whatsapp_service import WhatsAppService
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
         invoice = _make_invoice(
             session=db.session,
             party_id=party.id,
@@ -567,6 +608,7 @@ def test_whatsapp_service_party_only(client, app):
 
 
 # ==================== UI CONTRACT TESTS ====================
+
 
 def test_login_success(client):
     response = login(client, "admin", "admin-pass")
@@ -593,6 +635,7 @@ def test_party_form_has_unique_common_fields_and_active_default(client):
 
 
 # ==================== SETTINGS TESTS ====================
+
 
 def test_settings_update_does_not_overwrite_unsent_fields(client, app):
     login(client, "admin", "admin-pass")
@@ -645,7 +688,7 @@ def test_defensive_validation_exchange_rate(client, app):
     response = client.post(
         "/settings/exchange-rate/add",
         data={"rate_date": "2026-07-19", "eur_try_rate": "invalid-float-abc"},
-        follow_redirects=True
+        follow_redirects=True,
     )
     assert response.status_code == 200
     assert "Geçersiz tarih veya kur değeri girildi" in response.get_data(as_text=True)
@@ -653,7 +696,7 @@ def test_defensive_validation_exchange_rate(client, app):
     response = client.post(
         "/settings/exchange-rate/add",
         data={"rate_date": "invalid-date", "eur_try_rate": "41.50"},
-        follow_redirects=True
+        follow_redirects=True,
     )
     assert response.status_code == 200
     assert "Geçersiz tarih veya kur değeri girildi" in response.get_data(as_text=True)
@@ -661,26 +704,25 @@ def test_defensive_validation_exchange_rate(client, app):
 
 # ==================== REPORTS TESTS ====================
 
+
 def test_reports_use_payments_for_collections_without_double_counting(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
-        treatment = db.session.execute(
-            db.select(Treatment).where(Treatment.name == "Consultation")
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+        treatment = db.session.execute(db.select(Treatment).where(Treatment.name == "Consultation")).scalar_one()
         invoice = _make_invoice(
             session=db.session,
             party_id=party.id,
-            items=[{
-                "item_type": "treatment",
-                "treatment_id": treatment.id,
-                "description": treatment.name,
-                "quantity": 1,
-                "unit_price_eur": 50.0,
-            }],
+            items=[
+                {
+                    "item_type": "treatment",
+                    "treatment_id": treatment.id,
+                    "description": treatment.name,
+                    "quantity": 1,
+                    "unit_price_eur": 50.0,
+                }
+            ],
             invoice_date=date.today(),
         )
         invoice_id = invoice.id
@@ -690,14 +732,16 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
     assert "Muhasebe Raporları" in report
 
     with app.app_context():
-        db.session.add(Payment(
-            invoice_id=invoice_id,
-            payment_date=date.today(),
-            amount_eur=20.0,
-            amount_try=800.0,
-            exchange_rate=40.0,
-            method=PaymentMethod.CASH,
-        ))
+        db.session.add(
+            Payment(
+                invoice_id=invoice_id,
+                payment_date=date.today(),
+                amount_eur=20.0,
+                amount_try=800.0,
+                exchange_rate=40.0,
+                method=PaymentMethod.CASH,
+            )
+        )
         db.session.commit()
 
     report_after_payment = client.get("/reports/").get_data(as_text=True)
@@ -722,22 +766,24 @@ def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app
         )
         db.session.add(invoice)
         db.session.flush()
-        db.session.add(Payment(
-            invoice_id=invoice.id,
-            payment_date=date.today(),
-            amount_eur=50.0,
-            amount_try=2500.0,
-            exchange_rate=50.0,
-            method=PaymentMethod.CASH,
-        ))
+        db.session.add(
+            Payment(
+                invoice_id=invoice.id,
+                payment_date=date.today(),
+                amount_eur=50.0,
+                amount_try=2500.0,
+                exchange_rate=50.0,
+                method=PaymentMethod.CASH,
+            )
+        )
         db.session.commit()
 
     current_report = client.get("/reports/").get_data(as_text=True)
     assert "₺1,500.00" in current_report
 
-    historical_report = client.get(
-        f"/reports/?period=custom&start_date={old_date}&end_date={old_date}"
-    ).get_data(as_text=True)
+    historical_report = client.get(f"/reports/?period=custom&start_date={old_date}&end_date={old_date}").get_data(
+        as_text=True
+    )
     assert "₺4,000.00" in historical_report
 
 
@@ -745,9 +791,7 @@ def test_reports_aging_report(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
 
         due_dates = [
             date.today(),
@@ -759,13 +803,15 @@ def test_reports_aging_report(client, app):
             _make_invoice(
                 session=db.session,
                 party_id=party.id,
-                items=[{
-                    "item_type": "treatment",
-                    "treatment_id": 1,
-                    "description": f"Tedavi {i+1}",
-                    "quantity": 1,
-                    "unit_price_eur": 200.00,
-                }],
+                items=[
+                    {
+                        "item_type": "treatment",
+                        "treatment_id": 1,
+                        "description": f"Tedavi {i+1}",
+                        "quantity": 1,
+                        "unit_price_eur": 200.00,
+                    }
+                ],
                 invoice_date=date.today(),
                 due_date=due_date,
             )
@@ -791,30 +837,32 @@ def test_party_work_order_totals_on_detail(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
         party_id = party.id
         for i in range(2):
-            db.session.add(WorkOrder(
-                party_id=party_id,
-                work_date=date.today(),
-                apparatus_type="Aparey",
-                patient_name=f"Hasta {i+1}",
-                apparatus_price=Decimal("300.00"),
-                extra_price=Decimal("0.00"),
-                total_price=Decimal("300.00"),
-            ))
+            db.session.add(
+                WorkOrder(
+                    party_id=party_id,
+                    work_date=date.today(),
+                    apparatus_type="Aparey",
+                    patient_name=f"Hasta {i+1}",
+                    apparatus_price=Decimal("300.00"),
+                    extra_price=Decimal("0.00"),
+                    total_price=Decimal("300.00"),
+                )
+            )
         previous_month_date = date.today().replace(day=1) - timedelta(days=1)
-        db.session.add(WorkOrder(
-            party_id=party_id,
-            work_date=previous_month_date,
-            apparatus_type="Önceki Ay Apareyi",
-            patient_name="Önceki Ay Detay Hastası",
-            apparatus_price=Decimal("900.00"),
-            extra_price=Decimal("0.00"),
-            total_price=Decimal("900.00"),
-        ))
+        db.session.add(
+            WorkOrder(
+                party_id=party_id,
+                work_date=previous_month_date,
+                apparatus_type="Önceki Ay Apareyi",
+                patient_name="Önceki Ay Detay Hastası",
+                apparatus_price=Decimal("900.00"),
+                extra_price=Decimal("0.00"),
+                total_price=Decimal("900.00"),
+            )
+        )
         db.session.commit()
 
     response = client.get(f"/parties/{party_id}")
@@ -835,27 +883,38 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
     previous_month_date = today.replace(day=1) - timedelta(days=1)
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
         today_order = WorkOrder(
-            party_id=party.id, work_date=today,
-            apparatus_type=json.dumps([
-                {"name": "Günlük Test Apareyi", "price": 500, "currency": "TL"},
-                {"name": "İkinci Test Apareyi", "price": 200, "currency": "TL"},
-            ], ensure_ascii=False),
-            extra_addons=json.dumps([
-                {"name": "Test Ekstra İşlemi", "price": 100, "currency": "TL"},
-            ], ensure_ascii=False),
-            patient_name="Bugünkü Hasta", apparatus_price=Decimal("700"),
-            extra_price=Decimal("100"), total_price=Decimal("800"),
+            party_id=party.id,
+            work_date=today,
+            apparatus_type=json.dumps(
+                [
+                    {"name": "Günlük Test Apareyi", "price": 500, "currency": "TL"},
+                    {"name": "İkinci Test Apareyi", "price": 200, "currency": "TL"},
+                ],
+                ensure_ascii=False,
+            ),
+            extra_addons=json.dumps(
+                [
+                    {"name": "Test Ekstra İşlemi", "price": 100, "currency": "TL"},
+                ],
+                ensure_ascii=False,
+            ),
+            patient_name="Bugünkü Hasta",
+            apparatus_price=Decimal("700"),
+            extra_price=Decimal("100"),
+            total_price=Decimal("800"),
             notes="Kontrol notu",
         )
         previous_order = WorkOrder(
-            party_id=party.id, work_date=previous_month_date,
-            apparatus_type="Aylık Test Apareyi", extra_addons="None",
-            patient_name="Önceki Ay Hastası", notes="None",
-            apparatus_price=Decimal("900"), extra_price=Decimal("0"),
+            party_id=party.id,
+            work_date=previous_month_date,
+            apparatus_type="Aylık Test Apareyi",
+            extra_addons="None",
+            patient_name="Önceki Ay Hastası",
+            notes="None",
+            apparatus_price=Decimal("900"),
+            extra_price=Decimal("0"),
             total_price=Decimal("900"),
         )
         db.session.add_all([today_order, previous_order])
@@ -872,9 +931,9 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
     assert "₺800.00" in day_html
     assert f"/work-orders/{today_order_id}/edit" in day_html
 
-    search_html = client.get(
-        f"/parties/work-orders?view=day&date={today.isoformat()}&search=test+ekstra"
-    ).get_data(as_text=True)
+    search_html = client.get(f"/parties/work-orders?view=day&date={today.isoformat()}&search=test+ekstra").get_data(
+        as_text=True
+    )
     assert "Bugünkü Hasta" in search_html
     assert "Test Ekstra İşlemi" in search_html
     assert "için 1 sonuç" in search_html
@@ -912,13 +971,15 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
 def test_work_order_delete_returns_to_ledger(client, app):
     login(client, "admin", "admin-pass")
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
         work_order = WorkOrder(
-            party_id=party.id, work_date=date.today(), apparatus_type="Silinecek",
-            patient_name="Silinecek Hasta", apparatus_price=Decimal("100"),
-            extra_price=Decimal("0"), total_price=Decimal("100"),
+            party_id=party.id,
+            work_date=date.today(),
+            apparatus_type="Silinecek",
+            patient_name="Silinecek Hasta",
+            apparatus_price=Decimal("100"),
+            extra_price=Decimal("0"),
+            total_price=Decimal("100"),
         )
         db.session.add(work_order)
         db.session.commit()
@@ -941,22 +1002,25 @@ def test_work_order_delete_returns_to_ledger(client, app):
 
 # ==================== PARTY TESTS ====================
 
+
 def test_party_crud_dentist_customer(client, app):
     login(client, "admin", "admin-pass")
 
-    response = client.post("/parties/add", data={
-        "party_type": "dentist",
-        "name": "DR. mehmet oz",
-        "phone": "+905559876543",
-        "email": "mehmet@dentist.com",
-        "tax_id": "12345678901",
-    }, follow_redirects=False)
+    response = client.post(
+        "/parties/add",
+        data={
+            "party_type": "dentist",
+            "name": "DR. mehmet oz",
+            "phone": "+905559876543",
+            "email": "mehmet@dentist.com",
+            "tax_id": "12345678901",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.name == "Dr. Mehmet Oz")
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.name == "Dr. Mehmet Oz")).scalar_one()
         assert party.party_type == PartyType.DENTIST
         assert party.display_name == "Dr. Mehmet Oz"
         assert party.tax_id == "12345678901"
@@ -965,20 +1029,22 @@ def test_party_crud_dentist_customer(client, app):
 def test_party_crud_company_customer(client, app):
     login(client, "admin", "admin-pass")
 
-    response = client.post("/parties/add", data={
-        "party_type": "dentist",
-        "name": "ABC Saglik A.S.",
-        "phone": "+902125551234",
-        "email": "info@abc.com",
-        "address": "Istanbul",
-        "tax_id": "1234567890",
-    }, follow_redirects=False)
+    response = client.post(
+        "/parties/add",
+        data={
+            "party_type": "dentist",
+            "name": "ABC Saglik A.S.",
+            "phone": "+902125551234",
+            "email": "info@abc.com",
+            "address": "Istanbul",
+            "tax_id": "1234567890",
+        },
+        follow_redirects=False,
+    )
     assert response.status_code == 302
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.name == "ABC Saglik A.S.")
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.name == "ABC Saglik A.S.")).scalar_one()
         assert party.party_type == PartyType.DENTIST
         assert party.display_name == "ABC Saglik A.S."
 
@@ -987,9 +1053,7 @@ def test_changing_patient_type_deactivates_legacy_patient(client, app):
     login(client, "admin", "admin-pass")
 
     with app.app_context():
-        party = db.session.execute(
-            db.select(Party).where(Party.party_type == PartyType.DENTIST)
-        ).scalar_one()
+        party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalar_one()
         party_id = party.id
 
     response = client.post(
@@ -1013,6 +1077,7 @@ def test_changing_patient_type_deactivates_legacy_patient(client, app):
 
 # ==================== TREATMENT TESTS ====================
 
+
 @pytest.mark.parametrize("price,category", [("-1", "ana_islemler"), ("nan", "ana_islemler"), ("10", "invalid")])
 def test_treatment_route_rejects_invalid_financial_values(client, app, price, category):
     login(client, "admin", "admin-pass")
@@ -1034,6 +1099,7 @@ def test_treatment_route_rejects_invalid_financial_values(client, app, price, ca
 
 
 # ==================== SECURITY TESTS ====================
+
 
 def test_smtp_password_encryption_decryption(app):
     with app.app_context():

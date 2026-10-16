@@ -9,6 +9,7 @@ def test_patients_route_redirects_to_dentist_party(app, client):
     """Test /patients/<id> looks up patient's dentist party_id."""
     with app.app_context():
         from app.extensions import db
+
         party = Party(name="Dr. Ahmet Yılmaz", party_type=PartyType.DENTIST, phone="05321112233")
         db.session.add(party)
         db.session.flush()
@@ -60,25 +61,30 @@ def test_party_service_crud_and_validations(app):
 
     with app.app_context():
         # Create party
-        party = PartyService.create_party({
-            "name": "Dr. Ayşe Demir",
-            "party_type": "dentist",
-            "phone": "0533 222 33 44",
-            "email": "ayse@example.com",
-            "address": "Kadıköy İstanbul",
-            "notes": "VIP Hekim",
-            "is_active": "on",
-        })
+        party = PartyService.create_party(
+            {
+                "name": "Dr. Ayşe Demir",
+                "party_type": "dentist",
+                "phone": "0533 222 33 44",
+                "email": "ayse@example.com",
+                "address": "Kadıköy İstanbul",
+                "notes": "VIP Hekim",
+                "is_active": "on",
+            }
+        )
         assert party.id is not None
         assert party.name == "Dr. Ayşe Demir"
         assert party.party_type == PartyType.DENTIST
 
         # Update party
-        updated = PartyService.update_party(party.id, {
-            "name": "Dr. Ayşe Demir (Güncellendi)",
-            "phone": "0533 999 88 77",
-            "is_active": True,
-        })
+        updated = PartyService.update_party(
+            party.id,
+            {
+                "name": "Dr. Ayşe Demir (Güncellendi)",
+                "phone": "0533 999 88 77",
+                "is_active": True,
+            },
+        )
         assert updated.name == "Dr. Ayşe Demir (güncellendi)"
 
         # Empty name validation errors
@@ -105,13 +111,16 @@ def test_party_service_work_order_validations(app):
             PartyService.create_work_order(party.id, {"work_date": "invalid-date"})
 
         # Valid creation
-        wo = PartyService.create_work_order(party.id, {
-            "work_date": date.today().isoformat(),
-            "apparatus_type": "Gece Plağı",
-            "patient_name": "Ali Veli",
-            "apparatus_price": "500",
-            "extra_price": "100",
-        })
+        wo = PartyService.create_work_order(
+            party.id,
+            {
+                "work_date": date.today().isoformat(),
+                "apparatus_type": "Gece Plağı",
+                "patient_name": "Ali Veli",
+                "apparatus_price": "500",
+                "extra_price": "100",
+            },
+        )
         assert wo.id is not None
 
         # Invalid update date
@@ -125,4 +134,3 @@ def test_cli_seed_command(app):
     result = runner.invoke(args=["db-tools", "seed"])
     assert result.exit_code == 0
     assert "Database seeding completed successfully" in result.output
-

@@ -8,11 +8,16 @@ from flask_login import current_user
 
 
 ADMIN_PERMISSIONS = frozenset({"*"})
-STAFF_PERMISSIONS = frozenset({
-    "clinical.view", "clinical.edit",
-    "billing.view", "billing.edit",
-    "reports.view", "messaging.use",
-})
+STAFF_PERMISSIONS = frozenset(
+    {
+        "clinical.view",
+        "clinical.edit",
+        "billing.view",
+        "billing.edit",
+        "reports.view",
+        "messaging.use",
+    }
+)
 # Deliberately admin-only, not part of STAFF_PERMISSIONS above: reversing a
 # makbuz's paid status (billing.cancel_makbuz) and deleting an individual
 # collection entry (payments.delete_payment) both destroy financial history
@@ -26,7 +31,8 @@ ROLE_PERMISSIONS = {
 
 
 def has_permission(user, permission: str) -> bool:
-    permissions = ROLE_PERMISSIONS.get(getattr(user, "role", None), frozenset())
+    role = getattr(user, "role", None)
+    permissions = ROLE_PERMISSIONS.get(role, frozenset()) if role is not None else frozenset()
     return "*" in permissions or permission in permissions
 
 
@@ -65,14 +71,12 @@ def resolve_api_user():
 
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
-        raw_token = auth_header[len("Bearer "):].strip()
+        raw_token = auth_header[len("Bearer ") :].strip()
         if not raw_token:
             return None
         token_hash = hash_api_token(raw_token)
         return db.session.execute(
-            db.select(User).where(
-                User.api_token_hash == token_hash, User.is_active.is_(True)
-            )
+            db.select(User).where(User.api_token_hash == token_hash, User.is_active.is_(True))
         ).scalar_one_or_none()
 
     if current_user.is_authenticated:
@@ -98,5 +102,3 @@ def api_permissions_required(*permissions: str):
         return wrapped
 
     return decorator
-
-

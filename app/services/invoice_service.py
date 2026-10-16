@@ -9,8 +9,15 @@ from typing import Optional, List, Dict, Any
 from sqlalchemy import Integer, cast, select, update
 
 from app.models.models import (
-    ExchangeRate, Invoice, InvoiceItem, InvoiceItemType,
-    PatientTreatment, Settings, Treatment, Party, money,
+    ExchangeRate,
+    Invoice,
+    InvoiceItem,
+    InvoiceItemType,
+    PatientTreatment,
+    Settings,
+    Treatment,
+    Party,
+    money,
 )
 
 
@@ -59,8 +66,7 @@ def _normalize_item(item_data: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"Yüzde iskonto 100'ü aşamaz (girilen: {discount_value}).")
     if discount_type == "amount" and discount_value > unit_price * quantity:
         raise ValueError(
-            f"Tutar iskontosu ({discount_value:.2f} €) satır tutarını "
-            f"({unit_price * quantity:.2f} €) aşamaz."
+            f"Tutar iskontosu ({discount_value:.2f} €) satır tutarını " f"({unit_price * quantity:.2f} €) aşamaz."
         )
 
     item_type_value = str(item_data.get("item_type", "treatment")).lower()
@@ -82,13 +88,10 @@ def _normalize_item(item_data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class InvoiceService:
-
     @staticmethod
     def generate_invoice_number(session, invoice_date: Optional[date] = None) -> str:
         prefix = (
-            session.execute(
-                select(Settings.value).where(Settings.key == "invoice_prefix")
-            ).scalar_one_or_none()
+            session.execute(select(Settings.value).where(Settings.key == "invoice_prefix")).scalar_one_or_none()
             or "MKR"
         )
         # Increment and return in one database statement. SQLite serializes this
@@ -122,10 +125,7 @@ class InvoiceService:
             .limit(1)
         ).scalar_one_or_none()
         if rate is None:
-            raise ValueError(
-                f"No exchange rate found for date {target_date}. "
-                "Please add an exchange rate first."
-            )
+            raise ValueError(f"No exchange rate found for date {target_date}. " "Please add an exchange rate first.")
         return rate.eur_to_try
 
     @staticmethod
@@ -139,7 +139,7 @@ class InvoiceService:
     ) -> Invoice:
         """
         Create an invoice with flexible items.
-        
+
         items: List of dicts with keys:
             - item_type: InvoiceItemType (treatment, product, service, lab, custom)
             - treatment_id: int (required if item_type == treatment)
@@ -185,7 +185,7 @@ class InvoiceService:
             item_type = item_data["item_type"]
             unit_eur = item_data["unit_price_eur"]
             unit_try = money(unit_eur * rate)
-            
+
             item = InvoiceItem(
                 invoice_id=invoice.id,
                 item_type=item_type,

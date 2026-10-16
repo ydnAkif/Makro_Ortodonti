@@ -8,7 +8,6 @@ from app.services.validation_service import normalize_optional_text
 CURRENCY_SYMBOLS = {"TL": "₺", "EUR": "€", "USD": "$"}
 
 
-
 def _item_lines(raw: str | None, bullet: str = "•") -> list[str]:
     """Same source data as _format_items, but one line per item for the PDF table."""
     raw = normalize_optional_text(raw)
@@ -34,7 +33,6 @@ from app.constants import MONTH_NAMES
 
 
 class MakbuzPDF(BasePDF):
-
     def __init__(self, clinic_name="Makro Ortodonti", clinic_phone="", clinic_email=""):
         super().__init__()
         self.clinic_name = clinic_name
@@ -68,7 +66,7 @@ class MakbuzPDF(BasePDF):
         self.cell(53, 8, "AYLIK HESAP ÖZETİ", align="R")
 
         self.set_draw_color(*self.LINE)
-        self.set_line_width(.35)
+        self.set_line_width(0.35)
         self.line(12, 32, 198, 32)
         self.set_y(38)
 
@@ -147,7 +145,9 @@ class MakbuzPDF(BasePDF):
             detail = "\n".join(_item_lines(wo.apparatus_type) + _item_lines(wo.extra_addons, bullet="+")) or "-"
             self.set_font(self.default_font, "", 7.2)
             detail_lines = self.multi_cell(widths[2] - 3, line_h, detail, dry_run=True, output=MethodReturnValue.LINES)
-            name_lines = self.multi_cell(widths[1] - 2, line_h, wo.patient_name, dry_run=True, output=MethodReturnValue.LINES)
+            name_lines = self.multi_cell(
+                widths[1] - 2, line_h, wo.patient_name, dry_run=True, output=MethodReturnValue.LINES
+            )
             row_h = max(8.0, line_h * max(len(detail_lines), len(name_lines)) + 3.2)
 
             if self.get_y() + row_h > 262:
@@ -241,9 +241,7 @@ def generate_makbuz_pdf(makbuz, work_orders) -> bytes:
     from app.services.makbuz_account_service import account_statement
 
     def get_setting(key, default=""):
-        value = db.session.execute(
-            db.select(Settings.value).where(Settings.key == key)
-        ).scalar_one_or_none()
+        value = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
         return value or default
 
     pdf = MakbuzPDF(

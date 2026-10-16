@@ -31,6 +31,7 @@ from app.services.invoice_service import InvoiceService, _normalize_item
 # _normalize_item — validation boundaries
 # ============================================================
 
+
 class TestNormalizeItem:
     def test_blank_description_rejected(self):
         with pytest.raises(ValueError, match="açıklaması boş olamaz"):
@@ -48,34 +49,44 @@ class TestNormalizeItem:
     @pytest.mark.parametrize("vat_rate", [-1, 101])
     def test_vat_rate_out_of_range_rejected(self, vat_rate):
         with pytest.raises(ValueError, match="0 ile 100 arasında"):
-            _normalize_item(
-                {"description": "Kalem", "quantity": 1, "unit_price_eur": 10, "vat_rate": vat_rate}
-            )
+            _normalize_item({"description": "Kalem", "quantity": 1, "unit_price_eur": 10, "vat_rate": vat_rate})
 
     def test_percent_discount_above_hundred_rejected(self):
         with pytest.raises(ValueError, match="Yüzde iskonto 100"):
-            _normalize_item({
-                "description": "Kalem", "quantity": 1, "unit_price_eur": 10,
-                "discount_type": "percent", "discount_value": 150,
-            })
+            _normalize_item(
+                {
+                    "description": "Kalem",
+                    "quantity": 1,
+                    "unit_price_eur": 10,
+                    "discount_type": "percent",
+                    "discount_value": 150,
+                }
+            )
 
     def test_amount_discount_above_line_total_rejected(self):
         with pytest.raises(ValueError, match="satır tutarını"):
-            _normalize_item({
-                "description": "Kalem", "quantity": 2, "unit_price_eur": 10,
-                "discount_type": "amount", "discount_value": 50,
-            })
+            _normalize_item(
+                {
+                    "description": "Kalem",
+                    "quantity": 2,
+                    "unit_price_eur": 10,
+                    "discount_type": "amount",
+                    "discount_value": 50,
+                }
+            )
 
     def test_valid_item_is_coerced_to_typed_values(self):
-        normalized = _normalize_item({
-            "description": "  Nance aparey  ",
-            "quantity": "3",
-            "unit_price_eur": "12.345",
-            "vat_rate": "20",
-            "discount_type": "percent",
-            "discount_value": "10",
-            "item_type": "TREATMENT",
-        })
+        normalized = _normalize_item(
+            {
+                "description": "  Nance aparey  ",
+                "quantity": "3",
+                "unit_price_eur": "12.345",
+                "vat_rate": "20",
+                "discount_type": "percent",
+                "discount_value": "10",
+                "item_type": "TREATMENT",
+            }
+        )
         assert normalized["description"] == "Nance aparey"
         assert normalized["quantity"] == 3
         assert normalized["unit_price_eur"] == Decimal("12.35")
@@ -95,15 +106,12 @@ class TestNormalizeItem:
 # InvoiceService number + exchange-rate helpers
 # ============================================================
 
+
 class TestInvoiceNumberAndRate:
     def test_number_uses_configured_prefix_and_increments(self, app):
         with app.app_context():
-            db.session.execute(
-                db.update(Settings).where(Settings.key == "invoice_prefix").values(value="LAB")
-            )
-            db.session.execute(
-                db.update(Settings).where(Settings.key == "invoice_next_number").values(value="40")
-            )
+            db.session.execute(db.update(Settings).where(Settings.key == "invoice_prefix").values(value="LAB"))
+            db.session.execute(db.update(Settings).where(Settings.key == "invoice_next_number").values(value="40"))
             db.session.commit()
 
             first = InvoiceService.generate_invoice_number(db.session, date(2026, 5, 4))
@@ -117,9 +125,7 @@ class TestInvoiceNumberAndRate:
 
     def test_missing_counter_raises_instead_of_reusing_number(self, app):
         with app.app_context():
-            db.session.execute(
-                db.delete(Settings).where(Settings.key == "invoice_next_number")
-            )
+            db.session.execute(db.delete(Settings).where(Settings.key == "invoice_next_number"))
             db.session.commit()
             with pytest.raises(RuntimeError, match="invoice_next_number"):
                 InvoiceService.generate_invoice_number(db.session, date(2026, 5, 4))
@@ -145,6 +151,7 @@ class TestInvoiceNumberAndRate:
 # create_invoice
 # ============================================================
 
+
 class TestCreateInvoice:
     def test_empty_item_list_rejected(self, app):
         with app.app_context():
@@ -155,7 +162,8 @@ class TestCreateInvoice:
         with app.app_context():
             with pytest.raises(ValueError, match="Müşteri bulunamadı"):
                 InvoiceService.create_invoice(
-                    db.session, party_id=999999,
+                    db.session,
+                    party_id=999999,
                     items=[{"item_type": "service", "description": "X", "unit_price_eur": 10}],
                 )
 
@@ -166,7 +174,8 @@ class TestCreateInvoice:
             ).scalar_one()
             with pytest.raises(ValueError, match="geçerli bir tedavi"):
                 InvoiceService.create_invoice(
-                    db.session, party_id=party_id,
+                    db.session,
+                    party_id=party_id,
                     items=[{"item_type": "treatment", "description": "X", "unit_price_eur": 10}],
                 )
 
@@ -207,9 +216,9 @@ class TestCreateInvoice:
             assert invoice.due_date == date.today()
             assert invoice.notes == "Test faturası"
 
-            items = db.session.execute(
-                db.select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id)
-            ).scalars().all()
+            items = (
+                db.session.execute(db.select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id)).scalars().all()
+            )
             assert len(items) == 2
 
             treatment_item = next(i for i in items if i.item_type == InvoiceItemType.TREATMENT)
@@ -224,6 +233,7 @@ class TestCreateInvoice:
 # create_invoice_from_treatments (legacy path)
 # ============================================================
 
+
 class TestCreateInvoiceFromTreatments:
     def test_unknown_patient_treatment_rejected(self, app):
         with app.app_context():
@@ -231,27 +241,27 @@ class TestCreateInvoiceFromTreatments:
                 db.select(Party.id).where(Party.party_type == PartyType.DENTIST).limit(1)
             ).scalar_one()
             with pytest.raises(ValueError, match="PatientTreatment 999999 not found"):
-                InvoiceService.create_invoice_from_treatments(
-                    db.session, party_id=party_id, treatment_ids=[999999]
-                )
+                InvoiceService.create_invoice_from_treatments(db.session, party_id=party_id, treatment_ids=[999999])
             db.session.rollback()
 
     def test_happy_path_uses_effective_price(self, app):
         with app.app_context():
             pt_id = db.session.execute(db.select(PatientTreatment.id).limit(1)).scalar_one()
             party_id = db.session.execute(db.select(PatientTreatment.party_id).limit(1)).scalar_one()
-            expected_eur = db.session.execute(
-                db.select(PatientTreatment).where(PatientTreatment.id == pt_id)
-            ).scalar_one().effective_price_eur
+            expected_eur = (
+                db.session.execute(db.select(PatientTreatment).where(PatientTreatment.id == pt_id))
+                .scalar_one()
+                .effective_price_eur
+            )
 
             invoice = InvoiceService.create_invoice_from_treatments(
                 db.session, party_id=party_id, treatment_ids=[pt_id], invoice_date=date.today()
             )
 
             assert invoice.invoice_number.startswith("MKR-")
-            items = db.session.execute(
-                db.select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id)
-            ).scalars().all()
+            items = (
+                db.session.execute(db.select(InvoiceItem).where(InvoiceItem.invoice_id == invoice.id)).scalars().all()
+            )
             assert len(items) == 1
             assert items[0].unit_price_eur == expected_eur
             assert items[0].item_type == InvoiceItemType.TREATMENT

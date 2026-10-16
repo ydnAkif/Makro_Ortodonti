@@ -16,13 +16,14 @@ def index():
     settings = db.session.execute(db.select(Settings)).scalars().all()
     settings_dict = {s.key: s.value for s in settings}
 
-    exchange_rates = db.session.execute(
-        db.select(ExchangeRate).order_by(ExchangeRate.rate_date.desc()).limit(30)
-    ).scalars().all()
+    exchange_rates = (
+        db.session.execute(db.select(ExchangeRate).order_by(ExchangeRate.rate_date.desc()).limit(30)).scalars().all()
+    )
 
     smtp_password_configured = bool(settings_dict.get("smtp_password"))
 
     from app.services.backup_service import list_backups
+
     backups = list_backups()
 
     return render_template(
@@ -72,9 +73,17 @@ def revoke_api_token():
 @permissions_required("settings.manage")
 def update_settings():
     allowed_keys = {
-        "clinic_name", "clinic_address", "clinic_phone", "clinic_email",
-        "tax_id", "invoice_prefix", "invoice_footer_text",
-        "smtp_server", "smtp_port", "smtp_username", "smtp_password",
+        "clinic_name",
+        "clinic_address",
+        "clinic_phone",
+        "clinic_email",
+        "tax_id",
+        "invoice_prefix",
+        "invoice_footer_text",
+        "smtp_server",
+        "smtp_port",
+        "smtp_username",
+        "smtp_password",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]
@@ -84,7 +93,7 @@ def update_settings():
 
     for key in submitted_keys:
         value = request.form.get(key, "").strip()
-        
+
         if key == "smtp_password":
             if not value:
                 continue
@@ -92,11 +101,10 @@ def update_settings():
                 pass
             else:
                 from app.services.security_service import encrypt_value
+
                 value = encrypt_value(value)
 
-        setting = db.session.execute(
-            db.select(Settings).where(Settings.key == key)
-        ).scalar_one_or_none()
+        setting = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one_or_none()
         if setting:
             setting.value = value
         else:
@@ -106,6 +114,7 @@ def update_settings():
 
     # Önbelleklenen ayarlar değişti — cache'i temizle
     from app import invalidate_settings_cache
+
     for key in submitted_keys:
         invalidate_settings_cache(key)
 
@@ -126,6 +135,7 @@ def add_exchange_rate():
         return redirect(url_for("settings.index"))
 
     from app.services.validation_service import parse_date, parse_decimal
+
     rate_date = parse_date(rate_date_str)
     eur_try_rate = parse_decimal(eur_try_rate_str, "0.0001")
     usd_try_rate = parse_decimal(usd_try_rate_str, "0.0001") if usd_try_rate_str else None
@@ -135,10 +145,7 @@ def add_exchange_rate():
         return redirect(url_for("settings.index"))
 
     existing = db.session.execute(
-        db.select(ExchangeRate).where(
-            ExchangeRate.rate_date == rate_date,
-            ExchangeRate.source == "ecb"
-        )
+        db.select(ExchangeRate).where(ExchangeRate.rate_date == rate_date, ExchangeRate.source == "ecb")
     ).scalar_one_or_none()
 
     if existing:
@@ -146,12 +153,14 @@ def add_exchange_rate():
         if usd_try_rate is not None and usd_try_rate > 0:
             existing.usd_to_try = usd_try_rate
     else:
-        db.session.add(ExchangeRate(
-            rate_date=rate_date,
-            eur_to_try=eur_try_rate,
-            usd_to_try=usd_try_rate,
-            source="ecb",
-        ))
+        db.session.add(
+            ExchangeRate(
+                rate_date=rate_date,
+                eur_to_try=eur_try_rate,
+                usd_to_try=usd_try_rate,
+                source="ecb",
+            )
+        )
 
     db.session.commit()
     flash(f"{rate_date} tarihli kur eklendi/güncellendi.", "success")
@@ -163,6 +172,7 @@ def add_exchange_rate():
 @permissions_required("settings.manage")
 def create_backup():
     from app.services.backup_service import create_backup as _create_backup
+
     try:
         dest = _create_backup()
         flash(f"Yedek alındı: {dest.name}", "success")
@@ -176,6 +186,7 @@ def create_backup():
 @permissions_required("settings.manage")
 def download_backup(filename):
     from app.services.backup_service import get_backup_path
+
     path = get_backup_path(filename)
     if not path:
         flash("Yedek dosyası bulunamadı.", "danger")
@@ -190,14 +201,17 @@ def reset_defaults():
     """Klinik kimlik ayarlarını varsayılan değerlere sıfırlar."""
     # Yalnızca klinik bilgisi alanlarını sıfırla; SMTP, WhatsApp, kur kayıtları dokunulmaz.
     resettable = {
-        "clinic_name", "clinic_address", "clinic_phone", "clinic_email",
-        "tax_id", "invoice_prefix", "invoice_footer_text",
+        "clinic_name",
+        "clinic_address",
+        "clinic_phone",
+        "clinic_email",
+        "tax_id",
+        "invoice_prefix",
+        "invoice_footer_text",
     }
     for key in resettable:
         default_val = Settings.DEFAULTS.get(key, "")
-        setting = db.session.execute(
-            db.select(Settings).where(Settings.key == key)
-        ).scalar_one_or_none()
+        setting = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one_or_none()
         if setting:
             setting.value = default_val
         else:
@@ -205,6 +219,7 @@ def reset_defaults():
     db.session.commit()
 
     from app import invalidate_settings_cache
+
     invalidate_settings_cache()
 
     flash("Klinik bilgileri varsayılan değerlere sıfırlandı.", "warning")
@@ -217,8 +232,16 @@ def reset_defaults():
 def purge_demo_data():
     """Doktor/işlem kataloğu ve kullanıcılara dokunmadan tüm operasyonel veriyi siler."""
     from app.models.models import (
-        WorkOrder, Makbuz, MakbuzPayment, PartyPayment, MakbuzSendLog, Payment, ExchangeRate,
-        AuditLog, Invoice, InvoiceItem,
+        WorkOrder,
+        Makbuz,
+        MakbuzPayment,
+        PartyPayment,
+        MakbuzSendLog,
+        Payment,
+        ExchangeRate,
+        AuditLog,
+        Invoice,
+        InvoiceItem,
     )
 
     if request.form.get("confirm_phrase", "").strip().upper() != "SİL":
@@ -250,6 +273,7 @@ def purge_demo_data():
 @permissions_required("settings.manage")
 def fetch_exchange_rate():
     from app.services.exchange_service import fetch_and_store_rate
+
     try:
         rate = fetch_and_store_rate()
         flash(f"Güncel kur: 1 EUR = {rate:.4f} TRY", "success")

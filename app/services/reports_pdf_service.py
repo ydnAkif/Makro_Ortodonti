@@ -11,7 +11,6 @@ from app.constants import MONTH_NAMES
 
 
 class ReportPDF(BasePDF):
-
     def __init__(self, clinic_name="Makro Ortodonti", clinic_phone="", clinic_email=""):
         super().__init__()
         self.clinic_name = clinic_name
@@ -20,6 +19,7 @@ class ReportPDF(BasePDF):
 
     def header(self):
         from app.services.base_pdf import LOGO_PATH
+
         try:
             self.image(LOGO_PATH, x=12, y=9.5, w=18, h=18, keep_aspect_ratio=True)
         except Exception:
@@ -80,6 +80,7 @@ class ReportPDF(BasePDF):
 # Doctor summary PDF
 # ---------------------------------------------------------------------------
 
+
 def generate_doctor_report_pdf(
     clinic_name: str,
     clinic_phone: str,
@@ -139,8 +140,8 @@ def generate_doctor_report_pdf(
     # İş emirleri tablosu
     if work_orders:
         pdf._section_title("İŞ EMİRLERİ")
-        widths = (20, 35, 60, 22, 22, 22)
-        labels = ("Tarih", "Hasta", "İşlem", "Aparey (₺)", "Ekstra (₺)", "Toplam (₺)")
+        widths: tuple[int, ...] = (20, 35, 60, 22, 22, 22)
+        labels: tuple[str, ...] = ("Tarih", "Hasta", "İşlem", "Aparey (₺)", "Ekstra (₺)", "Toplam (₺)")
         pdf.set_fill_color(*pdf.INK)
         pdf.set_text_color(*pdf.WHITE)
         pdf.set_font(pdf.default_font, "B", 6.5)
@@ -247,6 +248,7 @@ def generate_doctor_report_pdf(
 # Period overview PDF
 # ---------------------------------------------------------------------------
 
+
 def generate_period_report_pdf(
     clinic_name: str,
     clinic_phone: str,
@@ -274,8 +276,8 @@ def generate_period_report_pdf(
     # Doktor bazlı tablo
     if doctor_rows:
         pdf._section_title("DOKTOR BAZLI ÖZET")
-        widths = (50, 18, 30, 30, 30, 28)
-        labels = ("Doktor", "İş Emri", "Toplam (₺)", "Tahsil (₺)", "Kalan (₺)", "Devreden")
+        widths: tuple[int, ...] = (50, 18, 30, 30, 30, 28)
+        labels: tuple[str, ...] = ("Doktor", "İş Emri", "Toplam (₺)", "Tahsil (₺)", "Kalan (₺)", "Devreden")
         pdf.set_fill_color(*pdf.INK)
         pdf.set_text_color(*pdf.WHITE)
         pdf.set_font(pdf.default_font, "B", 6.5)
@@ -361,7 +363,7 @@ def generate_work_orders_pdf(
     pdf.add_page()
     pdf.add_report_title(
         "İŞ EMİRLERİ LİSTESİ",
-        f"Dönem: {period_label}  |  {len(work_orders)} İş Emri  |  {doctor_count} Doktor  |  Toplam: ₺{period_total:,.2f}"
+        f"Dönem: {period_label}  |  {len(work_orders)} İş Emri  |  {doctor_count} Doktor  |  Toplam: ₺{period_total:,.2f}",
     )
 
     widths = (20, 42, 42, 44, 19, 19)
@@ -428,7 +430,7 @@ def generate_makbuz_list_pdf(
     pdf.add_page()
     pdf.add_report_title(
         "AYLIK HESAP ÖZETİ LİSTESİ",
-        f"Dönem: {period_label}  |  {len(doctors)} Doktor  |  Toplam Tutar: ₺{grand_total_price:,.2f}"
+        f"Dönem: {period_label}  |  {len(doctors)} Doktor  |  Toplam Tutar: ₺{grand_total_price:,.2f}",
     )
     pdf.set_fill_color(*pdf.SURFACE)
     pdf.set_text_color(*pdf.MUTED)
@@ -508,7 +510,7 @@ def generate_kdv_doctors_pdf(
 
     pdf.add_report_title(
         "KDV UYGULANAN DOKTORLAR - AYLIK RAPOR",
-        f"Dönem: {period_label}  |  {len(kdv_doctors_data)} KDV'li Doktor  |  Toplam KDV: ₺{total_vat:,.2f}"
+        f"Dönem: {period_label}  |  {len(kdv_doctors_data)} KDV'li Doktor  |  Toplam KDV: ₺{total_vat:,.2f}",
     )
 
     pdf.set_fill_color(*pdf.SURFACE)

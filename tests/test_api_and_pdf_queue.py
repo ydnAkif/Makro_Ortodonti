@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 
-
 from app.extensions import db
 from app.models.models import Party, PartyType
 from conftest import login
@@ -21,6 +20,7 @@ def _make_dentist(app, name="Dr. API Test", phone="+905550001234"):
 # PDF Queue tests
 # ---------------------------------------------------------------------------
 
+
 class TestPdfQueue:
     def test_submit_and_complete(self):
         from app.services.pdf_queue import PdfQueue
@@ -30,6 +30,7 @@ class TestPdfQueue:
 
         job_id = PdfQueue.submit(_success)
         import time
+
         time.sleep(0.3)
 
         job = PdfQueue.get_result(job_id)
@@ -45,6 +46,7 @@ class TestPdfQueue:
 
         job_id = PdfQueue.submit(_fail)
         import time
+
         time.sleep(0.3)
 
         job = PdfQueue.get_result(job_id)
@@ -54,6 +56,7 @@ class TestPdfQueue:
 
     def test_get_nonexistent_job(self):
         from app.services.pdf_queue import PdfQueue
+
         assert PdfQueue.get_result("nonexistent") is None
 
     def test_worker_thread_has_app_context(self, app):
@@ -70,6 +73,7 @@ class TestPdfQueue:
 
         job_id = PdfQueue.submit(_needs_app_context)
         import time
+
         time.sleep(0.3)
 
         job = PdfQueue.get_result(job_id)
@@ -81,6 +85,7 @@ class TestPdfQueue:
 # ---------------------------------------------------------------------------
 # API endpoint tests
 # ---------------------------------------------------------------------------
+
 
 class TestApiParties:
     def test_list_parties(self, client, app):
@@ -200,9 +205,7 @@ class TestApiBearerTokenAuth:
 
         raw_token = "test-token-abc123"
         with app.app_context():
-            admin = db.session.execute(
-                db.select(User).where(User.username == "admin")
-            ).scalar_one()
+            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
             admin.api_token_hash = hash_api_token(raw_token)
             db.session.commit()
 
@@ -221,9 +224,7 @@ class TestApiBearerTokenAuth:
 
         raw_token = "staff-token-xyz789"
         with app.app_context():
-            staff = db.session.execute(
-                db.select(User).where(User.username == "staff")
-            ).scalar_one()
+            staff = db.session.execute(db.select(User).where(User.username == "staff")).scalar_one()
             staff.api_token_hash = hash_api_token(raw_token)
             db.session.commit()
 
@@ -240,15 +241,11 @@ class TestApiBearerTokenAuth:
         assert "Yeni API token".encode() in resp.data
 
         with app.app_context():
-            admin = db.session.execute(
-                db.select(User).where(User.username == "admin")
-            ).scalar_one()
+            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
             assert admin.api_token_hash is not None
 
         resp = client.post("/settings/api-token/revoke", follow_redirects=True)
         assert "iptal edildi".encode() in resp.data
         with app.app_context():
-            admin = db.session.execute(
-                db.select(User).where(User.username == "admin")
-            ).scalar_one()
+            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
             assert admin.api_token_hash is None

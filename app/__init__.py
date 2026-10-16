@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import time
+from typing import Any, cast
 
 from flask import Flask, request, url_for
 
@@ -10,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "2.3.0"
+__version__ = "3.1.1"
 
 
 logger = logging.getLogger(__name__)
@@ -28,9 +29,8 @@ def _get_cached_setting(key: str, default: str = "") -> str:
         return cached[1]
     try:
         from .models.models import Settings
-        row = db.session.execute(
-            db.select(Settings.value).where(Settings.key == key)
-        ).scalar_one_or_none()
+
+        row = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
         value = row if row else default
     except Exception:
         logger.debug("Settings '%s' okunamadı", key, exc_info=True)
@@ -49,10 +49,10 @@ def invalidate_settings_cache(key: str | None = None) -> None:
 
 def _page_url(page: int) -> str:
     """Build a URL for the current endpoint with a different page number."""
-    args = request.args.to_dict(flat=True)
+    args: dict[str, Any] = dict(request.args.to_dict(flat=True))
     args.pop("partial", None)
     args["page"] = page
-    return url_for(request.endpoint, **(request.view_args or {}), **args)
+    return url_for(cast(str, request.endpoint), **(request.view_args or {}), **args)
 
 
 def create_app(config_class=Config) -> Flask:
@@ -60,11 +60,7 @@ def create_app(config_class=Config) -> Flask:
     app.config.from_object(config_class)
 
     if not app.testing and not app.debug:
-        invalid_keys = [
-            key
-            for key in ("SECRET_KEY", "ENCRYPTION_KEY")
-            if is_insecure_secret(app.config.get(key))
-        ]
+        invalid_keys = [key for key in ("SECRET_KEY", "ENCRYPTION_KEY") if is_insecure_secret(app.config.get(key))]
         if invalid_keys:
             names = ", ".join(invalid_keys)
             raise RuntimeError(
@@ -76,7 +72,8 @@ def create_app(config_class=Config) -> Flask:
     if app.config.get("TRUST_PROXY"):
         from werkzeug.middleware.proxy_fix import ProxyFix
 
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        # Flask documents wrapping wsgi_app this way; mypy flags it as method-assign.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
 
     os.makedirs(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), exist_ok=True)
 
@@ -105,14 +102,17 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.filters["currency_symbol"] = _currency_symbol
 
     from .services.validation_service import format_tr_phone, format_whatsapp_url
+
     app.jinja_env.filters["phone_display"] = format_tr_phone
     app.jinja_env.filters["whatsapp_url"] = format_whatsapp_url
 
     # Register transactional audit listeners before handling requests.
     from .services import audit_service  # noqa: F401
+
     # Registers the Turkish-aware tr_fold() function on SQLite connections.
     from .services import search_service  # noqa: F401
     from .services.observability import init_observability
+
     init_observability(app)
 
     # Auto-fetch exchange rates once per calendar day (non-blocking background).
@@ -125,6 +125,7 @@ def create_app(config_class=Config) -> Flask:
     def _auto_fetch_rates():
         try:
             from .services.exchange_service import ensure_daily_rate
+
             ensure_daily_rate(max_age_days=2)
         except Exception:
             logger.debug("Auto-fetch exchange rates failed", exc_info=True)
@@ -171,6 +172,7 @@ def create_app(config_class=Config) -> Flask:
 
         try:
             from .services.whatsapp_service import WhatsAppService
+
             whatsapp_state = WhatsAppService.quick_state()
         except Exception:
             whatsapp_state = "disconnected"
@@ -191,6 +193,7 @@ def create_app(config_class=Config) -> Flask:
     def refresh_exchange_rate_command():
         """Scheduler-safe daily exchange-rate job."""
         from .services.exchange_service import fetch_and_store_rate
+
         rate = fetch_and_store_rate()
         print(f"EUR/TRY rate stored: {rate}")
 
@@ -199,6 +202,7 @@ def create_app(config_class=Config) -> Flask:
         """Delete audit rows older than the configured retention period."""
         from datetime import datetime, timedelta, timezone
         from .models.models import AuditLog
+
         days = int(app.config.get("AUDIT_RETENTION_DAYS", 3650))
         cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
         result = db.session.execute(db.delete(AuditLog).where(AuditLog.occurred_at < cutoff))
@@ -206,22 +210,28 @@ def create_app(config_class=Config) -> Flask:
         print(f"Purged {result.rowcount or 0} audit rows older than {days} days")
 
     from .services.scheduler_service import init_scheduler
+
     init_scheduler(app)
 
     from .cli import register_cli_commands
+
     register_cli_commands(app)
 
     # Auto-reconnect WhatsApp in the background if a paired session exists.
     from .services.whatsapp_service import WhatsAppService
+
     WhatsAppService.init_app(app)
 
     from .services.makbuz_send_queue import MakbuzSendQueue
+
     MakbuzSendQueue.init_app(app)
 
     from .services.bulk_message_queue import BulkMessageQueue
+
     BulkMessageQueue.init_app(app)
 
     from .services.pdf_queue import PdfQueue
+
     PdfQueue.init_app(app)
 
     return app

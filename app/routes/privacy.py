@@ -21,7 +21,10 @@ def audit_index():
     page = max(request.args.get("page", 1, type=int), 1)
     pagination = db.paginate(
         db.select(AuditLog).order_by(AuditLog.occurred_at.desc()),
-        page=page, per_page=50, max_per_page=100, error_out=False,
+        page=page,
+        per_page=50,
+        max_per_page=100,
+        error_out=False,
     )
     return render_template("privacy/audit.html", pagination=pagination, audit_rows=pagination.items)
 
@@ -31,12 +34,8 @@ def audit_index():
 @permissions_required("privacy.export")
 def export_party(party_id: int):
     party = db.get_or_404(Party, party_id)
-    work_orders = db.session.execute(
-        db.select(WorkOrder).where(WorkOrder.party_id == party.id)
-    ).scalars().all()
-    makbuzlar = db.session.execute(
-        db.select(Makbuz).where(Makbuz.party_id == party.id)
-    ).scalars().all()
+    work_orders = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == party.id)).scalars().all()
+    makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id)).scalars().all()
     payload = {
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "party": {column.name: getattr(party, column.name) for column in Party.__table__.columns},
@@ -64,9 +63,11 @@ def export_party(party_id: int):
         ],
     }
     body = json.dumps(payload, default=str, ensure_ascii=False, indent=2)
-    return Response(body, mimetype="application/json", headers={
-        "Content-Disposition": f'attachment; filename="party-{party.id}-kvkk-export.json"'
-    })
+    return Response(
+        body,
+        mimetype="application/json",
+        headers={"Content-Disposition": f'attachment; filename="party-{party.id}-kvkk-export.json"'},
+    )
 
 
 @privacy_bp.post("/parties/<int:party_id>/anonymize")
@@ -74,9 +75,11 @@ def export_party(party_id: int):
 @permissions_required("privacy.anonymize")
 def anonymize_party(party_id: int):
     party = db.get_or_404(Party, party_id)
-    unpaid = db.session.execute(
-        db.select(Makbuz).where(Makbuz.party_id == party.id, Makbuz.status != "paid")
-    ).scalars().first()
+    unpaid = (
+        db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id, Makbuz.status != "paid"))
+        .scalars()
+        .first()
+    )
     if unpaid:
         abort(409, "Finansal kayıtları bulunan kişi doğrudan anonimleştirilemez; saklama süresini doğrulayın.")
     token = f"ANON-{party.id}"
@@ -92,4 +95,3 @@ def anonymize_party(party_id: int):
     party.is_active = False
     db.session.commit()
     return {"ok": True, "party_id": party.id}
-

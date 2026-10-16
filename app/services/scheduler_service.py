@@ -40,21 +40,19 @@ def _claim_todays_run(key: str = SETTINGS_KEY, description: str | None = None) -
 
     today_str = date.today().isoformat()
 
-    row = db.session.execute(
-        db.select(Settings).where(Settings.key == key)
-    ).scalar_one_or_none()
+    row = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one_or_none()
     if row is None:
-        db.session.add(Settings(
-            key=key, value="",
-            description=description
-            or "Otomatik makbuz taslağı üretiminin en son çalıştığı gün (YYYY-MM-DD)",
-        ))
+        db.session.add(
+            Settings(
+                key=key,
+                value="",
+                description=description or "Otomatik makbuz taslağı üretiminin en son çalıştığı gün (YYYY-MM-DD)",
+            )
+        )
         db.session.commit()
 
     result = db.session.execute(
-        db.update(Settings)
-        .where(Settings.key == key, Settings.value != today_str)
-        .values(value=today_str)
+        db.update(Settings).where(Settings.key == key, Settings.value != today_str).values(value=today_str)
     )
     db.session.commit()
     return result.rowcount == 1
@@ -97,23 +95,25 @@ def _generate_monthly_drafts(app) -> None:
 
         year, month = _previous_month(today)
 
-        party_ids = db.session.execute(
-            db.select(WorkOrder.party_id)
-            .join(Party, WorkOrder.party_id == Party.id)
-            .where(
-                extract("year", WorkOrder.work_date) == year,
-                extract("month", WorkOrder.work_date) == month,
-                Party.is_active.is_(True),
+        party_ids = (
+            db.session.execute(
+                db.select(WorkOrder.party_id)
+                .join(Party, WorkOrder.party_id == Party.id)
+                .where(
+                    extract("year", WorkOrder.work_date) == year,
+                    extract("month", WorkOrder.work_date) == month,
+                    Party.is_active.is_(True),
+                )
+                .distinct()
             )
-            .distinct()
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         created = 0
         for party_id in party_ids:
             existing = db.session.execute(
-                db.select(Makbuz).where(
-                    Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month
-                )
+                db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month)
             ).scalar_one_or_none()
             if existing:
                 continue
@@ -134,7 +134,9 @@ def _generate_monthly_drafts(app) -> None:
 
         logger.info(
             "Otomatik makbuz taslağı üretimi tamamlandı: %s doktor, dönem %s-%02d",
-            created, year, month,
+            created,
+            year,
+            month,
         )
 
 
@@ -162,23 +164,27 @@ def _auto_send_monthly_makbuzlar(app) -> None:
         from sqlalchemy import extract
 
         year, month = _previous_month(today)
-        makbuzlar = db.session.execute(
-            db.select(Makbuz)
-            .join(Party, Makbuz.party_id == Party.id)
-            .where(
-                Makbuz.year == year,
-                Makbuz.month == month,
-                Makbuz.status == Makbuz.STATUS_DRAFT,
-                Party.is_active.is_(True),
-                Party.phone.isnot(None),
-                Party.phone != "",
-                db.exists().where(
-                    WorkOrder.party_id == Makbuz.party_id,
-                    extract("year", WorkOrder.work_date) == year,
-                    extract("month", WorkOrder.work_date) == month,
-                ),
+        makbuzlar = (
+            db.session.execute(
+                db.select(Makbuz)
+                .join(Party, Makbuz.party_id == Party.id)
+                .where(
+                    Makbuz.year == year,
+                    Makbuz.month == month,
+                    Makbuz.status == Makbuz.STATUS_DRAFT,
+                    Party.is_active.is_(True),
+                    Party.phone.isnot(None),
+                    Party.phone != "",
+                    db.exists().where(
+                        WorkOrder.party_id == Makbuz.party_id,
+                        extract("year", WorkOrder.work_date) == year,
+                        extract("month", WorkOrder.work_date) == month,
+                    ),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         if not makbuzlar:
             logger.info("Otomatik makbuz gönderimi: döneme ait iş emri yok (%s-%02d).", year, month)
@@ -204,9 +210,7 @@ def _auto_send_monthly_makbuzlar(app) -> None:
 
         from app.services.makbuz_send_queue import MakbuzSendQueue
 
-        started, message = MakbuzSendQueue.start_batch(
-            list(makbuz_ids), triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER
-        )
+        started, message = MakbuzSendQueue.start_batch(list(makbuz_ids), triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER)
         if started:
             logger.info("Otomatik makbuz gönderimi başlatıldı: %s", message)
         else:
@@ -239,18 +243,22 @@ def _send_payment_reminders(app) -> None:
         threshold_datetime = datetime.now() - timedelta(days=REMINDER_THRESHOLD_DAYS)
         cooldown_cutoff = datetime.now() - timedelta(days=REMINDER_COOLDOWN_DAYS)
 
-        candidates = db.session.execute(
-            db.select(Makbuz)
-            .join(Party, Makbuz.party_id == Party.id)
-            .where(
-                Makbuz.status == Makbuz.STATUS_SENT,
-                Makbuz.sent_at.isnot(None),
-                Makbuz.sent_at <= threshold_datetime,
-                Party.is_active.is_(True),
-                Party.phone.isnot(None),
-                Party.phone != "",
+        candidates = (
+            db.session.execute(
+                db.select(Makbuz)
+                .join(Party, Makbuz.party_id == Party.id)
+                .where(
+                    Makbuz.status == Makbuz.STATUS_SENT,
+                    Makbuz.sent_at.isnot(None),
+                    Makbuz.sent_at <= threshold_datetime,
+                    Party.is_active.is_(True),
+                    Party.phone.isnot(None),
+                    Party.phone != "",
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         sent_count = 0
         for makbuz in candidates:
@@ -258,11 +266,13 @@ def _send_payment_reminders(app) -> None:
                 continue
 
             already_reminded = db.session.execute(
-                db.select(MakbuzSendLog.id).where(
+                db.select(MakbuzSendLog.id)
+                .where(
                     MakbuzSendLog.makbuz_id == makbuz.id,
                     MakbuzSendLog.triggered_by == MakbuzSendLog.TRIGGER_REMINDER,
                     MakbuzSendLog.created_at >= cooldown_cutoff,
-                ).limit(1)
+                )
+                .limit(1)
             ).scalar_one_or_none()
             if already_reminded is not None:
                 continue
@@ -274,18 +284,20 @@ def _send_payment_reminders(app) -> None:
                 "Bilginize sunarız."
             )
             result = WhatsAppService.send_message(party.phone, message)
-            db.session.add(MakbuzSendLog(
-                batch_id=f"reminder-{today.isoformat()}",
-                makbuz_id=makbuz.id,
-                party_id=makbuz.party_id,
-                doctor_name=party.display_name,
-                phone=party.phone,
-                year=makbuz.year,
-                month=makbuz.month,
-                success=result["success"],
-                message=result["message"],
-                triggered_by=MakbuzSendLog.TRIGGER_REMINDER,
-            ))
+            db.session.add(
+                MakbuzSendLog(
+                    batch_id=f"reminder-{today.isoformat()}",
+                    makbuz_id=makbuz.id,
+                    party_id=makbuz.party_id,
+                    doctor_name=party.display_name,
+                    phone=party.phone,
+                    year=makbuz.year,
+                    month=makbuz.month,
+                    success=result["success"],
+                    message=result["message"],
+                    triggered_by=MakbuzSendLog.TRIGGER_REMINDER,
+                )
+            )
             db.session.commit()
             if result["success"]:
                 sent_count += 1
@@ -293,7 +305,8 @@ def _send_payment_reminders(app) -> None:
 
         logger.info(
             "Ödeme hatırlatıcı tamamlandı: %s makbuz kontrol edildi, %s hatırlatma gönderildi.",
-            len(candidates), sent_count,
+            len(candidates),
+            sent_count,
         )
 
 
@@ -306,9 +319,7 @@ def _purge_old_login_attempts(app) -> None:
 
         cutoff = date.today() - timedelta(days=30)
         try:
-            result = db.session.execute(
-                db.delete(LoginAttempt).where(LoginAttempt.created_at < cutoff)
-            )
+            result = db.session.execute(db.delete(LoginAttempt).where(LoginAttempt.created_at < cutoff))
             db.session.commit()
             logger.info("LoginAttempt temizliği: %s kayıt silindi (>30 gün).", result.rowcount)
         except Exception as exc:
@@ -326,9 +337,7 @@ def _purge_old_audit_logs(app) -> None:
         days = int(app.config.get("AUDIT_RETENTION_DAYS", 3650))
         cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
         try:
-            result = db.session.execute(
-                db.delete(AuditLog).where(AuditLog.occurred_at < cutoff)
-            )
+            result = db.session.execute(db.delete(AuditLog).where(AuditLog.occurred_at < cutoff))
             db.session.commit()
             logger.info("AuditLog temizliği: %s kayıt silindi (%s günden eski).", result.rowcount, days)
         except Exception as exc:
@@ -337,7 +346,6 @@ def _purge_old_audit_logs(app) -> None:
 
 
 def init_scheduler(app) -> None:
-
     """Start the background scheduler once per running process."""
     global _scheduler
     if _scheduler is not None:
@@ -382,6 +390,7 @@ def init_scheduler(app) -> None:
     )
 
     from app.services.backup_service import scheduled_backup
+
     scheduler.add_job(
         scheduled_backup,
         trigger="cron",

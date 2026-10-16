@@ -48,7 +48,9 @@ def list_treatments():
     from app.services.search_service import tr_order
 
     query = query.order_by(Treatment.category, tr_order(Treatment.name))
-    pagination = db.paginate(query, page=max(request.args.get("page", 1, type=int), 1), per_page=30, max_per_page=100, error_out=False)
+    pagination = db.paginate(
+        query, page=max(request.args.get("page", 1, type=int), 1), per_page=30, max_per_page=100, error_out=False
+    )
     treatments = pagination.items
 
     categories = TreatmentCategory.ALL
@@ -135,6 +137,7 @@ def delete_treatment(treatment_id):
     flash(f"{treatment.name} silindi.", "warning")
     return redirect(url_for("treatments.list_treatments"))
 
+
 @treatments_bp.route("/import", methods=["GET", "POST"])
 @login_required
 @permissions_required("clinical.edit")
@@ -178,9 +181,7 @@ def import_treatments():
                     skipped += 1
                     continue
 
-                existing = db.session.execute(
-                    db.select(Treatment).where(Treatment.name == name)
-                ).scalar_one_or_none()
+                existing = db.session.execute(db.select(Treatment).where(Treatment.name == name)).scalar_one_or_none()
 
                 if existing:
                     existing.price_eur = price
@@ -190,14 +191,16 @@ def import_treatments():
                         existing.description = description
                     updated += 1
                 else:
-                    db.session.add(Treatment(
-                        name=name,
-                        category=category,
-                        price_eur=price,
-                        currency=currency,
-                        description=description,
-                        is_active=True,
-                    ))
+                    db.session.add(
+                        Treatment(
+                            name=name,
+                            category=category,
+                            price_eur=price,
+                            currency=currency,
+                            description=description,
+                            is_active=True,
+                        )
+                    )
                     added += 1
 
             db.session.commit()
@@ -215,8 +218,11 @@ def import_treatments():
         except (KeyError, IndexError, OSError, BadZipFile) as exc:
             db.session.rollback()
             logger.warning("İşlem içe aktarma: dosya okunamadı: %s", exc)
-            flash("Dosya okunamadı. Geçerli bir .xlsx dosyası olduğundan ve beklenen sütun düzenine "
-                  "sahip olduğundan emin olun.", "danger")
+            flash(
+                "Dosya okunamadı. Geçerli bir .xlsx dosyası olduğundan ve beklenen sütun düzenine "
+                "sahip olduğundan emin olun.",
+                "danger",
+            )
         except Exception:
             db.session.rollback()
             logger.exception("İşlem içe aktarma sırasında beklenmeyen hata")
@@ -258,14 +264,16 @@ def api_update_treatment():
 
     db.session.commit()
 
-    return jsonify({
-        "ok": True,
-        "treatment": {
-            "id": treatment.id,
-            "name": treatment.name,
-            "category": treatment.category,
-            "price_eur": float(treatment.price_eur),
-            "currency": treatment.currency,
-            "description": treatment.description or "",
+    return jsonify(
+        {
+            "ok": True,
+            "treatment": {
+                "id": treatment.id,
+                "name": treatment.name,
+                "category": treatment.category,
+                "price_eur": float(treatment.price_eur),
+                "currency": treatment.currency,
+                "description": treatment.description or "",
+            },
         }
-    })
+    )

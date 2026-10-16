@@ -36,7 +36,8 @@ def upgrade():
         op.create_index("ix_makbuz_payments_payment_date", "makbuz_payments", ["payment_date"])
 
         # Preserve collections recorded by older versions as their first movement.
-        op.execute(sa.text("""
+        op.execute(
+            sa.text("""
             INSERT INTO makbuz_payments
                 (makbuz_id, payment_date, amount, method, reference, notes, created_at, updated_at)
             SELECT
@@ -50,7 +51,8 @@ def upgrade():
                 COALESCE(updated_at, CURRENT_TIMESTAMP)
             FROM makbuzlar
             WHERE paid_amount IS NOT NULL AND paid_amount > 0
-        """))
+        """)
+        )
 
 
 def downgrade():

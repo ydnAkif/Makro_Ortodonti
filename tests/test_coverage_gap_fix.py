@@ -1,4 +1,5 @@
 """Targeted tests to close coverage gaps and reach ≥90%."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -9,7 +10,11 @@ import pytest
 
 from app.extensions import db
 from app.models.models import (
-    LoginAttempt, Makbuz, MakbuzPayment, Party, PartyType,
+    LoginAttempt,
+    Makbuz,
+    MakbuzPayment,
+    Party,
+    PartyType,
     ExchangeRate,
 )
 from conftest import login
@@ -60,9 +65,7 @@ class TestSchedulerPurgeFunctions:
 
             _purge_old_login_attempts(app)
 
-            remaining = db.session.execute(
-                db.select(LoginAttempt)
-            ).scalars().all()
+            remaining = db.session.execute(db.select(LoginAttempt)).scalars().all()
             assert len(remaining) == 0
 
     def test_purge_old_login_attempts_keeps_recent(self, app):
@@ -79,9 +82,7 @@ class TestSchedulerPurgeFunctions:
 
             _purge_old_login_attempts(app)
 
-            remaining = db.session.execute(
-                db.select(LoginAttempt)
-            ).scalars().all()
+            remaining = db.session.execute(db.select(LoginAttempt)).scalars().all()
             assert len(remaining) == 1
 
     def test_purge_old_audit_logs(self, app):
@@ -139,9 +140,7 @@ class TestDeletePayment:
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             makbuz = Makbuz(
                 party_id=party.id,
                 year=date.today().year,
@@ -174,9 +173,7 @@ class TestDeletePayment:
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             makbuz = Makbuz(
                 party_id=party.id,
                 year=date.today().year,
@@ -206,9 +203,7 @@ class TestDeletePayment:
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             makbuz = Makbuz(
                 party_id=party.id,
                 year=date.today().year,
@@ -240,9 +235,7 @@ class TestDeletePayment:
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             makbuz = Makbuz(
                 party_id=party.id,
                 year=date.today().year,
@@ -288,27 +281,19 @@ class TestPartyDetailYearView:
     def test_year_view_renders(self, client, app):
         login(client, "admin", "admin-pass")
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             party_id = party.id
 
-        response = client.get(
-            f"/parties/{party_id}?view=year&year={date.today().year}"
-        )
+        response = client.get(f"/parties/{party_id}?view=year&year={date.today().year}")
         assert response.status_code == 200
 
     def test_detail_invalid_date_fallback(self, client, app):
         login(client, "admin", "admin-pass")
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             party_id = party.id
 
-        response = client.get(
-            f"/parties/{party_id}?view=month&month=13&year=2026"
-        )
+        response = client.get(f"/parties/{party_id}?view=month&month=13&year=2026")
         assert response.status_code == 200
 
 
@@ -323,9 +308,7 @@ class TestWorkOrderInvalidView:
 
     def test_invalid_date_in_work_orders(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.get(
-            "/parties/work-orders?view=month&month=13&year=2026"
-        )
+        response = client.get("/parties/work-orders?view=month&month=13&year=2026")
         assert response.status_code == 200
 
 
@@ -416,6 +399,7 @@ class TestPartiesImportGuards:
 
     def test_import_invalid_extension(self, client, app):
         import io
+
         login(client, "admin", "admin-pass")
         data = {"file": (io.BytesIO(b"not excel"), "test.txt")}
         response = client.post(
@@ -434,9 +418,7 @@ class TestPartyDeactivationGuard:
     def test_cannot_deactivate_with_outstanding(self, client, app):
         login(client, "admin", "admin-pass")
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             party.previous_balance = Decimal("500.00")
             db.session.commit()
             party_id = party.id
@@ -470,7 +452,6 @@ class TestInjectGlobalsErrorPaths:
             assert response.status_code == 200
 
     def test_rate_health_error(self, client, app):
-
         login(client, "admin", "admin-pass")
         with patch("app.services.exchange_service.get_rate_health", side_effect=Exception("boom")):
             response = client.get("/")
@@ -529,56 +510,99 @@ class TestSecurityServiceFailHard:
 class TestNormalizeItemValidation:
     def test_description_too_long(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="300 karakteri"):
             _normalize_item({"description": "x" * 301, "quantity": 1, "unit_price_eur": 10})
 
     def test_quantity_not_int(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="Miktar tam sayı"):
             _normalize_item({"description": "Test", "quantity": "abc", "unit_price_eur": 10})
 
     def test_unit_price_not_numeric(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="Birim fiyat sayısal"):
             _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": "xyz"})
 
     def test_vat_rate_not_numeric(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="KDV oranı sayısal"):
             _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "vat_rate": "bad"})
 
     def test_invalid_discount_type(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="İskonto tipi"):
             _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "discount_type": "bogus"})
 
     def test_discount_value_not_numeric(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="İskonto değeri sayısal"):
-            _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "discount_type": "percent", "discount_value": "bad"})
+            _normalize_item(
+                {
+                    "description": "Test",
+                    "quantity": 1,
+                    "unit_price_eur": 10,
+                    "discount_type": "percent",
+                    "discount_value": "bad",
+                }
+            )
 
     def test_discount_negative(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="negatif olamaz"):
-            _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "discount_type": "amount", "discount_value": -5})
+            _normalize_item(
+                {
+                    "description": "Test",
+                    "quantity": 1,
+                    "unit_price_eur": 10,
+                    "discount_type": "amount",
+                    "discount_value": -5,
+                }
+            )
 
     def test_invalid_item_type(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="Geçersiz fatura kalemi tipi"):
             _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "item_type": "bogus"})
 
     def test_percent_discount_over_100(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="Yüzde iskonto 100"):
-            _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "discount_type": "percent", "discount_value": 101})
+            _normalize_item(
+                {
+                    "description": "Test",
+                    "quantity": 1,
+                    "unit_price_eur": 10,
+                    "discount_type": "percent",
+                    "discount_value": 101,
+                }
+            )
 
     def test_amount_discount_exceeds_total(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="satır tutarını"):
-            _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": 10, "discount_type": "amount", "discount_value": 20})
+            _normalize_item(
+                {
+                    "description": "Test",
+                    "quantity": 1,
+                    "unit_price_eur": 10,
+                    "discount_type": "amount",
+                    "discount_value": 20,
+                }
+            )
 
     def test_unit_price_negative(self):
         from app.services.invoice_service import _normalize_item
+
         with pytest.raises(ValueError, match="negatif olamaz"):
             _normalize_item({"description": "Test", "quantity": 1, "unit_price_eur": -5})
 
@@ -589,45 +613,50 @@ class TestNormalizeItemValidation:
 class TestFormatWhatsappUrl:
     def test_10_digits(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url("5551112233") == "https://wa.me/905551112233"
 
     def test_11_digits_leading_zero(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url("05551112233") == "https://wa.me/905551112233"
 
     def test_12_digits_90_prefix(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url("905551112233") == "https://wa.me/905551112233"
 
     def test_unknown_length(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url("123") == "https://wa.me/123"
 
     def test_empty(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url("") == "#"
 
     def test_none(self):
         from app.services.validation_service import format_whatsapp_url
+
         assert format_whatsapp_url(None) == "#"
 
-
-# ── Validation parse_float / parse_date / currency fallback ───────────
-
+    # ── Validation parse_float / parse_date / currency fallback ───────────
 
     def test_normalize_treatment_invalid_currency(self):
         from app.services.validation_service import normalize_treatment_fields
-        _, _, _, _, currency = normalize_treatment_fields(
-            "Test", "desc", "ana_islemler", "50", currency="BOGUS"
-        )
+
+        _, _, _, _, currency = normalize_treatment_fields("Test", "desc", "ana_islemler", "50", currency="BOGUS")
         assert currency == "TL"
 
     def test_parse_date_valid(self):
         from app.services.validation_service import parse_date
+
         assert parse_date("2026-06-15") == date(2026, 6, 15)
 
     def test_parse_date_invalid(self):
         from app.services.validation_service import parse_date
+
         assert parse_date("not-a-date") is None
         assert parse_date("") is None
         assert parse_date(None) is None
@@ -639,29 +668,39 @@ class TestFormatWhatsappUrl:
 class TestMakbuzlarEdgeCases:
     def test_bulk_send_no_party_ids(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/makbuzlar/bulk-send", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False)
+        response = client.post(
+            "/makbuzlar/bulk-send", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_bulk_send_no_draft_makbuzlar(self, client, app):
         login(client, "admin", "admin-pass")
         p = _make_doctor(app, name="Dr. No Draft Send", phone="+905551110061")
-        response = client.post("/makbuzlar/bulk-send", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False)
+        response = client.post(
+            "/makbuzlar/bulk-send", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_bulk_delete_no_party_ids(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False)
+        response = client.post(
+            "/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_bulk_delete_no_makbuzlar(self, client, app):
         login(client, "admin", "admin-pass")
         p = _make_doctor(app, name="Dr. No Delete", phone="+905551110062")
-        response = client.post("/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False)
+        response = client.post(
+            "/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_bulk_generate_no_party_ids(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/makbuzlar/bulk-generate", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False)
+        response = client.post(
+            "/makbuzlar/bulk-generate", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_send_status(self, client, app):
@@ -704,6 +743,7 @@ class TestMakbuzlarViewModes:
 class TestReportsHelpers:
     def test_parse_wo_items(self):
         from app.services.reports_service import _parse_wo_items
+
         assert _parse_wo_items(None) == []
         assert _parse_wo_items("") == []
         assert _parse_wo_items("not json") == []

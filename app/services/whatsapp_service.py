@@ -14,13 +14,14 @@ exclusive flock on data/whatsapp.worker.lock; extra workers skip the client
 and their sends fail with a clear message instead of corrupting the session.
 """
 
+import importlib
 import logging
 import os
 import threading
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
-from types import SimpleNamespace
+from types import ModuleType
 from typing import Optional
 
 from flask import has_app_context
@@ -64,9 +65,7 @@ class WhatsAppService:
             return
         if os.path.exists(cls.session_db_path()):
             # NewClient loads a native library; don't delay app startup.
-            threading.Thread(
-                target=cls.start, name="whatsapp-autoconnect", daemon=True
-            ).start()
+            threading.Thread(target=cls.start, name="whatsapp-autoconnect", daemon=True).start()
 
     @classmethod
     def get_client(cls):
@@ -93,8 +92,11 @@ class WhatsAppService:
         handle = open(lock_path, "w")
 
         try:
+            # importlib keeps the platform-specific modules typed as optional
+            # (fcntl is POSIX-only, msvcrt is Windows-only).
+            fcntl: ModuleType | None
             try:
-                import fcntl
+                fcntl = importlib.import_module("fcntl")
             except ImportError:
                 fcntl = None
 
@@ -102,7 +104,7 @@ class WhatsAppService:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             else:
                 try:
-                    import msvcrt
+                    msvcrt = importlib.import_module("msvcrt")
                 except ImportError:
                     cls._process_lock_handle = handle
                     return True
@@ -137,9 +139,7 @@ class WhatsAppService:
                 return False
             cls._client = client
             cls._register_handlers(client)
-            cls._thread = threading.Thread(
-                target=cls._run, args=(client,), name="whatsapp-client", daemon=True
-            )
+            cls._thread = threading.Thread(target=cls._run, args=(client,), name="whatsapp-client", daemon=True)
             cls._thread.start()
             return True
 
@@ -187,9 +187,7 @@ class WhatsAppService:
         with cls._state_lock:
             cls._qr_code = qr
             cls._connected = False
-        cls._update_session_row(
-            status=WhatsAppSession.STATUS_CONNECTING, qr_code=qr
-        )
+        cls._update_session_row(status=WhatsAppSession.STATUS_CONNECTING, qr_code=qr)
 
     @classmethod
     def _on_pair_status(cls, client, event) -> None:
@@ -251,9 +249,7 @@ class WhatsAppService:
         def _apply():
             try:
                 session = db.session.execute(
-                    db.select(WhatsAppSession).where(
-                        WhatsAppSession.session_id == "default"
-                    )
+                    db.select(WhatsAppSession).where(WhatsAppSession.session_id == "default")
                 ).scalar_one_or_none()
                 if session is None:
                     session = WhatsAppSession(session_id="default")
@@ -294,9 +290,7 @@ class WhatsAppService:
                     ),
                 }
             if phone_number:
-                clean = (
-                    phone_number.replace("+", "").replace(" ", "").replace("-", "")
-                )
+                clean = phone_number.replace("+", "").replace(" ", "").replace("-", "")
                 threading.Thread(
                     target=cls._request_pair_code,
                     args=(clean,),
@@ -375,18 +369,12 @@ class WhatsAppService:
             connected = cls._connected
             qr = cls._qr_code
             pair_code = cls._pair_code
-            connecting = (
-                not connected
-                and cls._thread is not None
-                and cls._thread.is_alive()
-            )
+            connecting = not connected and cls._thread is not None and cls._thread.is_alive()
 
         session = None
         try:
             session = db.session.execute(
-                db.select(WhatsAppSession).where(
-                    WhatsAppSession.session_id == "default"
-                )
+                db.select(WhatsAppSession).where(WhatsAppSession.session_id == "default")
             ).scalar_one_or_none()
         except Exception:
             logger.debug("WhatsApp oturum kaydı okunamadı", exc_info=True)
@@ -475,12 +463,23 @@ class WhatsAppService:
             return {"success": False, "message": "Doktorun telefon numarası bulunmuyor."}
 
         month_names = [
-            "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-            "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+            "",
+            "Ocak",
+            "Şubat",
+            "Mart",
+            "Nisan",
+            "Mayıs",
+            "Haziran",
+            "Temmuz",
+            "Ağustos",
+            "Eylül",
+            "Ekim",
+            "Kasım",
+            "Aralık",
         ]
         period = f"{month_names[makbuz.month]} {makbuz.year}"
 
-        from app.services.makbuz_account_service import account_statement
+        from app.services.makbuz_account_service import AccountStatement, account_statement
 
         def _safe_decimal(val) -> Decimal:
             if isinstance(val, Decimal):
@@ -497,10 +496,10 @@ class WhatsAppService:
         if has_app_context():
             statement = account_statement(makbuz)
         else:
-            current_total = _safe_decimal(getattr(makbuz, 'grand_total', 0))
-            subtotal_val = _safe_decimal(getattr(makbuz, 'subtotal', 0))
-            vat_val = _safe_decimal(getattr(makbuz, 'vat_amount', 0))
-            statement = SimpleNamespace(
+            current_total = _safe_decimal(getattr(makbuz, "grand_total", 0))
+            subtotal_val = _safe_decimal(getattr(makbuz, "subtotal", 0))
+            vat_val = _safe_decimal(getattr(makbuz, "vat_amount", 0))
+            statement = AccountStatement(
                 previous_periods=[],
                 previous_balance=Decimal("0.00"),
                 party_previous_balance=Decimal("0.00"),
@@ -513,10 +512,12 @@ class WhatsAppService:
                 total_due=current_total,
             )
 
-        vat_rate_val = _safe_decimal(getattr(makbuz, 'vat_rate', 0))
-        vat_amount_val = _safe_decimal(getattr(makbuz, 'vat_amount', 0))
+        vat_rate_val = _safe_decimal(getattr(makbuz, "vat_rate", 0))
+        vat_amount_val = _safe_decimal(getattr(makbuz, "vat_amount", 0))
         vat_text = f"• Bu Ayın KDV'si (%{vat_rate_val:g}): ₺{vat_amount_val:,.2f}\n" if makbuz.vat_applied else ""
-        carried_text = f"• Devreden Borç: ₺{statement.carried_over_balance:,.2f}\n" if statement.carried_over_balance > 0 else ""
+        carried_text = (
+            f"• Devreden Borç: ₺{statement.carried_over_balance:,.2f}\n" if statement.carried_over_balance > 0 else ""
+        )
         prev_periods_text = ""
         if statement.previous_periods:
             lines = ["Önceki dönemlerden kalanlar:"]
@@ -552,11 +553,15 @@ Makro Ortodonti"""
     @classmethod
     def send_invoice_message(cls, invoice) -> dict:
         """Legacy helper for sending invoice notification message."""
-        phone = invoice.party.phone if (invoice.party and invoice.party.phone) else (invoice.patient.phone if (invoice.patient and invoice.patient.phone) else None)
+        phone = (
+            invoice.party.phone
+            if (invoice.party and invoice.party.phone)
+            else (invoice.patient.phone if (invoice.patient and invoice.patient.phone) else None)
+        )
         if not phone:
             return {"success": False, "message": "Telefon numarası bulunamadı."}
         name = invoice.party.display_name if invoice.party else (invoice.patient.full_name if invoice.patient else "")
-        due_str = f"\nSon Ödeme: {invoice.due_date.strftime('%d.%m.%Y')}" if getattr(invoice, 'due_date', None) else ""
+        due_str = f"\nSon Ödeme: {invoice.due_date.strftime('%d.%m.%Y')}" if getattr(invoice, "due_date", None) else ""
         msg = f"Sayın {name},\n{invoice.invoice_number} numaralı faturanız ({invoice.invoice_date.strftime('%d.%m.%Y')}) tutarı: ₺{invoice.total_try:,.2f}{due_str}."
         return cls.send_message(phone, msg)
 

@@ -22,6 +22,7 @@ def configure_sqlite_connection(dbapi_connection, _connection_record):
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()
 
+
 db = SQLAlchemy()
 login_manager = LoginManager()
 csrf = CSRFProtect()

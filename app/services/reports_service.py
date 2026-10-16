@@ -54,8 +54,7 @@ def _resolve_rate(work_date: date, applied: Decimal | None) -> Decimal:
     if rate and rate > 0:
         return rate
     logger.warning(
-        "Kur bulunamadı, %s tarihli iş emri için 1:1 varsayılan kur kullanılıyor "
-        "— rapor tutarları yanlış olabilir.",
+        "Kur bulunamadı, %s tarihli iş emri için 1:1 varsayılan kur kullanılıyor " "— rapor tutarları yanlış olabilir.",
         work_date,
     )
     return Decimal("1")
@@ -87,6 +86,7 @@ def _wo_to_eur(wo: WorkOrder) -> Decimal:
 # ---------------------------------------------------------------------------
 # Period resolution
 # ---------------------------------------------------------------------------
+
 
 def resolve_period(today: date, period: str, start_str: str, end_str: str) -> tuple[date, date, str]:
     from app.services.validation_service import parse_date
@@ -121,6 +121,7 @@ def resolve_period(today: date, period: str, start_str: str, end_str: str) -> tu
 # ---------------------------------------------------------------------------
 # Dataclasses for report results
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class DoctorSummary:
@@ -205,6 +206,7 @@ class DoctorDetailReport:
 # Core report builders
 # ---------------------------------------------------------------------------
 
+
 def build_period_overview(
     start_date: date,
     end_date: date,
@@ -264,9 +266,7 @@ def build_period_overview(
     if receivable_invoices is None:
         receivable_invoices = []
     for inv in receivable_invoices:
-        paid_try = sum(
-            pmt.amount_try for pmt in inv.payments if pmt.payment_date <= end_date
-        )
+        paid_try = sum(pmt.amount_try for pmt in inv.payments if pmt.payment_date <= end_date)
         remaining = max(inv.total_try - paid_try, Decimal("0.00"))
         if remaining > Decimal("0.01"):
             overview.outstanding_try += remaining
@@ -385,9 +385,7 @@ def build_aging_buckets(
     # Legacy invoices aging
     if receivable_invoices:
         for inv in receivable_invoices:
-            paid_try = sum(
-                pmt.amount_try for pmt in inv.payments if pmt.payment_date <= end_date
-            )
+            paid_try = sum(pmt.amount_try for pmt in inv.payments if pmt.payment_date <= end_date)
             remaining = max(inv.total_try - paid_try, Decimal("0.00"))
             if remaining <= Decimal("0.01"):
                 continue
@@ -524,7 +522,11 @@ def build_monthly_trend(
 
     for m in all_makbuzlar:
         m_date = date(m.year, m.month, 1)
-        m_end = date(m.year + 1, 1, 1) - timedelta(days=1) if m.month == 12 else date(m.year, m.month + 1, 1) - timedelta(days=1)
+        m_end = (
+            date(m.year + 1, 1, 1) - timedelta(days=1)
+            if m.month == 12
+            else date(m.year, m.month + 1, 1) - timedelta(days=1)
+        )
         if m_date <= end_date and m_end >= start_date and m.affects_balance:
             k = key_for(m_date)
             values[k]["issued"] += money(m.grand_total)
@@ -558,9 +560,7 @@ def build_doctor_detail(
     """Tek doktor detaylı rapor — iş emirleri, makbuzlar, aging."""
     party = db.session.get(Party, party_id)
     if not party:
-        return DoctorDetailReport(
-            doctor=DoctorSummary(party_id=party_id, doctor_name="Bilinmeyen")
-        )
+        return DoctorDetailReport(doctor=DoctorSummary(party_id=party_id, doctor_name="Bilinmeyen"))
 
     doctor = DoctorSummary(party_id=party_id, doctor_name=party.name)
 
@@ -573,11 +573,13 @@ def build_doctor_detail(
         wo_try = money(wo.total_price)
         doctor.total_try += wo_try
         doctor.total_eur += _wo_to_eur(wo)
-        wo_list.append({
-            "work_order": wo,
-            "total_try": wo_try,
-            "total_eur": _wo_to_eur(wo),
-        })
+        wo_list.append(
+            {
+                "work_order": wo,
+                "total_try": wo_try,
+                "total_eur": _wo_to_eur(wo),
+            }
+        )
 
     # Makbuzlar
     makbuz_list = []
@@ -597,11 +599,13 @@ def build_doctor_detail(
         doctor.makbuz_total_try += money(m.grand_total)
         doctor.collected_try += money(m.collected_amount)
         doctor.outstanding_try += money(m.outstanding_amount)
-        makbuz_list.append({
-            "makbuz": m,
-            "collected": m.collected_amount,
-            "outstanding": m.outstanding_amount,
-        })
+        makbuz_list.append(
+            {
+                "makbuz": m,
+                "collected": m.collected_amount,
+                "outstanding": m.outstanding_amount,
+            }
+        )
 
     # Devreden borç
     for m in all_makbuzlar:
@@ -636,48 +640,67 @@ def build_doctor_detail(
 # Master data fetcher
 # ---------------------------------------------------------------------------
 
+
 def fetch_report_data(start_date: date, end_date: date) -> dict[str, Any]:
     """Tüm rapor verilerini tek seferde çek — N+1 sorgu yok."""
     # Legacy invoices
-    invoices = db.session.execute(
-        db.select(Invoice)
-        .options(selectinload(Invoice.items).selectinload(InvoiceItem.treatment))
-        .where(
-            Invoice.invoice_date.between(start_date, end_date),
-            Invoice.is_deleted.is_(False),
-            Invoice.status != Invoice.STATUS_CANCELLED,
+    invoices = (
+        db.session.execute(
+            db.select(Invoice)
+            .options(selectinload(Invoice.items).selectinload(InvoiceItem.treatment))
+            .where(
+                Invoice.invoice_date.between(start_date, end_date),
+                Invoice.is_deleted.is_(False),
+                Invoice.status != Invoice.STATUS_CANCELLED,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
-    payments = db.session.execute(
-        db.select(Payment)
-        .join(Invoice, Payment.invoice_id == Invoice.id)
-        .where(
-            Payment.payment_date.between(start_date, end_date),
-            Invoice.is_deleted.is_(False),
-            Invoice.status != Invoice.STATUS_CANCELLED,
+    payments = (
+        db.session.execute(
+            db.select(Payment)
+            .join(Invoice, Payment.invoice_id == Invoice.id)
+            .where(
+                Payment.payment_date.between(start_date, end_date),
+                Invoice.is_deleted.is_(False),
+                Invoice.status != Invoice.STATUS_CANCELLED,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     # Work orders in period
-    work_orders = db.session.execute(
-        db.select(WorkOrder)
-        .where(WorkOrder.work_date.between(start_date, end_date))
-        .order_by(WorkOrder.work_date)
-    ).scalars().all()
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder).where(WorkOrder.work_date.between(start_date, end_date)).order_by(WorkOrder.work_date)
+        )
+        .scalars()
+        .all()
+    )
 
     # All makbuzlar (for aging / cross-period)
-    all_makbuzlar = db.session.execute(
-        db.select(Makbuz)
-        .options(selectinload(Makbuz.party), selectinload(Makbuz.payment_entries))
-        .order_by(Makbuz.year, Makbuz.month)
-    ).scalars().all()
+    all_makbuzlar = (
+        db.session.execute(
+            db.select(Makbuz)
+            .options(selectinload(Makbuz.party), selectinload(Makbuz.payment_entries))
+            .order_by(Makbuz.year, Makbuz.month)
+        )
+        .scalars()
+        .all()
+    )
 
     # Makbuzlar in period
     makbuzlar = []
     for m in all_makbuzlar:
         m_date = date(m.year, m.month, 1)
-        m_end = date(m.year + 1, 1, 1) - timedelta(days=1) if m.month == 12 else date(m.year, m.month + 1, 1) - timedelta(days=1)
+        m_end = (
+            date(m.year + 1, 1, 1) - timedelta(days=1)
+            if m.month == 12
+            else date(m.year, m.month + 1, 1) - timedelta(days=1)
+        )
         if m_date <= end_date and m_end >= start_date:
             makbuzlar.append(m)
 
@@ -689,15 +712,19 @@ def fetch_report_data(start_date: date, end_date: date) -> dict[str, Any]:
     ).scalar_one_or_none()
 
     # All receivable invoices (for aging — entire history)
-    receivable_invoices = db.session.execute(
-        db.select(Invoice)
-        .options(selectinload(Invoice.payments))
-        .where(
-            Invoice.invoice_date <= end_date,
-            Invoice.is_deleted.is_(False),
-            Invoice.status != Invoice.STATUS_CANCELLED,
+    receivable_invoices = (
+        db.session.execute(
+            db.select(Invoice)
+            .options(selectinload(Invoice.payments))
+            .where(
+                Invoice.invoice_date <= end_date,
+                Invoice.is_deleted.is_(False),
+                Invoice.status != Invoice.STATUS_CANCELLED,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     return {
         "invoices": invoices,

@@ -33,14 +33,18 @@ class AccountStatement:
 
 
 def open_periods_before(makbuz: Makbuz) -> list[OpenPeriod]:
-    rows = db.session.execute(
-        db.select(Makbuz)
-        .where(
-            Makbuz.party_id == makbuz.party_id,
-            (Makbuz.year * 100 + Makbuz.month) < (makbuz.year * 100 + makbuz.month),
+    rows = (
+        db.session.execute(
+            db.select(Makbuz)
+            .where(
+                Makbuz.party_id == makbuz.party_id,
+                (Makbuz.year * 100 + Makbuz.month) < (makbuz.year * 100 + makbuz.month),
+            )
+            .order_by(Makbuz.year, Makbuz.month)
         )
-        .order_by(Makbuz.year, Makbuz.month)
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     return [
         OpenPeriod(
@@ -58,9 +62,7 @@ def open_periods_before(makbuz: Makbuz) -> list[OpenPeriod]:
 def account_statement(makbuz: Makbuz) -> AccountStatement:
     previous_periods = open_periods_before(makbuz)
     previous_balance = money(sum((row.outstanding for row in previous_periods), Decimal("0.00")))
-    party_previous_balance = money(
-        makbuz.party.previous_balance_outstanding if makbuz.party else Decimal("0.00")
-    )
+    party_previous_balance = money(makbuz.party.previous_balance_outstanding if makbuz.party else Decimal("0.00"))
     carried_over_balance = money(previous_balance + party_previous_balance)
 
     current_work_subtotal = money(makbuz.subtotal)
@@ -101,9 +103,7 @@ def record_payment(
     limit = statement.total_due if statement.total_due > 0 else makbuz.outstanding_amount
 
     if amount > limit:
-        raise ValueError(
-            f"Ödeme kalan ₺{limit:,.2f} bakiyeyi aşamaz."
-        )
+        raise ValueError(f"Ödeme kalan ₺{limit:,.2f} bakiyeyi aşamaz.")
 
     original_outstanding = makbuz.outstanding_amount
     makbuz_payment_amount = min(amount, original_outstanding)
@@ -147,6 +147,7 @@ def record_payment(
         prev_bal = makbuz.party.previous_balance_outstanding
         deduct = min(excess, prev_bal)
         from app.models.models import PartyPayment
+
         party_payment = PartyPayment(
             party_id=makbuz.party.id,
             payment_date=payment_date,
@@ -174,5 +175,7 @@ def sync_makbuz_collection(makbuz: Makbuz) -> None:
     makbuz.status = (
         Makbuz.STATUS_PAID
         if total >= makbuz.grand_total and makbuz.grand_total > 0
-        else Makbuz.STATUS_SENT if makbuz.sent_at else Makbuz.STATUS_DRAFT
+        else Makbuz.STATUS_SENT
+        if makbuz.sent_at
+        else Makbuz.STATUS_DRAFT
     )

@@ -32,15 +32,26 @@ def _seed_doctor_with_makbuz(app, name="Dr. Kuyruk", phone="+905551110001", stat
         party = Party(party_type=PartyType.DENTIST, name=name, phone=phone)
         db.session.add(party)
         db.session.flush()
-        db.session.add(WorkOrder(
-            party_id=party.id, work_date=date(2026, 6, 12), apparatus_type="Nance",
-            patient_name="Hasta", apparatus_price=Decimal("1000"),
-            extra_price=Decimal("0"), total_price=Decimal("1000"),
-        ))
+        db.session.add(
+            WorkOrder(
+                party_id=party.id,
+                work_date=date(2026, 6, 12),
+                apparatus_type="Nance",
+                patient_name="Hasta",
+                apparatus_price=Decimal("1000"),
+                extra_price=Decimal("0"),
+                total_price=Decimal("1000"),
+            )
+        )
         makbuz = Makbuz(
-            party_id=party.id, year=2026, month=6, work_order_count=1,
-            subtotal=money(Decimal("1000")), vat_applied=False,
-            vat_rate=Decimal("0"), status=status,
+            party_id=party.id,
+            year=2026,
+            month=6,
+            work_order_count=1,
+            subtotal=money(Decimal("1000")),
+            vat_applied=False,
+            vat_rate=Decimal("0"),
+            status=status,
             generated_at=datetime.now().astimezone(),
         )
         makbuz.recalculate_totals()
@@ -55,7 +66,8 @@ class TestSendMakbuzViaWhatsApp:
         with app.app_context():
             with patch("app.services.makbuz_pdf_service.generate_makbuz_pdf", return_value=b"%PDF"):
                 with patch.object(
-                    WhatsAppService, "send_makbuz_message",
+                    WhatsAppService,
+                    "send_makbuz_message",
                     return_value={"success": True, "message": "ok"},
                 ):
                     ok, message = send_makbuz_via_whatsapp(makbuz_id)
@@ -69,7 +81,8 @@ class TestSendMakbuzViaWhatsApp:
         with app.app_context():
             with patch("app.services.makbuz_pdf_service.generate_makbuz_pdf", return_value=b"%PDF"):
                 with patch.object(
-                    WhatsAppService, "send_makbuz_message",
+                    WhatsAppService,
+                    "send_makbuz_message",
                     return_value={"success": False, "message": "WhatsApp bağlı değil."},
                 ):
                     ok, _ = send_makbuz_via_whatsapp(makbuz_id)
@@ -139,6 +152,7 @@ class TestQueue:
         _, m1 = _seed_doctor_with_makbuz(app, name="Dr. Uzun", phone="+905551110003")
 
         import threading
+
         release = threading.Event()
 
         def slow_send(makbuz_id):
@@ -200,9 +214,7 @@ class TestSendHistory:
 
         job = MakbuzSendQueue.current_job()
         with app.app_context():
-            logs = db.session.execute(
-                db.select(MakbuzSendLog).order_by(MakbuzSendLog.id)
-            ).scalars().all()
+            logs = db.session.execute(db.select(MakbuzSendLog).order_by(MakbuzSendLog.id)).scalars().all()
             assert len(logs) == 2
             by_doctor = {log.doctor_name: log for log in logs}
             ok_log = by_doctor["Dr. Log Bir"]
@@ -236,10 +248,17 @@ class TestSendHistory:
     def test_history_rendered_on_page(self, client, app):
         login(client, "admin", "admin-pass")
         with app.app_context():
-            db.session.add(MakbuzSendLog(
-                batch_id="abc", doctor_name="Dr. Geçmiş", phone="+905551110014",
-                year=2026, month=6, success=True, triggered_by="scheduler",
-            ))
+            db.session.add(
+                MakbuzSendLog(
+                    batch_id="abc",
+                    doctor_name="Dr. Geçmiş",
+                    phone="+905551110014",
+                    year=2026,
+                    month=6,
+                    success=True,
+                    triggered_by="scheduler",
+                )
+            )
             db.session.commit()
         response = client.get("/whatsapp/")
         assert "Gönderim Geçmişi".encode() in response.data
@@ -283,7 +302,8 @@ class TestAutoSendScheduler:
                 sched.init_scheduler(app)
 
             auto_send_call = next(
-                call for call in fake_scheduler.add_job.call_args_list
+                call
+                for call in fake_scheduler.add_job.call_args_list
                 if call.kwargs["id"] == "makbuz_monthly_auto_send"
             )
             assert auto_send_call.kwargs["day"] == 1
@@ -307,46 +327,41 @@ class TestAutoSendScheduler:
 
         original = self._fix_today(sched, day=1)
         try:
-            with patch.object(
-                MakbuzSendQueue, "start_batch", return_value=(True, "başladı")
-            ) as mock_start:
+            with patch.object(MakbuzSendQueue, "start_batch", return_value=(True, "başladı")) as mock_start:
                 sched._auto_send_monthly_makbuzlar(app)
-            mock_start.assert_called_once_with(
-                [m1], triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER
-            )
+            mock_start.assert_called_once_with([m1], triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER)
         finally:
             sched.date = original
 
     def test_refreshes_receipt_from_only_the_target_month_work_orders(self, app):
         import app.services.scheduler_service as sched
 
-        party_id, makbuz_id = _seed_doctor_with_makbuz(
-            app, name="Dr. Dönem", phone="+905551110026"
-        )
+        party_id, makbuz_id = _seed_doctor_with_makbuz(app, name="Dr. Dönem", phone="+905551110026")
         with app.app_context():
             makbuz = db.session.get(Makbuz, makbuz_id)
             makbuz.work_order_count = 99
             makbuz.subtotal = money(Decimal("9999"))
             makbuz.recalculate_totals()
-            db.session.add(WorkOrder(
-                party_id=party_id, work_date=date(2026, 7, 1),
-                apparatus_type="Temmuz plağı", patient_name="Başka ay",
-                apparatus_price=Decimal("2500"), extra_price=Decimal("0"),
-                total_price=Decimal("2500"),
-            ))
+            db.session.add(
+                WorkOrder(
+                    party_id=party_id,
+                    work_date=date(2026, 7, 1),
+                    apparatus_type="Temmuz plağı",
+                    patient_name="Başka ay",
+                    apparatus_price=Decimal("2500"),
+                    extra_price=Decimal("0"),
+                    total_price=Decimal("2500"),
+                )
+            )
             db.session.commit()
 
         self._enable_auto_send(app)
         WhatsAppService._connected = True
         original = self._fix_today(sched, day=1)
         try:
-            with patch.object(
-                MakbuzSendQueue, "start_batch", return_value=(True, "başladı")
-            ) as mock_start:
+            with patch.object(MakbuzSendQueue, "start_batch", return_value=(True, "başladı")) as mock_start:
                 sched._auto_send_monthly_makbuzlar(app)
-            mock_start.assert_called_once_with(
-                [makbuz_id], triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER
-            )
+            mock_start.assert_called_once_with([makbuz_id], triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER)
             with app.app_context():
                 refreshed = db.session.get(Makbuz, makbuz_id)
                 assert refreshed.work_order_count == 1
@@ -363,9 +378,7 @@ class TestAutoSendScheduler:
 
         original = self._fix_today(sched, day=1)
         try:
-            with patch.object(
-                MakbuzSendQueue, "start_batch", return_value=(True, "başladı")
-            ) as mock_start:
+            with patch.object(MakbuzSendQueue, "start_batch", return_value=(True, "başladı")) as mock_start:
                 sched._auto_send_monthly_makbuzlar(app)
                 sched._auto_send_monthly_makbuzlar(app)
             assert mock_start.call_count == 1
@@ -441,18 +454,14 @@ class TestAutoSendToggle:
         from app.services.scheduler_service import auto_send_enabled
 
         login(client, "admin", "admin-pass")
-        response = client.post(
-            "/whatsapp/auto-send-toggle", data={"enabled": "on"}, follow_redirects=True
-        )
+        response = client.post("/whatsapp/auto-send-toggle", data={"enabled": "on"}, follow_redirects=True)
         assert "açıldı".encode() in response.data
         assert b"09:30" in response.data
         assert "yalnızca önceki aya ait iş emirlerinin".encode() in response.data
         with app.app_context():
             assert auto_send_enabled() is True
 
-        response = client.post(
-            "/whatsapp/auto-send-toggle", data={}, follow_redirects=True
-        )
+        response = client.post("/whatsapp/auto-send-toggle", data={}, follow_redirects=True)
         assert "kapatıldı".encode() in response.data
         with app.app_context():
             assert auto_send_enabled() is False
@@ -461,22 +470,14 @@ class TestAutoSendToggle:
 class TestWhatsAppMakbuzPanel:
     def test_doctor_phone_opens_message_form_with_recipient_selected(self, client, app):
         login(client, "admin", "admin-pass")
-        party_id, _ = _seed_doctor_with_makbuz(
-            app, name="Dr. Mesaj Kısayolu", phone="+905551110055"
-        )
+        party_id, _ = _seed_doctor_with_makbuz(app, name="Dr. Mesaj Kısayolu", phone="+905551110055")
 
         doctor_list = client.get("/parties/").get_data(as_text=True)
         assert f"/whatsapp/?message_party_id={party_id}#message-compose" in doctor_list
 
-        whatsapp_html = client.get(
-            f"/whatsapp/?message_party_id={party_id}"
-        ).get_data(as_text=True)
-        disclosure = whatsapp_html.split(
-            '<details class="disclosure-panel mt-3"', 1
-        )[1].split(">", 1)[0]
-        option = whatsapp_html.split(
-            '<option value="+905551110055"', 1
-        )[1].split(">", 1)[0]
+        whatsapp_html = client.get(f"/whatsapp/?message_party_id={party_id}").get_data(as_text=True)
+        disclosure = whatsapp_html.split('<details class="disclosure-panel mt-3"', 1)[1].split(">", 1)[0]
+        option = whatsapp_html.split('<option value="+905551110055"', 1)[1].split(">", 1)[0]
         assert "open" in disclosure
         assert "selected" in option
         assert 'id="message-compose"' in whatsapp_html
@@ -492,12 +493,8 @@ class TestWhatsAppMakbuzPanel:
 
     def test_bulk_message_recipients_default_to_all_selected(self, client, app):
         login(client, "admin", "admin-pass")
-        _seed_doctor_with_makbuz(
-            app, name="Dr. Toplu Bir", phone="+905551110061"
-        )
-        _seed_doctor_with_makbuz(
-            app, name="Dr. Toplu İki", phone="+905551110062"
-        )
+        _seed_doctor_with_makbuz(app, name="Dr. Toplu Bir", phone="+905551110061")
+        _seed_doctor_with_makbuz(app, name="Dr. Toplu İki", phone="+905551110062")
 
         html = client.get("/whatsapp/").get_data(as_text=True)
         bulk_section = html.split("Toplu Mesaj Gönderimi", 1)[1]
@@ -521,11 +518,17 @@ class TestWhatsAppMakbuzPanel:
             party = Party(party_type=PartyType.DENTIST, name="Dr. Makbuzsuz", phone="+905551110006")
             db.session.add(party)
             db.session.flush()
-            db.session.add(WorkOrder(
-                party_id=party.id, work_date=date(2026, 5, 5), apparatus_type="Nance",
-                patient_name="Hasta", apparatus_price=Decimal("500"),
-                extra_price=Decimal("0"), total_price=Decimal("500"),
-            ))
+            db.session.add(
+                WorkOrder(
+                    party_id=party.id,
+                    work_date=date(2026, 5, 5),
+                    apparatus_type="Nance",
+                    patient_name="Hasta",
+                    apparatus_price=Decimal("500"),
+                    extra_price=Decimal("0"),
+                    total_price=Decimal("500"),
+                )
+            )
             db.session.commit()
         response = client.get("/whatsapp/?year=2026&month=5")
         assert "aylık hesap özeti henüz".encode() in response.data
@@ -556,8 +559,15 @@ class TestWhatsAppMakbuzPanel:
     def test_status_endpoint_includes_job(self, client, app):
         login(client, "admin", "admin-pass")
         MakbuzSendQueue._job = {
-            "id": "x", "running": True, "total": 2, "done": 1, "sent": 1,
-            "failed": 0, "items": [], "started_at": "", "finished_at": None,
+            "id": "x",
+            "running": True,
+            "total": 2,
+            "done": 1,
+            "sent": 1,
+            "failed": 0,
+            "items": [],
+            "started_at": "",
+            "finished_at": None,
         }
         data = client.get("/whatsapp/status").get_json()
         assert data["send_job"]["total"] == 2
@@ -599,8 +609,13 @@ class TestPaymentReminderScheduler:
             db.session.add(party)
             db.session.flush()
             makbuz = Makbuz(
-                party_id=party.id, year=2026, month=6, work_order_count=1,
-                subtotal=outstanding, vat_applied=False, vat_rate=Decimal("0"),
+                party_id=party.id,
+                year=2026,
+                month=6,
+                work_order_count=1,
+                subtotal=outstanding,
+                vat_applied=False,
+                vat_rate=Decimal("0"),
                 status=Makbuz.STATUS_SENT,
                 sent_at=datetime.now() - timedelta(days=sent_days_ago),
                 generated_at=datetime.now().astimezone(),
@@ -633,8 +648,7 @@ class TestPaymentReminderScheduler:
                 sched.init_scheduler(app)
 
             reminder_call = next(
-                call for call in fake_scheduler.add_job.call_args_list
-                if call.kwargs["id"] == "daily_payment_reminders"
+                call for call in fake_scheduler.add_job.call_args_list if call.kwargs["id"] == "daily_payment_reminders"
             )
             assert reminder_call.kwargs["hour"] == 10
             assert reminder_call.kwargs["minute"] == 0
@@ -657,9 +671,7 @@ class TestPaymentReminderScheduler:
 
         mock_send.assert_called_once()
         with app.app_context():
-            log = db.session.execute(
-                db.select(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz_id)
-            ).scalar_one()
+            log = db.session.execute(db.select(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz_id)).scalar_one()
             assert log.triggered_by == MakbuzSendLog.TRIGGER_REMINDER
             assert log.success is True
 
@@ -703,11 +715,19 @@ class TestPaymentReminderScheduler:
         WhatsAppService._connected = True
 
         with app.app_context():
-            db.session.add(MakbuzSendLog(
-                batch_id="reminder-earlier", makbuz_id=makbuz_id, party_id=party_id,
-                doctor_name="Dr. Cooldown", phone="+905551119005", year=2026, month=6,
-                success=True, triggered_by=MakbuzSendLog.TRIGGER_REMINDER,
-            ))
+            db.session.add(
+                MakbuzSendLog(
+                    batch_id="reminder-earlier",
+                    makbuz_id=makbuz_id,
+                    party_id=party_id,
+                    doctor_name="Dr. Cooldown",
+                    phone="+905551119005",
+                    year=2026,
+                    month=6,
+                    success=True,
+                    triggered_by=MakbuzSendLog.TRIGGER_REMINDER,
+                )
+            )
             db.session.commit()
 
         with patch.object(WhatsAppService, "send_message") as mock_send:

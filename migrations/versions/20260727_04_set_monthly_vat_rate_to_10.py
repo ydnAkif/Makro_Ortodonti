@@ -16,13 +16,15 @@ def upgrade():
     if "makbuzlar" not in inspector.get_table_names():
         return
 
-    op.execute(sa.text("""
+    op.execute(
+        sa.text("""
         UPDATE makbuzlar
            SET vat_rate = 10.00,
                vat_amount = ROUND(subtotal * 0.10, 2),
                grand_total = subtotal + ROUND(subtotal * 0.10, 2)
          WHERE vat_applied = 1
-    """))
+    """)
+    )
 
 
 def downgrade():

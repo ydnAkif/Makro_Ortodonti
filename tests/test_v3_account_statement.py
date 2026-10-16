@@ -148,12 +148,26 @@ def test_v3_record_payment_validations_and_excess_allocation(app):
         db.session.commit()
         doc_id = doctor.id
 
-        wo_june = WorkOrder(party_id=doc_id, work_date=date(2026, 6, 1), apparatus_type="App 1", patient_name="H1", apparatus_price=Decimal("1000.00"), total_price=Decimal("1000.00"))
+        wo_june = WorkOrder(
+            party_id=doc_id,
+            work_date=date(2026, 6, 1),
+            apparatus_type="App 1",
+            patient_name="H1",
+            apparatus_price=Decimal("1000.00"),
+            total_price=Decimal("1000.00"),
+        )
         db.session.add(wo_june)
         db.session.commit()
         june_m = generate_makbuz(doc_id, 2026, 6, vat_applied=False, vat_rate=Decimal("0.00"))
 
-        wo_july = WorkOrder(party_id=doc_id, work_date=date(2026, 7, 1), apparatus_type="App 2", patient_name="H2", apparatus_price=Decimal("1000.00"), total_price=Decimal("1000.00"))
+        wo_july = WorkOrder(
+            party_id=doc_id,
+            work_date=date(2026, 7, 1),
+            apparatus_type="App 2",
+            patient_name="H2",
+            apparatus_price=Decimal("1000.00"),
+            total_price=Decimal("1000.00"),
+        )
         db.session.add(wo_july)
         db.session.commit()
         july_m = generate_makbuz(doc_id, 2026, 7, vat_applied=False, vat_rate=Decimal("0.00"))
@@ -172,5 +186,3 @@ def test_v3_record_payment_validations_and_excess_allocation(app):
         assert july_m.outstanding_amount == Decimal("0.00")
         assert june_m.outstanding_amount == Decimal("0.00")
         assert doctor.previous_balance_outstanding == Decimal("0.00")
-
-

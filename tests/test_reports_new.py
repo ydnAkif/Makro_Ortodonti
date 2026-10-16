@@ -8,7 +8,10 @@ import json
 
 from app.extensions import db
 from app.models.models import (
-    Makbuz, Party, PartyType, WorkOrder,
+    Makbuz,
+    Party,
+    PartyType,
+    WorkOrder,
 )
 from conftest import login
 
@@ -82,12 +85,18 @@ def test_monthly_kdv_doctors_page_and_pdf_only_include_marked_doctors(client, ap
         db.session.commit()
 
     _add_work_order(
-        app, kdv_id, date(2026, 7, 10),
-        [{"name": "KDV'li İş", "price": 500.0, "currency": "TL"}], [],
+        app,
+        kdv_id,
+        date(2026, 7, 10),
+        [{"name": "KDV'li İş", "price": 500.0, "currency": "TL"}],
+        [],
     )
     _add_work_order(
-        app, non_kdv_id, date(2026, 7, 11),
-        [{"name": "KDV'siz İş", "price": 900.0, "currency": "TL"}], [],
+        app,
+        non_kdv_id,
+        date(2026, 7, 11),
+        [{"name": "KDV'siz İş", "price": 900.0, "currency": "TL"}],
+        [],
     )
 
     page = client.get("/reports/kdv-doctors?year=2026&month=7")
@@ -108,11 +117,13 @@ def test_monthly_kdv_doctors_page_and_pdf_only_include_marked_doctors(client, ap
 # Reports Service Tests
 # ---------------------------------------------------------------------------
 
+
 class TestReportsService:
     """reports_service modülü unit testleri."""
 
     def test_resolve_period_this_month(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "this_month", "", "")
         assert start == date(2026, 7, 1)
@@ -121,6 +132,7 @@ class TestReportsService:
 
     def test_resolve_period_last_30(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "last_30", "", "")
         assert start == today - timedelta(days=29)
@@ -128,6 +140,7 @@ class TestReportsService:
 
     def test_resolve_period_this_year(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "this_year", "", "")
         assert start == date(2026, 1, 1)
@@ -135,6 +148,7 @@ class TestReportsService:
 
     def test_resolve_period_last_year(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "last_year", "", "")
         assert start == date(2025, 1, 1)
@@ -142,6 +156,7 @@ class TestReportsService:
 
     def test_resolve_period_daily(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "daily", "", "")
         assert start == today
@@ -149,6 +164,7 @@ class TestReportsService:
 
     def test_resolve_period_monthly(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "monthly", "", "")
         assert start == date(2026, 7, 1)
@@ -156,6 +172,7 @@ class TestReportsService:
 
     def test_resolve_period_custom(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, period = resolve_period(today, "custom", "2026-03-01", "2026-05-31")
         assert start == date(2026, 3, 1)
@@ -164,6 +181,7 @@ class TestReportsService:
 
     def test_resolve_period_swap_dates(self):
         from app.services.reports_service import resolve_period
+
         today = date(2026, 7, 15)
         start, end, _ = resolve_period(today, "custom", "2026-05-31", "2026-03-01")
         assert start == date(2026, 3, 1)
@@ -171,40 +189,52 @@ class TestReportsService:
 
     def test_build_treatment_stats_empty(self):
         from app.services.reports_service import build_treatment_stats
+
         result = build_treatment_stats([])
         assert result == []
 
     def test_build_category_stats_empty(self):
         from app.services.reports_service import build_category_stats
+
         result = build_category_stats([])
         assert result == []
 
     def test_build_vat_summary_empty(self):
         from app.services.reports_service import build_vat_summary
+
         result = build_vat_summary([])
         assert result == []
 
     def test_build_daily_rows_empty(self):
         from app.services.reports_service import build_daily_rows
+
         result = build_daily_rows(date(2026, 7, 1), date(2026, 7, 5), [], [])
         assert len(result) == 5
 
     def test_build_monthly_trend_empty(self):
         from app.services.reports_service import build_monthly_trend
+
         result = build_monthly_trend(date(2026, 1, 1), date(2026, 12, 31), [], [])
         assert result == []
 
     def test_build_aging_buckets_empty(self):
         from app.services.reports_service import build_aging_buckets
+
         result = build_aging_buckets(date(2026, 7, 15), [])
         assert len(result) == 5
         assert all(b.count == 0 for b in result)
 
     def test_build_period_overview_zero(self):
         from app.services.reports_service import build_period_overview
+
         result = build_period_overview(
-            date(2026, 7, 1), date(2026, 7, 31),
-            [], [], [], [], [],
+            date(2026, 7, 1),
+            date(2026, 7, 31),
+            [],
+            [],
+            [],
+            [],
+            [],
         )
         assert result.issued_try == Decimal("0.00")
         assert result.collected_try == Decimal("0.00")
@@ -214,6 +244,7 @@ class TestReportsService:
 # ---------------------------------------------------------------------------
 # Reports Route Tests
 # ---------------------------------------------------------------------------
+
 
 class TestReportsRoutes:
     """Rapor rotaları HTTP testleri."""
@@ -248,7 +279,9 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. Rota Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Hawley Retainer", "price": 100.0, "currency": "TL"}],
             [{"name": "Screw", "price": 10.0, "currency": "TL"}],
         )
@@ -263,7 +296,9 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. Makbuz Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Activator", "price": 200.0, "currency": "TL"}],
             [],
         )
@@ -278,12 +313,17 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. Odenen Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "RPE", "price": 300.0, "currency": "TL"}],
             [],
         )
         _create_makbuz(
-            app, party_id, today.year, today.month,
+            app,
+            party_id,
+            today.year,
+            today.month,
             status=Makbuz.STATUS_PAID,
             paid_at=today,
             paid_amount=Decimal("360.00"),
@@ -298,7 +338,9 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. Detay Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Forsus", "price": 500.0, "currency": "TL"}],
             [{"name": "Wire", "price": 50.0, "currency": "TL"}],
         )
@@ -315,7 +357,9 @@ class TestReportsRoutes:
         today = date.today()
         old_date = today - timedelta(days=90)
         _add_work_order(
-            app, party_id, old_date,
+            app,
+            party_id,
+            old_date,
             [{"name": "Bracket", "price": 250.0, "currency": "TL"}],
             [],
         )
@@ -328,7 +372,9 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. PDF Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Lingual", "price": 800.0, "currency": "TL"}],
             [],
         )
@@ -342,7 +388,9 @@ class TestReportsRoutes:
         party_id = _make_doctor(app, "Dr. Donem PDF Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Aligner", "price": 1500.0, "currency": "TL"}],
             [],
         )
@@ -376,13 +424,17 @@ class TestReportsRoutes:
         today = date.today()
         old_date = today - timedelta(days=60)
         _add_work_order(
-            app, party_id, old_date,
+            app,
+            party_id,
+            old_date,
             [{"name": "Torus", "price": 400.0, "currency": "TL"}],
             [],
         )
         _create_makbuz(app, party_id, old_date.year, old_date.month, status=Makbuz.STATUS_SENT)
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "New", "price": 150.0, "currency": "TL"}],
             [],
         )
@@ -398,11 +450,13 @@ class TestReportsRoutes:
 # PDF Service Tests
 # ---------------------------------------------------------------------------
 
+
 class TestReportsPDF:
     """PDF rapor üretim testleri."""
 
     def test_doctor_report_pdf_generation(self):
         from app.services.reports_pdf_service import generate_doctor_report_pdf
+
         pdf_bytes = generate_doctor_report_pdf(
             clinic_name="Test Klinik",
             clinic_phone="02121234567",
@@ -426,6 +480,7 @@ class TestReportsPDF:
 
     def test_period_report_pdf_generation(self):
         from app.services.reports_pdf_service import generate_period_report_pdf
+
         pdf_bytes = generate_period_report_pdf(
             clinic_name="Test Klinik",
             clinic_phone="",
@@ -442,6 +497,7 @@ class TestReportsPDF:
 
     def test_pdf_with_vat_summary(self):
         from app.services.reports_pdf_service import generate_doctor_report_pdf
+
         pdf_bytes = generate_doctor_report_pdf(
             clinic_name="Test Klinik",
             clinic_phone="",
@@ -452,7 +508,12 @@ class TestReportsPDF:
             period_label="Test",
             summary_rows=[],
             vat_summary=[
-                {"label": "%10", "gross": Decimal("1000.00"), "vat_amount": Decimal("100.00"), "net": Decimal("1000.00")},
+                {
+                    "label": "%10",
+                    "gross": Decimal("1000.00"),
+                    "vat_amount": Decimal("100.00"),
+                    "net": Decimal("1000.00"),
+                },
             ],
         )
         assert isinstance(pdf_bytes, bytes)
@@ -460,6 +521,7 @@ class TestReportsPDF:
 
     def test_pdf_with_aging(self):
         from app.services.reports_pdf_service import generate_doctor_report_pdf
+
         pdf_bytes = generate_doctor_report_pdf(
             clinic_name="Test Klinik",
             clinic_phone="",
@@ -482,6 +544,7 @@ class TestReportsPDF:
 # Edge Case Tests
 # ---------------------------------------------------------------------------
 
+
 class TestEdgeCases:
     """Sınır durumları ve hata testleri."""
 
@@ -500,7 +563,9 @@ class TestEdgeCases:
         party_id = _make_doctor(app, "Dr. Sifir KDV")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Muaf Is", "price": 100.0, "currency": "TL"}],
             [],
         )
@@ -533,7 +598,9 @@ class TestEdgeCases:
         party_id = _make_doctor(app, "Dr. Gunluk Test")
         today = date.today()
         _add_work_order(
-            app, party_id, today,
+            app,
+            party_id,
+            today,
             [{"name": "Gunluk Is", "price": 50.0, "currency": "TL"}],
             [],
         )

@@ -19,9 +19,7 @@ def upgrade():
     columns = {col["name"] for col in inspector.get_columns("parties")}
     if "applies_kdv" not in columns:
         with op.batch_alter_table("parties") as batch_op:
-            batch_op.add_column(
-                sa.Column("applies_kdv", sa.Boolean(), nullable=False, server_default=sa.text("0"))
-            )
+            batch_op.add_column(sa.Column("applies_kdv", sa.Boolean(), nullable=False, server_default=sa.text("0")))
             batch_op.create_index("ix_parties_applies_kdv", ["applies_kdv"])
 
     # Existing installations already contain the best available signal for

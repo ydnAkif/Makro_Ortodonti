@@ -26,18 +26,22 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     NOT: Fonksiyon db.session.flush() yapar ama commit() ağaç sahibi koda bırakılır.
     """
     existing = db.session.execute(
-        db.select(Makbuz).where(
-            Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month
-        )
+        db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month)
     ).scalar_one_or_none()
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder).where(
-            WorkOrder.party_id == party_id,
-            extract("year", WorkOrder.work_date) == year,
-            extract("month", WorkOrder.work_date) == month,
-        ).order_by(WorkOrder.work_date.desc())
-    ).scalars().all()
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == party_id,
+                extract("year", WorkOrder.work_date) == year,
+                extract("month", WorkOrder.work_date) == month,
+            )
+            .order_by(WorkOrder.work_date.desc())
+        )
+        .scalars()
+        .all()
+    )
 
     subtotal = money(sum((wo.total_price for wo in work_orders), Decimal("0.00")))
 
@@ -56,7 +60,9 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
         makbuz.status = (
             Makbuz.STATUS_PAID
             if makbuz.collected_amount >= makbuz.grand_total and makbuz.grand_total > 0
-            else Makbuz.STATUS_SENT if makbuz.sent_at else Makbuz.STATUS_DRAFT
+            else Makbuz.STATUS_SENT
+            if makbuz.sent_at
+            else Makbuz.STATUS_DRAFT
         )
 
     if not existing:
@@ -179,11 +185,13 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
     doctors = sorted(doctor_data.values(), key=lambda x: x["total_price"], reverse=True)
 
     # Pre-fetch all active parties' makbuzlar for carried over balance and collected calculations
-    all_party_makbuzlar = db.session.execute(
-        db.select(Makbuz).join(Party, Makbuz.party_id == Party.id).where(Party.is_active.is_(True))
-    ).scalars().all()
+    all_party_makbuzlar = (
+        db.session.execute(db.select(Makbuz).join(Party, Makbuz.party_id == Party.id).where(Party.is_active.is_(True)))
+        .scalars()
+        .all()
+    )
 
-    makbuzlar_by_party_all = {}
+    makbuzlar_by_party_all: dict[int, list[Makbuz]] = {}
     for m in all_party_makbuzlar:
         makbuzlar_by_party_all.setdefault(m.party_id, []).append(m)
 
@@ -210,8 +218,12 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
             period_makbuzlar = [m for m in party_m_list if m.year == year]
             prior_makbuzlar = [m for m in party_m_list if m.year < year]
         elif view == "day":
-            period_makbuzlar = [m for m in party_m_list if m.year == selected_date.year and m.month == selected_date.month]
-            prior_makbuzlar = [m for m in party_m_list if (m.year * 100 + m.month) < (selected_date.year * 100 + selected_date.month)]
+            period_makbuzlar = [
+                m for m in party_m_list if m.year == selected_date.year and m.month == selected_date.month
+            ]
+            prior_makbuzlar = [
+                m for m in party_m_list if (m.year * 100 + m.month) < (selected_date.year * 100 + selected_date.month)
+            ]
         else:  # view == "all"
             period_makbuzlar = party_m_list
             prior_makbuzlar = []
@@ -265,27 +277,12 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
     grand_total_extra = sum(d["total_extra"] for d in doctors)
     grand_total_price = sum(d["grand_total"] for d in doctors)
     grand_total_count = sum(d["count"] for d in doctors)
-    preparation_count = sum(
-        1 for d in doctors
-        if d["makbuz"] is None or d["makbuz"].status == Makbuz.STATUS_DRAFT
-    )
-    draft_count = sum(
-        1 for d in doctors
-        if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_DRAFT
-    )
-    awaiting_payment_count = sum(
-        1 for d in doctors
-        if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_SENT
-    )
-    paid_count = sum(
-        1 for d in doctors
-        if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_PAID
-    )
+    preparation_count = sum(1 for d in doctors if d["makbuz"] is None or d["makbuz"].status == Makbuz.STATUS_DRAFT)
+    draft_count = sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_DRAFT)
+    awaiting_payment_count = sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_SENT)
+    paid_count = sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_PAID)
     deletable_count = sum(
-        1 for d in doctors
-        if d["makbuz"]
-        and not d["makbuz"].payment_entries
-        and d["makbuz"].collected_amount <= 0
+        1 for d in doctors if d["makbuz"] and not d["makbuz"].payment_entries and d["makbuz"].collected_amount <= 0
     )
 
     return {

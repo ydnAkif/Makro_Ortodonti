@@ -16,14 +16,13 @@ def get_smtp_config() -> dict:
         ("smtp_username", ""),
         ("smtp_password", ""),
     ]:
-        val = db.session.execute(
-            db.select(Settings.value).where(Settings.key == key)
-        ).scalar_one_or_none()
-        
+        val = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
+
         if key == "smtp_password" and val:
             from app.services.security_service import decrypt_value
+
             val = decrypt_value(val)
-            
+
         config[key] = val or default
     return config
 
@@ -48,6 +47,7 @@ def send_invoice_email(invoice) -> tuple[bool, str]:
             return False, "SMTP ayarları yapılandırılmamış."
 
         from app.services.pdf_service import generate_invoice_pdf
+
         pdf_bytes = generate_invoice_pdf(invoice)
 
         msg = MIMEMultipart()

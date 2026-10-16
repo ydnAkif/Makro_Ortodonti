@@ -77,6 +77,7 @@ EKSTRA_ISLEMLER = [
 def upgrade():
     from datetime import datetime, timezone
     from sqlalchemy import inspect
+
     bind = op.get_bind()
     inspector = inspect(bind)
 
@@ -103,9 +104,29 @@ def upgrade():
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     rows = []
     for name, price in ANA_ISLEMLER:
-        rows.append({"name": name, "category": "ana_islemler", "price_eur": price, "currency": "TL", "is_active": True, "created_at": now, "updated_at": now})
+        rows.append(
+            {
+                "name": name,
+                "category": "ana_islemler",
+                "price_eur": price,
+                "currency": "TL",
+                "is_active": True,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
     for name, price in EKSTRA_ISLEMLER:
-        rows.append({"name": name, "category": "ekstra_islemler", "price_eur": price, "currency": "EUR", "is_active": True, "created_at": now, "updated_at": now})
+        rows.append(
+            {
+                "name": name,
+                "category": "ekstra_islemler",
+                "price_eur": price,
+                "currency": "EUR",
+                "is_active": True,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
 
     op.bulk_insert(treatments_table, rows)
 

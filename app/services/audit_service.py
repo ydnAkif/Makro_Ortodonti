@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from flask import g, has_request_context, request
 from flask_login import current_user
@@ -37,7 +38,7 @@ def create_audit_rows(session: Session, _flush_context, _instances) -> None:
         if isinstance(obj, AuditLog):
             continue
         state = inspect(obj)
-        changes = {}
+        changes: dict[str, dict[str, Any]] = {}
         for attr in state.mapper.column_attrs:
             key = attr.key
             history = state.attrs[key].history
@@ -52,17 +53,21 @@ def create_audit_rows(session: Session, _flush_context, _instances) -> None:
                 }
 
         identity = state.identity
-        rows.append(AuditLog(
-            actor_user_id=int(current_user.id) if has_request_context() and current_user.is_authenticated else None,
-            actor_username=current_user.username if has_request_context() and current_user.is_authenticated else "system",
-            action=action,
-            entity_type=obj.__class__.__name__,
-            entity_id=str(identity[0]) if identity else None,
-            request_id=getattr(g, "request_id", None) if has_request_context() else None,
-            ip_address=request.remote_addr if has_request_context() else None,
-            endpoint=request.endpoint if has_request_context() else None,
-            changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
-        ))
+        rows.append(
+            AuditLog(
+                actor_user_id=int(current_user.id) if has_request_context() and current_user.is_authenticated else None,
+                actor_username=current_user.username
+                if has_request_context() and current_user.is_authenticated
+                else "system",
+                action=action,
+                entity_type=obj.__class__.__name__,
+                entity_id=str(identity[0]) if identity else None,
+                request_id=getattr(g, "request_id", None) if has_request_context() else None,
+                ip_address=request.remote_addr if has_request_context() else None,
+                endpoint=request.endpoint if has_request_context() else None,
+                changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
+            )
+        )
 
     if rows:
         session.info["audit_in_progress"] = True

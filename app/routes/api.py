@@ -22,7 +22,11 @@ from flask import Blueprint, jsonify, request
 from app.authz import api_permissions_required
 from app.extensions import db
 from app.models.models import (
-    Makbuz, Party, PartyType, Treatment, WorkOrder,
+    Makbuz,
+    Party,
+    PartyType,
+    Treatment,
+    WorkOrder,
 )
 from app.services.exchange_service import get_latest_rate
 from app.services.search_service import tr_order
@@ -104,13 +108,18 @@ def _serialize_treatment(t: Treatment) -> dict:
 # Parties
 # ---------------------------------------------------------------------------
 
+
 @api_bp.route("/parties")
 @api_permissions_required("clinical.view")
 def list_parties():
-    q = db.select(Party).where(
-        Party.party_type == PartyType.DENTIST,
-        Party.is_active.is_(True),
-    ).order_by(tr_order(Party.name))
+    q = (
+        db.select(Party)
+        .where(
+            Party.party_type == PartyType.DENTIST,
+            Party.is_active.is_(True),
+        )
+        .order_by(tr_order(Party.name))
+    )
     parties = db.session.execute(q).scalars().all()
     return jsonify([_serialize_party(p) for p in parties])
 
@@ -125,33 +134,38 @@ def get_party(party_id):
     year = request.args.get("year", date.today().year, type=int)
     month = request.args.get("month", date.today().month, type=int)
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder)
-        .where(
-            WorkOrder.party_id == party_id,
-            db.extract("year", WorkOrder.work_date) == year,
-            db.extract("month", WorkOrder.work_date) == month,
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == party_id,
+                db.extract("year", WorkOrder.work_date) == year,
+                db.extract("month", WorkOrder.work_date) == month,
+            )
+            .order_by(WorkOrder.work_date.desc())
         )
-        .order_by(WorkOrder.work_date.desc())
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     makbuz = db.session.execute(
-        db.select(Makbuz).where(
-            Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month
-        )
+        db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month)
     ).scalar_one_or_none()
 
-    return jsonify({
-        "party": _serialize_party(p),
-        "period": {"year": year, "month": month},
-        "work_orders": [_serialize_work_order(wo) for wo in work_orders],
-        "makbuz": _serialize_makbuz(makbuz) if makbuz else None,
-    })
+    return jsonify(
+        {
+            "party": _serialize_party(p),
+            "period": {"year": year, "month": month},
+            "work_orders": [_serialize_work_order(wo) for wo in work_orders],
+            "makbuz": _serialize_makbuz(makbuz) if makbuz else None,
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
 # Work Orders
 # ---------------------------------------------------------------------------
+
 
 @api_bp.route("/work-orders")
 @api_permissions_required("clinical.view")
@@ -159,28 +173,35 @@ def list_work_orders():
     year = request.args.get("year", date.today().year, type=int)
     month = request.args.get("month", date.today().month, type=int)
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder)
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(
-            db.extract("year", WorkOrder.work_date) == year,
-            db.extract("month", WorkOrder.work_date) == month,
-            Party.is_active.is_(True),
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                db.extract("year", WorkOrder.work_date) == year,
+                db.extract("month", WorkOrder.work_date) == month,
+                Party.is_active.is_(True),
+            )
+            .order_by(WorkOrder.work_date.desc())
         )
-        .order_by(WorkOrder.work_date.desc())
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
-    return jsonify({
-        "period": {"year": year, "month": month},
-        "count": len(work_orders),
-        "total": _json_safe(sum((wo.total_price for wo in work_orders), Decimal("0.00"))),
-        "work_orders": [_serialize_work_order(wo) for wo in work_orders],
-    })
+    return jsonify(
+        {
+            "period": {"year": year, "month": month},
+            "count": len(work_orders),
+            "total": _json_safe(sum((wo.total_price for wo in work_orders), Decimal("0.00"))),
+            "work_orders": [_serialize_work_order(wo) for wo in work_orders],
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
 # Makbuzlar
 # ---------------------------------------------------------------------------
+
 
 @api_bp.route("/makbuzlar")
 @api_permissions_required("billing.view")
@@ -188,21 +209,28 @@ def list_makbuzlar():
     year = request.args.get("year", date.today().year, type=int)
     month = request.args.get("month", date.today().month, type=int)
 
-    makbuzlar = db.session.execute(
-        db.select(Makbuz)
-        .join(Party, Makbuz.party_id == Party.id)
-        .where(
-            Makbuz.year == year, Makbuz.month == month,
-            Party.is_active.is_(True),
+    makbuzlar = (
+        db.session.execute(
+            db.select(Makbuz)
+            .join(Party, Makbuz.party_id == Party.id)
+            .where(
+                Makbuz.year == year,
+                Makbuz.month == month,
+                Party.is_active.is_(True),
+            )
+            .order_by(Makbuz.grand_total.desc())
         )
-        .order_by(Makbuz.grand_total.desc())
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
-    return jsonify({
-        "period": {"year": year, "month": month},
-        "count": len(makbuzlar),
-        "makbuzlar": [_serialize_makbuz(m) for m in makbuzlar],
-    })
+    return jsonify(
+        {
+            "period": {"year": year, "month": month},
+            "count": len(makbuzlar),
+            "makbuzlar": [_serialize_makbuz(m) for m in makbuzlar],
+        }
+    )
 
 
 @api_bp.route("/makbuzlar/<int:makbuz_id>")
@@ -212,23 +240,32 @@ def get_makbuz(makbuz_id):
     if not m:
         return jsonify({"error": "Makbuz bulunamadı"}), 404
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder).where(
-            WorkOrder.party_id == m.party_id,
-            db.extract("year", WorkOrder.work_date) == m.year,
-            db.extract("month", WorkOrder.work_date) == m.month,
-        ).order_by(WorkOrder.work_date.desc())
-    ).scalars().all()
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == m.party_id,
+                db.extract("year", WorkOrder.work_date) == m.year,
+                db.extract("month", WorkOrder.work_date) == m.month,
+            )
+            .order_by(WorkOrder.work_date.desc())
+        )
+        .scalars()
+        .all()
+    )
 
-    return jsonify({
-        "makbuz": _serialize_makbuz(m),
-        "work_orders": [_serialize_work_order(wo) for wo in work_orders],
-    })
+    return jsonify(
+        {
+            "makbuz": _serialize_makbuz(m),
+            "work_orders": [_serialize_work_order(wo) for wo in work_orders],
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
 # Treatments
 # ---------------------------------------------------------------------------
+
 
 @api_bp.route("/treatments")
 @api_permissions_required("clinical.view")
@@ -246,6 +283,7 @@ def list_treatments():
 # Exchange Rate
 # ---------------------------------------------------------------------------
 
+
 @api_bp.route("/exchange-rate")
 @api_permissions_required("clinical.view")
 def get_exchange_rate():
@@ -259,6 +297,7 @@ def get_exchange_rate():
 # Dashboard summary
 # ---------------------------------------------------------------------------
 
+
 @api_bp.route("/dashboard")
 @api_permissions_required("clinical.view")
 def dashboard_summary():
@@ -268,35 +307,44 @@ def dashboard_summary():
     month_start = today.replace(day=1)
     next_month = (month_start + timedelta(days=32)).replace(day=1)
 
-    active_dentists = db.session.execute(
-        db.select(db.func.count(Party.id)).where(
-            Party.party_type == PartyType.DENTIST, Party.is_active.is_(True)
-        )
-    ).scalar() or 0
+    active_dentists = (
+        db.session.execute(
+            db.select(db.func.count(Party.id)).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
+        ).scalar()
+        or 0
+    )
 
-    monthly_wo_count = db.session.execute(
-        db.select(db.func.count(WorkOrder.id))
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(
-            WorkOrder.work_date >= month_start,
-            WorkOrder.work_date < next_month,
-            Party.is_active.is_(True),
-        )
-    ).scalar() or 0
+    monthly_wo_count = (
+        db.session.execute(
+            db.select(db.func.count(WorkOrder.id))
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                WorkOrder.work_date >= month_start,
+                WorkOrder.work_date < next_month,
+                Party.is_active.is_(True),
+            )
+        ).scalar()
+        or 0
+    )
 
-    monthly_eur_total = db.session.execute(
-        db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0))
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(
-            WorkOrder.work_date >= month_start,
-            WorkOrder.work_date < next_month,
-            Party.is_active.is_(True),
-        )
-    ).scalar() or 0
+    monthly_eur_total = (
+        db.session.execute(
+            db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0))
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                WorkOrder.work_date >= month_start,
+                WorkOrder.work_date < next_month,
+                Party.is_active.is_(True),
+            )
+        ).scalar()
+        or 0
+    )
 
-    return jsonify({
-        "active_dentists": active_dentists,
-        "monthly_work_orders": monthly_wo_count,
-        "monthly_total_try": float(monthly_eur_total),
-        "eur_to_try": float(get_latest_rate() or 0),
-    })
+    return jsonify(
+        {
+            "active_dentists": active_dentists,
+            "monthly_work_orders": monthly_wo_count,
+            "monthly_total_try": float(monthly_eur_total),
+            "eur_to_try": float(get_latest_rate() or 0),
+        }
+    )

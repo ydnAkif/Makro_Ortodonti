@@ -14,17 +14,29 @@ import sqlite3
 from sqlalchemy import event, func
 from sqlalchemy.engine import Engine
 
-_FOLD_MAP = str.maketrans({
-    "İ": "i", "I": "i", "ı": "i",
-    "Ş": "s", "ş": "s",
-    "Ğ": "g", "ğ": "g",
-    "Ü": "u", "ü": "u",
-    "Ö": "o", "ö": "o",
-    "Ç": "c", "ç": "c",
-    "Â": "a", "â": "a",
-    "Î": "i", "î": "i",
-    "Û": "u", "û": "u",
-})
+_FOLD_MAP = str.maketrans(
+    {
+        "İ": "i",
+        "I": "i",
+        "ı": "i",
+        "Ş": "s",
+        "ş": "s",
+        "Ğ": "g",
+        "ğ": "g",
+        "Ü": "u",
+        "ü": "u",
+        "Ö": "o",
+        "ö": "o",
+        "Ç": "c",
+        "ç": "c",
+        "Â": "a",
+        "â": "a",
+        "Î": "i",
+        "î": "i",
+        "Û": "u",
+        "û": "u",
+    }
+)
 
 
 def tr_fold(value) -> str:
@@ -82,12 +94,8 @@ def _sqlite_tr_sort_key(value):
 @event.listens_for(Engine, "connect")
 def _register_sqlite_functions(dbapi_connection, connection_record):
     if isinstance(dbapi_connection, sqlite3.Connection):
-        dbapi_connection.create_function(
-            "tr_fold", 1, _sqlite_tr_fold, deterministic=True
-        )
-        dbapi_connection.create_function(
-            "tr_sort_key", 1, _sqlite_tr_sort_key, deterministic=True
-        )
+        dbapi_connection.create_function("tr_fold", 1, _sqlite_tr_fold, deterministic=True)
+        dbapi_connection.create_function("tr_sort_key", 1, _sqlite_tr_sort_key, deterministic=True)
 
 
 def _is_sqlite() -> bool:

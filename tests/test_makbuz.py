@@ -22,9 +22,13 @@ def _make_doctor(app, name="Dr. Test Makbuz", phone="+905551110099"):
 def _add_work_order(app, party_id, work_date, apparatus_price, extra_price=0):
     with app.app_context():
         wo = WorkOrder(
-            party_id=party_id, work_date=work_date, apparatus_type="Nance",
-            patient_name="Test Hasta", apparatus_price=apparatus_price,
-            extra_price=extra_price, total_price=apparatus_price + extra_price,
+            party_id=party_id,
+            work_date=work_date,
+            apparatus_type="Nance",
+            patient_name="Test Hasta",
+            apparatus_price=apparatus_price,
+            extra_price=extra_price,
+            total_price=apparatus_price + extra_price,
         )
         db.session.add(wo)
         db.session.commit()
@@ -96,9 +100,7 @@ def test_work_orders_are_listed_newest_first_with_same_date_tiebreaker(client, a
     html = client.get(f"/parties/{party_id}?year=2026&month=6").get_data(as_text=True)
     assert html.index("Aynı Gün Son Kayıt") < html.index("Aynı Gün İlk Kayıt")
 
-    filtered_html = client.get(
-        f"/parties/{party_id}?year=2026&month=6&search=son+kayit"
-    ).get_data(as_text=True)
+    filtered_html = client.get(f"/parties/{party_id}?year=2026&month=6&search=son+kayit").get_data(as_text=True)
     assert "Aynı Gün Son Kayıt" in filtered_html
     assert "Aynı Gün İlk Kayıt" not in filtered_html
 
@@ -157,9 +159,7 @@ def test_adding_work_order_creates_draft_makbuz(client, app):
 
 def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, app):
     login(client, "admin", "admin-pass")
-    party_id = _make_doctor(
-        app, name="Dr. KDV Özeti", phone="+905550000084"
-    )
+    party_id = _make_doctor(app, name="Dr. KDV Özeti", phone="+905550000084")
     with app.app_context():
         db.session.get(Party, party_id).previous_balance = Decimal("320.00")
         db.session.commit()
@@ -178,9 +178,7 @@ def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, a
     assert "₺1,100.00" in html
     assert html.count("₺1,420.00") >= 2
 
-    year_html = client.get(
-        f"/parties/{party_id}?view=year&year=2026"
-    ).get_data(as_text=True)
+    year_html = client.get(f"/parties/{party_id}?view=year&year=2026").get_data(as_text=True)
     # Aylık satır ile yıl toplamı aynı KDV dahil tutarı göstermeli.
     assert year_html.count("₺1,100.00") >= 2
 
@@ -197,9 +195,7 @@ def test_generate_makbuz_without_vat(client, app):
     )
 
     with app.app_context():
-        makbuz = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        makbuz = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one()
         assert makbuz.vat_applied is False
         assert makbuz.vat_amount == Decimal("0.00")
         assert makbuz.grand_total == Decimal("750.00")
@@ -212,9 +208,7 @@ def test_makbuz_pdf_preview_and_download(client, app):
     client.post(f"/makbuzlar/{party_id}/generate", data={"year": 2026, "month": 6}, follow_redirects=False)
 
     with app.app_context():
-        makbuz_id = db.session.execute(
-            db.select(Makbuz.id).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        makbuz_id = db.session.execute(db.select(Makbuz.id).where(Makbuz.party_id == party_id)).scalar_one()
 
     response = client.get(f"/makbuzlar/{makbuz_id}/pdf")
     assert response.status_code == 200
@@ -262,7 +256,10 @@ def test_send_and_mark_paid_flow(client, app):
     with app.app_context():
         makbuz_id = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one().id
 
-    with patch("app.services.whatsapp_service.WhatsAppService.send_makbuz_message", return_value={"success": True, "message": "ok"}):
+    with patch(
+        "app.services.whatsapp_service.WhatsAppService.send_makbuz_message",
+        return_value={"success": True, "message": "ok"},
+    ):
         response = client.post(f"/makbuzlar/{makbuz_id}/send", follow_redirects=False)
         assert response.status_code == 302
 
@@ -307,9 +304,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
     client.post(f"/makbuzlar/{party_id}/generate", data={"year": 2026, "month": 6})
 
     with app.app_context():
-        june = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.month == 6)
-        ).scalar_one()
+        june = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.month == 6)).scalar_one()
         june.status = Makbuz.STATUS_SENT
         june.sent_at = datetime.now().astimezone()
         june_id = june.id
@@ -335,9 +330,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
         assert june.status == Makbuz.STATUS_SENT
         assert june.collected_amount == Decimal("2500.00")
         assert june.outstanding_amount == Decimal("141.52")
-        payment = db.session.execute(
-            db.select(MakbuzPayment).where(MakbuzPayment.makbuz_id == june_id)
-        ).scalar_one()
+        payment = db.session.execute(db.select(MakbuzPayment).where(MakbuzPayment.makbuz_id == june_id)).scalar_one()
         assert payment.reference == "EFT-123"
 
     _add_work_order(app, party_id, date(2026, 7, 1), Decimal("100.00"))
@@ -346,9 +339,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
     with app.app_context():
         from app.services.makbuz_account_service import account_statement
 
-        july = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.month == 7)
-        ).scalar_one()
+        july = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.month == 7)).scalar_one()
         statement = account_statement(july)
         assert statement.previous_balance == Decimal("141.52")
         assert statement.previous_periods[0].period_label == "Haziran 2026"
@@ -392,9 +383,7 @@ def test_payment_cannot_exceed_remaining_balance(client, app):
     client.post(f"/makbuzlar/{party_id}/generate", data={"year": 2026, "month": 6})
 
     with app.app_context():
-        makbuz = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        makbuz = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one()
         makbuz.status = Makbuz.STATUS_SENT
         makbuz.sent_at = datetime.now().astimezone()
         makbuz_id = makbuz.id
@@ -419,7 +408,10 @@ def test_send_failure_keeps_status(client, app):
     with app.app_context():
         makbuz_id = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one().id
 
-    with patch("app.services.whatsapp_service.WhatsAppService.send_makbuz_message", return_value={"success": False, "message": "WhatsApp bağlı değil."}):
+    with patch(
+        "app.services.whatsapp_service.WhatsAppService.send_makbuz_message",
+        return_value={"success": False, "message": "WhatsApp bağlı değil."},
+    ):
         client.post(f"/makbuzlar/{makbuz_id}/send", follow_redirects=False)
 
     with app.app_context():
@@ -437,7 +429,8 @@ def test_bulk_generate_creates_drafts_without_sending(client, app):
         response = client.post(
             "/makbuzlar/bulk-generate",
             data={
-                "year": 2026, "month": 6,
+                "year": 2026,
+                "month": 6,
                 "party_ids": [str(p1), str(p2)],
                 f"vat_{p1}_vat_applied": "on",
                 f"vat_{p1}_vat_rate": "10",
@@ -479,11 +472,11 @@ def test_bulk_send_uses_selected_doctors_ready_drafts(client, app):
         )
 
     with app.app_context():
-        expected_ids = db.session.execute(
-            db.select(Makbuz.id)
-            .where(Makbuz.party_id.in_([p1, p2]))
-            .order_by(Makbuz.id)
-        ).scalars().all()
+        expected_ids = (
+            db.session.execute(db.select(Makbuz.id).where(Makbuz.party_id.in_([p1, p2])).order_by(Makbuz.id))
+            .scalars()
+            .all()
+        )
 
     with patch.object(
         MakbuzSendQueue,
@@ -517,9 +510,7 @@ def test_makbuz_list_send_returns_to_list_and_exposes_collection_action(client, 
     )
 
     with app.app_context():
-        makbuz_id = db.session.execute(
-            db.select(Makbuz.id).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        makbuz_id = db.session.execute(db.select(Makbuz.id).where(Makbuz.party_id == party_id)).scalar_one()
 
     with patch(
         "app.services.whatsapp_service.WhatsAppService.send_makbuz_message",
@@ -604,11 +595,18 @@ def test_makbuz_detail_renders_catalog_item_names_not_raw_json(client, app):
     apparatus = json.dumps([{"id": 31, "name": "Activator (FKO)", "price": 2500, "currency": "TL"}])
     extra = json.dumps([{"id": 49, "name": "Lingual Sheat", "price": 4, "currency": "USD"}])
     with app.app_context():
-        db.session.add(WorkOrder(
-            party_id=party_id, work_date=date(2026, 7, 20), apparatus_type=apparatus,
-            extra_addons=extra, patient_name="Fatma Aydın",
-            apparatus_price=2500, extra_price=Decimal("188.57"), total_price=Decimal("2688.57"),
-        ))
+        db.session.add(
+            WorkOrder(
+                party_id=party_id,
+                work_date=date(2026, 7, 20),
+                apparatus_type=apparatus,
+                extra_addons=extra,
+                patient_name="Fatma Aydın",
+                apparatus_price=2500,
+                extra_price=Decimal("188.57"),
+                total_price=Decimal("2688.57"),
+            )
+        )
         db.session.commit()
 
     response = client.get(f"/makbuzlar/{party_id}?year=2026&month=7")
@@ -622,7 +620,6 @@ def test_makbuz_detail_renders_catalog_item_names_not_raw_json(client, app):
     html = response.get_data(as_text=True)
     assert '[{"id"' not in html
     assert "Activator (FKO)" in html
-
 
 
 def test_whatsapp_message_includes_party_carried_forward_balance(app):
@@ -662,13 +659,22 @@ def test_makbuz_pdf_generation_does_not_crash_with_catalog_json(app):
     apparatus = json.dumps([{"id": 31, "name": "Activator (FKO)", "price": 2500, "currency": "TL"}])
     with app.app_context():
         wo = WorkOrder(
-            party_id=party_id, work_date=date(2026, 7, 20), apparatus_type=apparatus,
-            patient_name="Fatma Aydın", apparatus_price=2500, extra_price=0, total_price=2500,
+            party_id=party_id,
+            work_date=date(2026, 7, 20),
+            apparatus_type=apparatus,
+            patient_name="Fatma Aydın",
+            apparatus_price=2500,
+            extra_price=0,
+            total_price=2500,
         )
         db.session.add(wo)
         makbuz = Makbuz(
-            party_id=party_id, year=2026, month=7, work_order_count=1,
-            subtotal=Decimal("2500.00"), generated_at=datetime.now(),
+            party_id=party_id,
+            year=2026,
+            month=7,
+            work_order_count=1,
+            subtotal=Decimal("2500.00"),
+            generated_at=datetime.now(),
         )
         makbuz.recalculate_totals()
         db.session.add(makbuz)
@@ -688,23 +694,35 @@ def test_makbuz_pdf_includes_previous_balance_line(app):
         party.previous_balance = Decimal("125.50")
 
         prior = Makbuz(
-            party_id=party_id, year=2026, month=6, work_order_count=1,
-            subtotal=Decimal("1000.00"), grand_total=Decimal("1000.00"),
-            status=Makbuz.STATUS_SENT, generated_at=datetime.now(), sent_at=datetime.now(),
+            party_id=party_id,
+            year=2026,
+            month=6,
+            work_order_count=1,
+            subtotal=Decimal("1000.00"),
+            grand_total=Decimal("1000.00"),
+            status=Makbuz.STATUS_SENT,
+            generated_at=datetime.now(),
+            sent_at=datetime.now(),
         )
         prior.recalculate_totals()
         db.session.add(prior)
         db.session.flush()
 
         current = Makbuz(
-            party_id=party_id, year=2026, month=7, work_order_count=1,
-            subtotal=Decimal("1500.00"), generated_at=datetime.now(),
+            party_id=party_id,
+            year=2026,
+            month=7,
+            work_order_count=1,
+            subtotal=Decimal("1500.00"),
+            generated_at=datetime.now(),
         )
         current.recalculate_totals()
         db.session.add(current)
         db.session.commit()
 
-        previous_payment = MakbuzPayment(makbuz=prior, payment_date=date(2026, 6, 20), amount=Decimal("200.00"), method="cash")
+        previous_payment = MakbuzPayment(
+            makbuz=prior, payment_date=date(2026, 6, 20), amount=Decimal("200.00"), method="cash"
+        )
         db.session.add(previous_payment)
         db.session.commit()
 
@@ -741,9 +759,7 @@ def test_send_makbuz_preserves_paid_status(app, monkeypatch):
     from app.services.whatsapp_service import WhatsAppService
 
     monkeypatch.setattr(
-        WhatsAppService,
-        "send_makbuz_message",
-        lambda makbuz, pdf_bytes: {"success": True, "message": "Gönderildi"}
+        WhatsAppService, "send_makbuz_message", lambda makbuz, pdf_bytes: {"success": True, "message": "Gönderildi"}
     )
 
     party_id = _make_doctor_fix(app)
@@ -855,7 +871,12 @@ def test_list_makbuzlar_includes_orphan_makbuz(client, app):
 def test_overpayment_does_not_double_deduct_outstanding(client, app):
     login(client, "admin", "admin-pass")
     with app.app_context():
-        p = Party(party_type=PartyType.DENTIST, name="Dr. Overpay Test", phone="+905559998877", previous_balance=Decimal("1000.00"))
+        p = Party(
+            party_type=PartyType.DENTIST,
+            name="Dr. Overpay Test",
+            phone="+905559998877",
+            previous_balance=Decimal("1000.00"),
+        )
         db.session.add(p)
         db.session.commit()
         party_id = p.id
@@ -884,6 +905,7 @@ def test_overpayment_does_not_double_deduct_outstanding(client, app):
         mid = m.id
 
         from app.services.makbuz_account_service import record_payment
+
         record_payment(m, payment_date=today, amount=Decimal("2000.00"), method="cash")
         db.session.commit()
 
@@ -982,9 +1004,7 @@ def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app)
 
     with app.app_context():
         party = db.session.get(Party, party_id)
-        payment = db.session.execute(
-            db.select(PartyPayment).where(PartyPayment.party_id == party_id)
-        ).scalar_one()
+        payment = db.session.execute(db.select(PartyPayment).where(PartyPayment.party_id == party_id)).scalar_one()
         payment_id = payment.id
         assert party.previous_balance == Decimal("320.00")
         assert party.previous_balance_outstanding == Decimal("0.00")

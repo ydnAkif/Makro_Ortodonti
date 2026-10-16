@@ -59,9 +59,7 @@ class BulkMessageQueue:
         if not WhatsAppService.get_status()["connected"]:
             return False, "WhatsApp bağlı değil. Önce bağlantıyı kurun."
 
-        rows = db.session.execute(
-            db.select(Party).where(Party.id.in_(party_ids))
-        ).scalars().all()
+        rows = db.session.execute(db.select(Party).where(Party.id.in_(party_ids))).scalars().all()
         by_id = {p.id: p for p in rows}
 
         items = []
@@ -69,13 +67,15 @@ class BulkMessageQueue:
             party = by_id.get(pid)
             if party is None or not party.phone:
                 continue
-            items.append({
-                "party_id": party.id,
-                "doctor": party.display_name if hasattr(party, "display_name") else party.name,
-                "phone": party.phone,
-                "status": "pending",  # pending -> sending -> sent | failed
-                "message": None,
-            })
+            items.append(
+                {
+                    "party_id": party.id,
+                    "doctor": party.display_name if hasattr(party, "display_name") else party.name,
+                    "phone": party.phone,
+                    "status": "pending",  # pending -> sending -> sent | failed
+                    "message": None,
+                }
+            )
         if not items:
             return False, "Seçilen kişilerin telefon numarası bulunamadı."
 
@@ -146,9 +146,14 @@ class BulkMessageQueue:
                             phone = item["phone"]
                             break
             try:
-                result = WhatsAppService.send_message(phone, message) if phone else {
-                    "success": False, "message": "Telefon numarası yok.",
-                }
+                result = (
+                    WhatsAppService.send_message(phone, message)
+                    if phone
+                    else {
+                        "success": False,
+                        "message": "Telefon numarası yok.",
+                    }
+                )
             except Exception as exc:
                 logger.exception("Toplu mesaj gönderilemedi: party=%s", party_id)
                 result = {"success": False, "message": f"Beklenmedik hata: {exc}"}

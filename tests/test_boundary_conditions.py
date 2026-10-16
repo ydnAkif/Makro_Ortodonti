@@ -15,8 +15,16 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.models.models import (
-    ExchangeRate, Invoice, InvoiceItem, InvoiceItemType, Makbuz, Party, PartyType,
-    Treatment, TreatmentCategory, WorkOrder,
+    ExchangeRate,
+    Invoice,
+    InvoiceItem,
+    InvoiceItemType,
+    Makbuz,
+    Party,
+    PartyType,
+    Treatment,
+    TreatmentCategory,
+    WorkOrder,
 )
 from conftest import login
 
@@ -24,6 +32,7 @@ from conftest import login
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_dentist(app, name="Dr. Boundary Test", phone="+905550001122"):
     with app.app_context():
@@ -44,6 +53,7 @@ def _make_treatment(app, name="Boundary Treatment", category="ana_islemler", pri
 # ---------------------------------------------------------------------------
 # Permission boundary tests
 # ---------------------------------------------------------------------------
+
 
 class TestPermissionBoundary:
     def test_staff_cannot_access_delete_endpoints(self, client, app):
@@ -77,9 +87,13 @@ class TestPermissionBoundary:
         with app.app_context():
             party = db.session.get(Party, party_id)
             makbuz = Makbuz(
-                party_id=party.id, year=date.today().year, month=date.today().month,
-                status=Makbuz.STATUS_SENT, work_order_count=1,
-                subtotal=Decimal("100.00"), grand_total=Decimal("100.00"),
+                party_id=party.id,
+                year=date.today().year,
+                month=date.today().month,
+                status=Makbuz.STATUS_SENT,
+                work_order_count=1,
+                subtotal=Decimal("100.00"),
+                grand_total=Decimal("100.00"),
                 sent_at=date.today(),
             )
             db.session.add(makbuz)
@@ -95,6 +109,7 @@ class TestPermissionBoundary:
 
         with app.app_context():
             from app.models.models import MakbuzPayment
+
             assert db.session.get(MakbuzPayment, entry_id) is not None
 
     def test_staff_cannot_unmark_paid(self, client, app):
@@ -106,10 +121,15 @@ class TestPermissionBoundary:
         with app.app_context():
             party = db.session.get(Party, party_id)
             makbuz = Makbuz(
-                party_id=party.id, year=date.today().year, month=date.today().month,
-                status=Makbuz.STATUS_PAID, work_order_count=1,
-                subtotal=Decimal("100.00"), grand_total=Decimal("100.00"),
-                paid_at=date.today(), paid_amount=Decimal("100.00"),
+                party_id=party.id,
+                year=date.today().year,
+                month=date.today().month,
+                status=Makbuz.STATUS_PAID,
+                work_order_count=1,
+                subtotal=Decimal("100.00"),
+                grand_total=Decimal("100.00"),
+                paid_at=date.today(),
+                paid_amount=Decimal("100.00"),
             )
             db.session.add(makbuz)
             db.session.commit()
@@ -127,6 +147,7 @@ class TestPermissionBoundary:
 # ---------------------------------------------------------------------------
 # Exchange rate staleness tests
 # ---------------------------------------------------------------------------
+
 
 class TestExchangeRateStaleness:
     def test_stale_rate_warning_in_context(self, client, app):
@@ -151,6 +172,7 @@ class TestExchangeRateStaleness:
 # ---------------------------------------------------------------------------
 # Makbuz lock bypass tests
 # ---------------------------------------------------------------------------
+
 
 class TestMakbuzLockBypass:
     def test_sent_summary_allows_work_order_edit_and_returns_to_draft(self, client, app):
@@ -249,6 +271,7 @@ class TestMakbuzLockBypass:
 # TreatmentCategory.OTHER fallback tests
 # ---------------------------------------------------------------------------
 
+
 class TestCategoryFallback:
     def test_invoice_item_category_key_with_unknown_treatment_category(self, app):
         """Bilinmeyen treatment category'de raw category string dönmeli (label fallback template'de)."""
@@ -262,6 +285,7 @@ class TestCategoryFallback:
             db.session.flush()
 
             from app.models.models import INVOICE_CATEGORY_LABELS, invoice_item_category_key
+
             inv = Invoice(
                 invoice_number="CAT-FALLBACK-001",
                 invoice_date=date.today(),
@@ -296,6 +320,7 @@ class TestCategoryFallback:
     def test_invoice_category_label_for_other(self, app):
         """OTHER category_key için label 'Diğer' olmalı."""
         from app.models.models import INVOICE_CATEGORY_LABELS
+
         assert INVOICE_CATEGORY_LABELS.get(TreatmentCategory.OTHER) == "Diğer"
 
 
@@ -355,9 +380,13 @@ class TestVatRateBoundary:
             db.session.add(party)
             db.session.flush()
             wo = WorkOrder(
-                party_id=party.id, work_date=date(2026, 8, 10), apparatus_type="Nance",
-                patient_name="Test", apparatus_price=Decimal("1000.00"),
-                extra_price=Decimal("0.00"), total_price=Decimal("1000.00"),
+                party_id=party.id,
+                work_date=date(2026, 8, 10),
+                apparatus_type="Nance",
+                patient_name="Test",
+                apparatus_price=Decimal("1000.00"),
+                extra_price=Decimal("0.00"),
+                total_price=Decimal("1000.00"),
             )
             db.session.add(wo)
             db.session.commit()

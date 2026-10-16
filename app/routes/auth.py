@@ -45,21 +45,22 @@ def login():
 
         # Check for 5 failed attempts in the last 15 minutes
         lockout_time = datetime.now(timezone.utc) - timedelta(minutes=15)
-        failed_count = db.session.execute(
-            db.select(db.func.count(LoginAttempt.id)).where(
-                db.or_(LoginAttempt.ip_address == ip_address, LoginAttempt.username == username),
-                LoginAttempt.is_successful.is_(False),
-                LoginAttempt.created_at >= lockout_time
-            )
-        ).scalar() or 0
+        failed_count = (
+            db.session.execute(
+                db.select(db.func.count(LoginAttempt.id)).where(
+                    db.or_(LoginAttempt.ip_address == ip_address, LoginAttempt.username == username),
+                    LoginAttempt.is_successful.is_(False),
+                    LoginAttempt.created_at >= lockout_time,
+                )
+            ).scalar()
+            or 0
+        )
 
         if failed_count >= 5:
             flash("Çok fazla başarısız giriş denemesi. Lütfen 15 dakika sonra tekrar deneyin.", "danger")
             return render_template("auth/login.html")
 
-        user = db.session.execute(
-            db.select(User).where(User.username == username)
-        ).scalar_one_or_none()
+        user = db.session.execute(db.select(User).where(User.username == username)).scalar_one_or_none()
 
         is_success = False
         if user and user.is_active:
@@ -76,11 +77,7 @@ def login():
                 login_user(user)
 
         # Record this attempt
-        attempt = LoginAttempt(
-            ip_address=ip_address,
-            username=username,
-            is_successful=is_success
-        )
+        attempt = LoginAttempt(ip_address=ip_address, username=username, is_successful=is_success)
         db.session.add(attempt)
         db.session.commit()
 

@@ -15,9 +15,22 @@ import pytest
 
 from app.extensions import db
 from app.models.models import (
-    AuditLog, ExchangeRate, Invoice, InvoiceItem, InvoiceItemType, Makbuz,
-    MakbuzPayment, MakbuzSendLog, Party, PartyType, Payment, PaymentMethod,
-    Settings, Treatment, User, WorkOrder,
+    AuditLog,
+    ExchangeRate,
+    Invoice,
+    InvoiceItem,
+    InvoiceItemType,
+    Makbuz,
+    MakbuzPayment,
+    MakbuzSendLog,
+    Party,
+    PartyType,
+    Payment,
+    PaymentMethod,
+    Settings,
+    Treatment,
+    User,
+    WorkOrder,
 )
 
 from conftest import login
@@ -26,6 +39,7 @@ from conftest import login
 # ---------------------------------------------------------------------------
 # Yardımcı fonksiyonlar
 # ---------------------------------------------------------------------------
+
 
 def _make_doctor(app, name="Dr. Test", phone="+905550000001"):
     with app.app_context():
@@ -130,8 +144,8 @@ def _make_invoice(app, party_id):
 # BÖLÜM 1 — Makbuz toplu silme
 # ===========================================================================
 
-class TestPartyPreviousBalance:
 
+class TestPartyPreviousBalance:
     def test_doctor_previous_balance_saved_from_form(self, client, app):
         login(client, "admin", "admin-pass")
 
@@ -153,14 +167,11 @@ class TestPartyPreviousBalance:
         assert resp.status_code == 200
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.name == "Dr. Borçlu Hekim")
-            ).scalar_one()
+            party = db.session.execute(db.select(Party).where(Party.name == "Dr. Borçlu Hekim")).scalar_one()
             assert party.previous_balance == Decimal("125.50")
 
 
 class TestBulkDeleteMakbuzlar:
-
     def test_draft_makbuzlar_silinir(self, client, app):
         """Seçili taslak makbuzlar başarıyla silinmeli."""
         login(client, "admin", "admin-pass")
@@ -239,7 +250,6 @@ class TestBulkDeleteMakbuzlar:
 
 
 class TestSingleDeleteMakbuz:
-
     def test_draft_makbuz_silinir(self, client, app):
         """Taslak makbuz başarıyla silinebilmeli."""
         login(client, "admin", "admin-pass")
@@ -276,12 +286,14 @@ class TestSingleDeleteMakbuz:
         pid = _make_doctor(app, "Dr. Tahsilatlı Özet")
         mid = _make_sent_makbuz(app, pid, year=2026, month=5)
         with app.app_context():
-            db.session.add(MakbuzPayment(
-                makbuz_id=mid,
-                payment_date=date(2026, 5, 20),
-                amount=Decimal("100.00"),
-                method="cash",
-            ))
+            db.session.add(
+                MakbuzPayment(
+                    makbuz_id=mid,
+                    payment_date=date(2026, 5, 20),
+                    amount=Decimal("100.00"),
+                    method="cash",
+                )
+            )
             db.session.commit()
 
         resp = client.post(f"/makbuzlar/{mid}/delete", follow_redirects=True)
@@ -305,13 +317,16 @@ def test_doctor_kdv_preference_applies_to_auto_created_monthly_summary(app):
         db.session.commit()
         doctor_id = doctor.id
 
-        PartyService.create_work_order(doctor_id, {
-            "work_date": "2026-07-10",
-            "apparatus_type": "Nance",
-            "patient_name": "KDV Hasta",
-            "apparatus_price": "500",
-            "extra_price": "0",
-        })
+        PartyService.create_work_order(
+            doctor_id,
+            {
+                "work_date": "2026-07-10",
+                "apparatus_type": "Nance",
+                "patient_name": "KDV Hasta",
+                "apparatus_price": "500",
+                "extra_price": "0",
+            },
+        )
 
         summary = db.session.execute(
             db.select(Makbuz).where(
@@ -330,8 +345,8 @@ def test_doctor_kdv_preference_applies_to_auto_created_monthly_summary(app):
 # BÖLÜM 2 — Ayarları varsayılana sıfırlama
 # ===========================================================================
 
-class TestResetDefaults:
 
+class TestResetDefaults:
     def test_klinik_bilgileri_sifirlanir(self, client, app):
         """Klinik bilgileri DEFAULTS değerlerine dönmeli."""
         login(client, "admin", "admin-pass")
@@ -383,14 +398,12 @@ class TestResetDefaults:
 # BÖLÜM 3 — Demo veri temizleme
 # ===========================================================================
 
-class TestPurgeDemoData:
 
+class TestPurgeDemoData:
     def _seed_operational_data(self, app):
         """WorkOrder, Makbuz, Invoice, Payment, AuditLog, ExchangeRate ekler."""
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
 
             wo = WorkOrder(
                 party_id=party.id,
@@ -405,7 +418,8 @@ class TestPurgeDemoData:
 
             m = Makbuz(
                 party_id=party.id,
-                year=2026, month=1,
+                year=2026,
+                month=1,
                 status=Makbuz.STATUS_DRAFT,
                 subtotal=Decimal("600.00"),
                 grand_total=Decimal("600.00"),
@@ -448,25 +462,27 @@ class TestPurgeDemoData:
         self._seed_operational_data(app)
 
         with app.app_context():
-            party = db.session.execute(
-                db.select(Party).where(Party.party_type == PartyType.DENTIST)
-            ).scalars().first()
+            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
             makbuz = db.session.execute(db.select(Makbuz)).scalars().first()
-            db.session.add(MakbuzPayment(
-                makbuz_id=makbuz.id,
-                payment_date=date(2026, 1, 20),
-                amount=Decimal("100.00"),
-            ))
-            db.session.add(MakbuzSendLog(
-                batch_id="batch-1",
-                makbuz_id=makbuz.id,
-                party_id=party.id,
-                doctor_name=party.name,
-                phone=party.phone,
-                year=makbuz.year,
-                month=makbuz.month,
-                success=True,
-            ))
+            db.session.add(
+                MakbuzPayment(
+                    makbuz_id=makbuz.id,
+                    payment_date=date(2026, 1, 20),
+                    amount=Decimal("100.00"),
+                )
+            )
+            db.session.add(
+                MakbuzSendLog(
+                    batch_id="batch-1",
+                    makbuz_id=makbuz.id,
+                    party_id=party.id,
+                    doctor_name=party.name,
+                    phone=party.phone,
+                    year=makbuz.year,
+                    month=makbuz.month,
+                    success=True,
+                )
+            )
             db.session.commit()
 
         resp = client.post("/settings/purge-demo-data", data={"confirm_phrase": "SİL"}, follow_redirects=True)
@@ -484,55 +500,41 @@ class TestPurgeDemoData:
         self._seed_operational_data(app)
 
         with app.app_context():
-            party_count_before = db.session.execute(
-                db.select(db.func.count()).select_from(Party)
-            ).scalar()
-            treatment_count_before = db.session.execute(
-                db.select(db.func.count()).select_from(Treatment)
-            ).scalar()
+            party_count_before = db.session.execute(db.select(db.func.count()).select_from(Party)).scalar()
+            treatment_count_before = db.session.execute(db.select(db.func.count()).select_from(Treatment)).scalar()
 
         client.post("/settings/purge-demo-data", data={"confirm_phrase": "SİL"}, follow_redirects=True)
 
         with app.app_context():
-            assert db.session.execute(
-                db.select(db.func.count()).select_from(Party)
-            ).scalar() == party_count_before
+            assert db.session.execute(db.select(db.func.count()).select_from(Party)).scalar() == party_count_before
 
-            assert db.session.execute(
-                db.select(db.func.count()).select_from(Treatment)
-            ).scalar() == treatment_count_before
+            assert (
+                db.session.execute(db.select(db.func.count()).select_from(Treatment)).scalar() == treatment_count_before
+            )
 
     def test_kullanicilar_korunur(self, client, app):
         """Kullanıcı hesapları temizleme sonrası kaybolmamalı."""
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            user_count = db.session.execute(
-                db.select(db.func.count()).select_from(User)
-            ).scalar()
+            user_count = db.session.execute(db.select(db.func.count()).select_from(User)).scalar()
 
         client.post("/settings/purge-demo-data", data={"confirm_phrase": "SİL"}, follow_redirects=True)
 
         with app.app_context():
-            assert db.session.execute(
-                db.select(db.func.count()).select_from(User)
-            ).scalar() == user_count
+            assert db.session.execute(db.select(db.func.count()).select_from(User)).scalar() == user_count
 
     def test_ayarlar_korunur(self, client, app):
         """Settings tablosu temizleme sonrası sağlam kalmalı."""
         login(client, "admin", "admin-pass")
 
         with app.app_context():
-            settings_count = db.session.execute(
-                db.select(db.func.count()).select_from(Settings)
-            ).scalar()
+            settings_count = db.session.execute(db.select(db.func.count()).select_from(Settings)).scalar()
 
         client.post("/settings/purge-demo-data", data={"confirm_phrase": "SİL"}, follow_redirects=True)
 
         with app.app_context():
-            assert db.session.execute(
-                db.select(db.func.count()).select_from(Settings)
-            ).scalar() == settings_count
+            assert db.session.execute(db.select(db.func.count()).select_from(Settings)).scalar() == settings_count
 
     def test_admin_yetkisi_gerekli(self, client, app):
         """Staff bu işlemi yapamamalı."""
@@ -570,6 +572,7 @@ class TestPurgeDemoData:
 # BÖLÜM 4 — Veritabanı yedekleme servisi
 # ===========================================================================
 
+
 class TestBackupService:
     """backup_service modülünü doğrudan patch'leyerek test eder."""
 
@@ -577,11 +580,13 @@ class TestBackupService:
     def _patch_backup_dir(self, tmp_path, monkeypatch):
         """Tüm backup testleri için _backup_dir ve _db_path'i geçici klasöre yönlendir."""
         import app.services.backup_service as svc
+
         backup_dir = tmp_path / "backups"
         backup_dir.mkdir()
         # Gerçek bir SQLite dosyası oluştur (in-memory olamaz, backup() dosya ister)
         fake_db = tmp_path / "fake.db"
         import sqlite3
+
         conn = sqlite3.connect(str(fake_db))
         conn.execute("CREATE TABLE test (id INTEGER PRIMARY KEY)")
         conn.commit()
@@ -619,6 +624,7 @@ class TestBackupService:
     def test_eski_yedekler_temizlenir(self, app):
         """_prune_old_backups; limitin üzerindekileri siler."""
         import time
+
         # 5 sahte yedek dosyası oluştur (farklı mtime için kısa bekleme)
         for i in range(5):
             name = f"makroortodonti_202601{i+1:02d}_000000.db"
@@ -689,6 +695,7 @@ def test_previous_balance_reflected_in_payments_and_reports(client, app):
     assert "7,500.00".encode() in resp.data
 
     from app.services.reports_service import build_doctor_summaries, build_aging_buckets
+
     with app.app_context():
         work_orders = db.session.execute(db.select(WorkOrder)).scalars().all()
         all_makbuzlar = db.session.execute(db.select(Makbuz)).scalars().all()

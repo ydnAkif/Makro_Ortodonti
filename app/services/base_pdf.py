@@ -39,9 +39,20 @@ class BasePDF(FPDF):
         if self.default_font == "DejaVu":
             return value
         replacements = {
-            "₺": "TRY ", "€": "EUR ", "ı": "i", "İ": "I", "ş": "s",
-            "Ş": "S", "ğ": "g", "Ğ": "G", "ü": "u", "Ü": "U",
-            "ö": "o", "Ö": "O", "ç": "c", "Ç": "C",
+            "₺": "TRY ",
+            "€": "EUR ",
+            "ı": "i",
+            "İ": "I",
+            "ş": "s",
+            "Ş": "S",
+            "ğ": "g",
+            "Ğ": "G",
+            "ü": "u",
+            "Ü": "U",
+            "ö": "o",
+            "Ö": "O",
+            "ç": "c",
+            "Ç": "C",
         }
         for source, target in replacements.items():
             value = value.replace(source, target)
@@ -79,7 +90,7 @@ class BasePDF(FPDF):
             self.cell(53, 5, subtitle, align="R")
 
         self.set_draw_color(*self.LINE)
-        self.set_line_width(.35)
+        self.set_line_width(0.35)
         self.line(12, 32, 198, 32)
         self.set_y(38)
 
@@ -87,7 +98,7 @@ class BasePDF(FPDF):
         """Draw shared footer bar with optional footer text and page numbers."""
         self.set_y(-19)
         self.set_draw_color(*self.LINE)
-        self.set_line_width(.35)
+        self.set_line_width(0.35)
         self.line(12, self.get_y(), 198, self.get_y())
         self.set_y(-16)
         self.set_font(self.default_font, "", 7.5)
@@ -97,4 +108,3 @@ class BasePDF(FPDF):
             self.cell(66, 5, f"Sayfa {self.page_no()}", align="R")
         else:
             self.cell(186, 5, f"Sayfa {self.page_no()}", align="R")
-

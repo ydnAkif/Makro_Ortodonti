@@ -17,18 +17,26 @@ def test_mutation_creates_actor_and_request_correlated_audit_log(client, app):
         f"/parties/{party_id}/edit",
         headers={"X-Request-ID": "audit-correlation-test"},
         data={
-            "party_type": "dentist", "name": "Denetimli Hekim",
-            "phone": "5551112233", "is_active": "on",
+            "party_type": "dentist",
+            "name": "Denetimli Hekim",
+            "phone": "5551112233",
+            "is_active": "on",
         },
     )
     assert response.status_code == 302
     with app.app_context():
-        row = db.session.execute(
-            db.select(AuditLog).where(
-                AuditLog.entity_type == "Party",
-                AuditLog.request_id == "audit-correlation-test",
-            ).order_by(AuditLog.id.desc())
-        ).scalars().first()
+        row = (
+            db.session.execute(
+                db.select(AuditLog)
+                .where(
+                    AuditLog.entity_type == "Party",
+                    AuditLog.request_id == "audit-correlation-test",
+                )
+                .order_by(AuditLog.id.desc())
+            )
+            .scalars()
+            .first()
+        )
         assert row is not None
         assert row.actor_username == "admin"
         assert row.action == "update"
@@ -57,6 +65,7 @@ def test_whatsapp_connected_send_formats_jid(monkeypatch, app):
 
     class Client:
         sent = None
+
         def send_message(self, jid, message):
             self.sent = (jid, message)
 
@@ -77,17 +86,32 @@ def test_email_success_path_uses_tls_login_and_pdf(monkeypatch, app):
 
     class SMTP:
         sent = False
+
         def __init__(self, host, port):
             assert (host, port) == ("smtp.test", 587)
-        def starttls(self): pass
-        def login(self, username, password): assert (username, password) == ("u@test", "secret")
-        def send_message(self, _message): self.sent = True
-        def quit(self): pass
 
-    monkeypatch.setattr(email_service, "get_smtp_config", lambda: {
-        "smtp_server": "smtp.test", "smtp_port": "587",
-        "smtp_username": "u@test", "smtp_password": "secret",
-    })
+        def starttls(self):
+            pass
+
+        def login(self, username, password):
+            assert (username, password) == ("u@test", "secret")
+
+        def send_message(self, _message):
+            self.sent = True
+
+        def quit(self):
+            pass
+
+    monkeypatch.setattr(
+        email_service,
+        "get_smtp_config",
+        lambda: {
+            "smtp_server": "smtp.test",
+            "smtp_port": "587",
+            "smtp_username": "u@test",
+            "smtp_password": "secret",
+        },
+    )
     monkeypatch.setattr("app.services.pdf_service.generate_invoice_pdf", lambda _invoice: b"%PDF-test")
     monkeypatch.setattr(email_service.smtplib, "SMTP", SMTP)
     with app.app_context():
@@ -96,9 +120,13 @@ def test_email_success_path_uses_tls_login_and_pdf(monkeypatch, app):
             party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalar_one()
             party.email = "patient@test"
             invoice = Invoice(
-                party=party, invoice_number="TEST-EMAIL", invoice_date=__import__("datetime").date.today(),
-                total_eur=Decimal("10.00"), total_try=Decimal("400.00"),
-                exchange_rate=Decimal("40.0000"), status="pending",
+                party=party,
+                invoice_number="TEST-EMAIL",
+                invoice_date=__import__("datetime").date.today(),
+                total_eur=Decimal("10.00"),
+                total_try=Decimal("400.00"),
+                exchange_rate=Decimal("40.0000"),
+                status="pending",
             )
             db.session.add(invoice)
             db.session.commit()

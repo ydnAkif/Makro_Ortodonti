@@ -5,9 +5,14 @@ import requests
 from datetime import date
 from decimal import Decimal
 from threading import Lock
+from typing import TYPE_CHECKING, cast
 
 from app.extensions import db
 from app.models.models import ExchangeRate
+
+if TYPE_CHECKING:
+    from flask import Flask
+    from werkzeug.local import LocalProxy
 
 logger = logging.getLogger(__name__)
 
@@ -123,12 +128,14 @@ def fetch_and_store_rate() -> Decimal:
         if usd_rate is not None:
             existing.usd_to_try = usd_rate
     else:
-        db.session.add(ExchangeRate(
-            rate_date=today,
-            eur_to_try=rate_value,
-            usd_to_try=usd_rate,
-            source="ecb",
-        ))
+        db.session.add(
+            ExchangeRate(
+                rate_date=today,
+                eur_to_try=rate_value,
+                usd_to_try=usd_rate,
+                source="ecb",
+            )
+        )
 
     db.session.commit()
     return rate_value
@@ -147,9 +154,7 @@ def get_rate_for_date(target_date: date) -> ExchangeRate | None:
 def get_latest_rate() -> Decimal | None:
     """Get the most recent EUR/TRY rate."""
     rate = db.session.execute(
-        db.select(ExchangeRate)
-        .order_by(ExchangeRate.rate_date.desc())
-        .limit(1)
+        db.select(ExchangeRate).order_by(ExchangeRate.rate_date.desc()).limit(1)
     ).scalar_one_or_none()
     return Decimal(str(rate.eur_to_try)) if rate else None
 
@@ -157,9 +162,7 @@ def get_latest_rate() -> Decimal | None:
 def get_latest_usd_rate() -> Decimal | None:
     """Get the most recent USD/TRY rate, fetching live if DB is missing it."""
     rate = db.session.execute(
-        db.select(ExchangeRate)
-        .order_by(ExchangeRate.rate_date.desc())
-        .limit(1)
+        db.select(ExchangeRate).order_by(ExchangeRate.rate_date.desc()).limit(1)
     ).scalar_one_or_none()
     if rate and rate.usd_to_try is not None:
         return Decimal(str(rate.usd_to_try))
@@ -181,9 +184,7 @@ def get_latest_usd_rate() -> Decimal | None:
 def get_rate_health(max_age_days: int = 2) -> dict:
     """Return current rate health information for UI warnings."""
     latest = db.session.execute(
-        db.select(ExchangeRate)
-        .order_by(ExchangeRate.rate_date.desc())
-        .limit(1)
+        db.select(ExchangeRate).order_by(ExchangeRate.rate_date.desc()).limit(1)
     ).scalar_one_or_none()
 
     if latest is None:
@@ -221,8 +222,9 @@ def ensure_daily_rate(max_age_days: int = 2) -> dict:
 
         # Start asynchronous fetch in background thread so it doesn't block request
         from flask import current_app
+
         # Retrieve the real App object from current_app proxy
-        app = current_app._get_current_object()
+        app = cast("LocalProxy[Flask]", current_app)._get_current_object()
 
         def worker():
             with app.app_context():

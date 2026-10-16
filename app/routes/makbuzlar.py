@@ -22,21 +22,23 @@ STATUS_LABELS = {
 
 
 def _work_orders_for_period(party_id: int, year: int, month: int) -> list[WorkOrder]:
-    return db.session.execute(
-        db.select(WorkOrder)
-        .where(
-            WorkOrder.party_id == party_id,
-            extract("year", WorkOrder.work_date) == year,
-            extract("month", WorkOrder.work_date) == month,
+    return (
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == party_id,
+                extract("year", WorkOrder.work_date) == year,
+                extract("month", WorkOrder.work_date) == month,
+            )
+            .order_by(WorkOrder.work_date.desc())
         )
-        .order_by(WorkOrder.work_date.desc())
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
 
 def _existing_makbuzlar(year: int, month: int) -> dict[int, Makbuz]:
-    rows = db.session.execute(
-        db.select(Makbuz).where(Makbuz.year == year, Makbuz.month == month)
-    ).scalars().all()
+    rows = db.session.execute(db.select(Makbuz).where(Makbuz.year == year, Makbuz.month == month)).scalars().all()
     return {m.party_id: m for m in rows}
 
 
@@ -48,6 +50,7 @@ def _parse_vat_form(prefix: str = "") -> tuple[bool, Decimal]:
 def _generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat_rate: Decimal) -> Makbuz:
     """Geriye dönük uyumluluk için delegate — gerçek mantık makbuz_service.generate_makbuz'da."""
     from app.services.makbuz_service import generate_makbuz
+
     return generate_makbuz(party_id, year, month, vat_applied=vat_applied, vat_rate=vat_rate)
 
 
@@ -55,7 +58,6 @@ def _send_makbuz(makbuz: Makbuz) -> tuple[bool, str]:
     from app.services.makbuz_send_queue import send_makbuz_via_whatsapp
 
     return send_makbuz_via_whatsapp(makbuz.id)
-
 
 
 @makbuzlar_bp.route("/", strict_slashes=False)
@@ -111,9 +113,7 @@ def detail_makbuz(party_id):
     total_price = sum((wo.total_price for wo in work_orders), Decimal("0.00"))
 
     makbuz = db.session.execute(
-        db.select(Makbuz).where(
-            Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month
-        )
+        db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.year == year, Makbuz.month == month)
     ).scalar_one_or_none()
     statement = None
     if makbuz:
@@ -184,11 +184,13 @@ def send_makbuz(makbuz_id):
     success, message = _send_makbuz(makbuz)
     flash(message, "success" if success else "danger")
     if request.form.get("return_to") == "list":
-        return redirect(url_for(
-            "makbuzlar.list_makbuzlar",
-            year=makbuz.year,
-            month=makbuz.month,
-        ))
+        return redirect(
+            url_for(
+                "makbuzlar.list_makbuzlar",
+                year=makbuz.year,
+                month=makbuz.month,
+            )
+        )
     return redirect(url_for("makbuzlar.detail_makbuz", party_id=makbuz.party_id, year=makbuz.year, month=makbuz.month))
 
 
@@ -207,14 +209,18 @@ def bulk_send_makbuzlar():
         flash("Gönderilecek doktor seçilmedi.", "danger")
         return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
 
-    makbuz_ids = db.session.execute(
-        db.select(Makbuz.id).where(
-            Makbuz.party_id.in_(party_ids),
-            Makbuz.year == year,
-            Makbuz.month == month,
-            Makbuz.status == Makbuz.STATUS_DRAFT,
+    makbuz_ids = (
+        db.session.execute(
+            db.select(Makbuz.id).where(
+                Makbuz.party_id.in_(party_ids),
+                Makbuz.year == year,
+                Makbuz.month == month,
+                Makbuz.status == Makbuz.STATUS_DRAFT,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     if not makbuz_ids:
         flash("Seçilen doktorlar için gönderilmeye hazır aylık özet yok.", "danger")
@@ -222,12 +228,14 @@ def bulk_send_makbuzlar():
 
     started, message = MakbuzSendQueue.start_batch(makbuz_ids)
     flash(message, "info" if started else "danger")
-    return redirect(url_for(
-        "makbuzlar.list_makbuzlar",
-        year=year,
-        month=month,
-        sending=1 if started else None,
-    ))
+    return redirect(
+        url_for(
+            "makbuzlar.list_makbuzlar",
+            year=year,
+            month=month,
+            sending=1 if started else None,
+        )
+    )
 
 
 @makbuzlar_bp.route("/send-status")
@@ -282,13 +290,17 @@ def bulk_delete_makbuzlar():
         flash("Silinecek doktor seçilmedi.", "danger")
         return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
 
-    makbuzlar = db.session.execute(
-        db.select(Makbuz).where(
-            Makbuz.party_id.in_(party_ids),
-            Makbuz.year == year,
-            Makbuz.month == month,
+    makbuzlar = (
+        db.session.execute(
+            db.select(Makbuz).where(
+                Makbuz.party_id.in_(party_ids),
+                Makbuz.year == year,
+                Makbuz.month == month,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     if not makbuzlar:
         flash("Seçilen doktorlar için silinecek aylık özet bulunamadı.", "warning")
@@ -297,9 +309,7 @@ def bulk_delete_makbuzlar():
     deletable = [m for m in makbuzlar if not m.payment_entries and m.collected_amount <= 0]
     protected_count = len(makbuzlar) - len(deletable)
     for m in deletable:
-        db.session.execute(
-            db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == m.id).values(makbuz_id=None)
-        )
+        db.session.execute(db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == m.id).values(makbuz_id=None))
         db.session.delete(m)
     db.session.commit()
     if deletable:
@@ -324,9 +334,7 @@ def delete_makbuz(makbuz_id):
         flash("Bu hesap özetinde tahsilat hareketi var. Silmek için önce tahsilat kaydını geri alın.", "danger")
         return redirect(url_for("makbuzlar.detail_makbuz", party_id=party_id, year=year, month=month))
 
-    db.session.execute(
-        db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz_id).values(makbuz_id=None)
-    )
+    db.session.execute(db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz_id).values(makbuz_id=None))
     db.session.delete(makbuz)
     db.session.commit()
     flash("Aylık hesap özeti silindi.", "warning")
@@ -343,14 +351,17 @@ def get_exchange_rate_for_date():
         return jsonify({"error": "Geçersiz tarih"}), 400
 
     from app.services.exchange_service import get_rate_for_date
+
     rate = get_rate_for_date(target_date)
     if not rate:
         return jsonify({"error": "Bu tarih için kur bulunamadı"}), 404
 
-    return jsonify({
-        "rate": float(rate.eur_to_try),
-        "usd_rate": float(rate.usd_to_try) if rate.usd_to_try is not None else None,
-        "rate_date": rate.rate_date.isoformat(),
-        "display_date": rate.rate_date.strftime("%d.%m.%Y"),
-        "source": rate.source,
-    })
+    return jsonify(
+        {
+            "rate": float(rate.eur_to_try),
+            "usd_rate": float(rate.usd_to_try) if rate.usd_to_try is not None else None,
+            "rate_date": rate.rate_date.isoformat(),
+            "display_date": rate.rate_date.strftime("%d.%m.%Y"),
+            "source": rate.source,
+        }
+    )

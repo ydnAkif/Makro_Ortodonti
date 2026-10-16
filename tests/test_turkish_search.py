@@ -81,8 +81,20 @@ class TestTurkishCollationKey:
 class TestTurkishOrdering:
     def test_db_order_matches_turkish_alphabet(self, app):
         names = [
-            "Büşra", "Canan", "Çağla", "Çınar", "Irmak", "İpek", "Oya",
-            "Ömer", "Sevil", "Şule", "Ufuk", "Ümit", "Yusuf", "Zümrüt",
+            "Büşra",
+            "Canan",
+            "Çağla",
+            "Çınar",
+            "Irmak",
+            "İpek",
+            "Oya",
+            "Ömer",
+            "Sevil",
+            "Şule",
+            "Ufuk",
+            "Ümit",
+            "Yusuf",
+            "Zümrüt",
         ]
         with app.app_context():
             for n in names:
@@ -90,11 +102,12 @@ class TestTurkishOrdering:
             db.session.commit()
 
             ordered = [
-                n for n in db.session.execute(
-                    db.select(Party.name)
-                    .where(Party.party_type == PartyType.DENTIST)
-                    .order_by(tr_order(Party.name))
-                ).scalars().all()
+                n
+                for n in db.session.execute(
+                    db.select(Party.name).where(Party.party_type == PartyType.DENTIST).order_by(tr_order(Party.name))
+                )
+                .scalars()
+                .all()
                 if n in names
             ]
 
@@ -102,7 +115,7 @@ class TestTurkishOrdering:
         assert ordered == sorted(names, key=tr_collation_key)
         # Concrete rules the user called out:
         assert ordered.index("Canan") < ordered.index("Çağla")  # ç, c'den sonra
-        assert ordered.index("Irmak") < ordered.index("İpek")   # ı, i'den önce
+        assert ordered.index("Irmak") < ordered.index("İpek")  # ı, i'den önce
         assert ordered[-1] == "Zümrüt"
 
     def test_list_page_orders_turkish_names_correctly(self, client, app):
@@ -113,12 +126,7 @@ class TestTurkishOrdering:
             db.session.commit()
         html = client.get("/parties/").get_data(as_text=True)
         # True Turkish order: Ahmet < Canan < Çağla < Zümrüt
-        assert (
-            html.index("Ahmet")
-            < html.index("Canan")
-            < html.index("Çağla")
-            < html.index("Zümrüt")
-        )
+        assert html.index("Ahmet") < html.index("Canan") < html.index("Çağla") < html.index("Zümrüt")
 
 
 class TestPartySearch:
@@ -192,9 +200,7 @@ class TestPartySearch:
         with app.app_context():
             # 30 doctor whose names sort before "Ö..." so the Ö one is on page 2+
             for i in range(30):
-                db.session.add(Party(
-                    party_type=PartyType.DENTIST, name=f"Ahmet {i:02d}"
-                ))
+                db.session.add(Party(party_type=PartyType.DENTIST, name=f"Ahmet {i:02d}"))
             db.session.add(Party(party_type=PartyType.DENTIST, name="Ömer Özkan"))
             db.session.commit()
 
@@ -238,18 +244,21 @@ class TestImportDedupe:
     def test_same_phone_different_names_both_created(self, client, app):
         """Aynı telefonu paylaşan farklı isimler (iki şubeli klinik) yutulmamalı."""
         login(client, "admin", "admin-pass")
-        data = {"file": (_xlsx([
-            ["Demo Ağız Sağlığı", "+905550000164", None, None, None, None],
-            ["Demo Diş Kliniği", "+905550000164", None, None, None, None],
-        ]), "d.xlsx")}
-        response = client.post(
-            "/parties/import", data=data, content_type="multipart/form-data", follow_redirects=True
-        )
+        data = {
+            "file": (
+                _xlsx(
+                    [
+                        ["Demo Ağız Sağlığı", "+905550000164", None, None, None, None],
+                        ["Demo Diş Kliniği", "+905550000164", None, None, None, None],
+                    ]
+                ),
+                "d.xlsx",
+            )
+        }
+        response = client.post("/parties/import", data=data, content_type="multipart/form-data", follow_redirects=True)
         assert "2 yeni" in response.get_data(as_text=True)
         with app.app_context():
-            names = db.session.execute(
-                db.select(Party.name).where(Party.phone == "+905550000164")
-            ).scalars().all()
+            names = db.session.execute(db.select(Party.name).where(Party.phone == "+905550000164")).scalars().all()
             assert sorted(names) == ["Demo Diş Kliniği", "Demo Ağız Sağlığı"]
 
     def test_turkish_case_name_match_updates(self, client, app):
@@ -258,13 +267,9 @@ class TestImportDedupe:
         _seed_dentist(app, "Şahin İşcan", phone="+905551110001")
 
         data = {"file": (_xlsx([["ŞAHİN İŞCAN", "+905559998877", None, None, None, None]]), "d.xlsx")}
-        response = client.post(
-            "/parties/import", data=data, content_type="multipart/form-data", follow_redirects=True
-        )
+        response = client.post("/parties/import", data=data, content_type="multipart/form-data", follow_redirects=True)
         assert "1 güncellendi" in response.get_data(as_text=True)
         with app.app_context():
-            rows = db.session.execute(
-                db.select(Party).where(Party.phone == "+905559998877")
-            ).scalars().all()
+            rows = db.session.execute(db.select(Party).where(Party.phone == "+905559998877")).scalars().all()
             assert len(rows) == 1
             assert rows[0].name == "Şahin İşcan"

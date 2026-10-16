@@ -3,7 +3,6 @@ from app.services.base_pdf import LOGO_PATH, BasePDF
 
 
 class InvoicePDF(BasePDF):
-
     def __init__(
         self,
         clinic_name="Makro Ortodonti",
@@ -52,7 +51,7 @@ class InvoicePDF(BasePDF):
         self.cell(53, 5, "EUR / TRY", align="R")
 
         self.set_draw_color(*self.LINE)
-        self.set_line_width(.35)
+        self.set_line_width(0.35)
         self.line(12, 32, 198, 32)
         self.set_y(38)
 
@@ -98,7 +97,10 @@ class InvoicePDF(BasePDF):
             line_y += 5
 
         status_labels = {
-            "pending": "Bekliyor", "paid": "Ödendi", "overdue": "Gecikmiş", "cancelled": "İptal",
+            "pending": "Bekliyor",
+            "paid": "Ödendi",
+            "overdue": "Gecikmiş",
+            "cancelled": "İptal",
         }
         self.set_xy(134, y + 6)
         self.set_font(self.default_font, "B", 10)
@@ -162,8 +164,12 @@ class InvoicePDF(BasePDF):
             self.set_text_color(*self.INK)
             self.set_font(self.default_font, "", 7.2)
             values = (
-                item.description[:45], category[:20], str(item.quantity),
-                f"{item.unit_price_eur:,.2f}", f"%{item.vat_rate:,.1f}", f"{item.line_total_try + item.vat_amount_try:,.2f}",
+                item.description[:45],
+                category[:20],
+                str(item.quantity),
+                f"{item.unit_price_eur:,.2f}",
+                f"%{item.vat_rate:,.1f}",
+                f"{item.line_total_try + item.vat_amount_try:,.2f}",
             )
             for width, value in zip(widths, values):
                 align = "R" if width in (27, 18, 30) else ("C" if width == 12 else "L")
@@ -232,9 +238,7 @@ def generate_invoice_pdf(invoice) -> bytes:
     from app.models.models import ExchangeRate, INVOICE_CATEGORY_LABELS, Settings
 
     def get_setting(key, default=""):
-        value = db.session.execute(
-            db.select(Settings.value).where(Settings.key == key)
-        ).scalar_one_or_none()
+        value = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
         return value or default
 
     rate_record = db.session.execute(

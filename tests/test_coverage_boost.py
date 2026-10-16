@@ -21,6 +21,7 @@ from conftest import login
 
 def _make_invoice(session, party_id, items, invoice_date=None, due_date=None):
     from app.models.models import Invoice, InvoiceItem, InvoiceItemType
+
     invoice_date = invoice_date or date.today()
     invoice = Invoice(
         party_id=party_id,
@@ -105,6 +106,7 @@ class TestDatabaseMigration:
 
     def test_migrate_patients_no_op_when_all_linked(self, client, app):
         from app.models.database import migrate_patients_to_parties
+
         with app.app_context():
             count = migrate_patients_to_parties()
             assert count == 0
@@ -115,9 +117,7 @@ class TestDatabaseMigration:
         from app.models.database import link_invoices_to_parties
 
         with app.app_context():
-            patient = db.session.execute(
-                db.select(Patient).limit(1)
-            ).scalar_one()
+            patient = db.session.execute(db.select(Patient).limit(1)).scalar_one()
             party = db.session.execute(
                 db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
             ).scalar_one()
@@ -143,39 +143,50 @@ class TestDatabaseMigration:
 
     def test_link_invoices_no_op_when_all_linked(self, client, app):
         from app.models.database import link_invoices_to_parties
+
         with app.app_context():
             count = link_invoices_to_parties()
             assert count == 0
 
     def test_hash_password(self):
         from app.models.database import _hash_password
+
         h = _hash_password("testpass123")
         assert bcrypt.checkpw(b"testpass123", h.encode("utf-8"))
 
     def test_is_valid_bcrypt_hash_valid(self):
         from app.models.database import _is_valid_bcrypt_hash
+
         h = bcrypt.hashpw(b"test", bcrypt.gensalt()).decode("utf-8")
         assert _is_valid_bcrypt_hash(h) is True
 
     def test_is_valid_bcrypt_hash_none(self):
         from app.models.database import _is_valid_bcrypt_hash
+
         assert _is_valid_bcrypt_hash(None) is False
         assert _is_valid_bcrypt_hash("") is False
 
     def test_is_valid_bcrypt_hash_invalid(self):
         from app.models.database import _is_valid_bcrypt_hash
+
         assert _is_valid_bcrypt_hash("not-a-hash") is False
 
     def test_resolve_admin_password_from_env(self):
         from app.models.database import _resolve_admin_password
-        with patch.dict(os.environ, {"DEFAULT_ADMIN_PASSWORD": "strongpassword123", "FLASK_DEBUG": "false"}, clear=False):
+
+        with patch.dict(
+            os.environ, {"DEFAULT_ADMIN_PASSWORD": "strongpassword123", "FLASK_DEBUG": "false"}, clear=False
+        ):
             pw, generated = _resolve_admin_password()
             assert pw == "strongpassword123"
             assert generated is False
 
     def test_resolve_admin_password_weak_rejected_in_production(self):
         from app.models.database import _resolve_admin_password
-        with patch.dict(os.environ, {"DEFAULT_ADMIN_PASSWORD": "admin123", "FLASK_DEBUG": "false", "TESTING": "false"}, clear=False):
+
+        with patch.dict(
+            os.environ, {"DEFAULT_ADMIN_PASSWORD": "admin123", "FLASK_DEBUG": "false", "TESTING": "false"}, clear=False
+        ):
             os.environ.pop("PYTEST_CURRENT_TEST", None)
             pw, generated = _resolve_admin_password()
             assert generated is True
@@ -183,6 +194,7 @@ class TestDatabaseMigration:
 
     def test_resolve_admin_password_no_env(self):
         from app.models.database import _resolve_admin_password
+
         with patch.dict(os.environ, {"DEFAULT_ADMIN_PASSWORD": ""}, clear=False):
             pw, generated = _resolve_admin_password()
             assert generated is True
@@ -190,7 +202,17 @@ class TestDatabaseMigration:
 
     def test_seed_sample_data_fresh(self, client, app):
         from app.extensions import db
-        from app.models.models import Treatment, User, Party, ExchangeRate, PatientTreatment, Invoice, InvoiceItem, Payment, Patient
+        from app.models.models import (
+            Treatment,
+            User,
+            Party,
+            ExchangeRate,
+            PatientTreatment,
+            Invoice,
+            InvoiceItem,
+            Payment,
+            Patient,
+        )
         from app.models.database import seed_sample_data
 
         with app.app_context():
@@ -236,6 +258,7 @@ class TestDatabaseMigration:
 
     def test_init_db_calls_upgrade(self, app):
         import app.models.database as db_mod
+
         with patch.object(db_mod.os, "makedirs"):
             with patch("flask_migrate.upgrade") as mock_upgrade:
                 db_mod.init_db()
@@ -245,6 +268,7 @@ class TestDatabaseMigration:
 # ============================================================
 # exchange_service.py (32% → target 85%+)
 # ============================================================
+
 
 class TestExchangeService:
     def test_fetch_eur_try_rate_first_provider(self, app):
@@ -305,9 +329,7 @@ class TestExchangeService:
         from app.services.exchange_service import fetch_and_store_rate
 
         with app.app_context():
-            existing = db.session.execute(
-                db.select(ExchangeRate).where(ExchangeRate.source == "ecb")
-            ).scalar_one()
+            existing = db.session.execute(db.select(ExchangeRate).where(ExchangeRate.source == "ecb")).scalar_one()
 
             with patch("app.services.exchange_service.fetch_eur_try_rate", return_value=Decimal("55.5")):
                 rate = fetch_and_store_rate()
@@ -317,6 +339,7 @@ class TestExchangeService:
 
     def test_get_latest_rate_with_data(self, app):
         from app.services.exchange_service import get_latest_rate
+
         with app.app_context():
             rate = get_latest_rate()
             assert rate is not None
@@ -346,6 +369,7 @@ class TestExchangeService:
 
     def test_get_rate_health_fresh(self, app):
         from app.services.exchange_service import get_rate_health
+
         with app.app_context():
             h = get_rate_health(max_age_days=30)
             assert h["exists"] is True
@@ -394,9 +418,11 @@ class TestExchangeService:
 # whatsapp_service.py (42% → target 85%+)
 # ============================================================
 
+
 class TestWhatsAppService:
     def test_get_client_success(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         mock_new_client = MagicMock()
@@ -408,6 +434,7 @@ class TestWhatsAppService:
 
     def test_get_client_import_error(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         with patch("builtins.__import__", side_effect=ImportError("no neonize")):
@@ -416,6 +443,7 @@ class TestWhatsAppService:
 
     def test_connect_with_phone_pair_code(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
         WhatsAppService._connected = False
 
@@ -432,6 +460,7 @@ class TestWhatsAppService:
 
     def test_connect_start_failure(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         with patch.object(WhatsAppService, "start", return_value=False):
@@ -443,6 +472,7 @@ class TestWhatsAppService:
 
     def test_connect_without_phone_qr(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         mock_client = MagicMock()
@@ -456,6 +486,7 @@ class TestWhatsAppService:
 
     def test_connect_client_none(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         with patch.object(WhatsAppService, "get_client", return_value=None):
@@ -464,6 +495,7 @@ class TestWhatsAppService:
 
     def test_connect_exception(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._client = None
 
         with patch.object(WhatsAppService, "get_client", side_effect=Exception("boom")):
@@ -472,6 +504,7 @@ class TestWhatsAppService:
 
     def test_disconnect(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = True
         with patch("app.services.whatsapp_service.db") as mock_db:
             mock_session = MagicMock()
@@ -483,6 +516,7 @@ class TestWhatsAppService:
 
     def test_disconnect_stops_client(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         mock_client = MagicMock()
         WhatsAppService._client = mock_client
         WhatsAppService._connected = True
@@ -511,6 +545,7 @@ class TestWhatsAppService:
 
     def test_get_status_no_session(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = False
         status = WhatsAppService.get_status()
         assert status["connected"] is False
@@ -518,6 +553,7 @@ class TestWhatsAppService:
 
     def test_get_status_exception(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         with patch("app.services.whatsapp_service.db") as mock_db:
             mock_db.session.execute.side_effect = Exception("db error")
             status = WhatsAppService.get_status()
@@ -525,12 +561,14 @@ class TestWhatsAppService:
 
     def test_send_message_not_connected(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = False
         result = WhatsAppService.send_message("+905551112222", "test")
         assert result["success"] is False
 
     def test_send_message_client_none(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = True
         with patch.object(WhatsAppService, "get_client", return_value=None):
             result = WhatsAppService.send_message("+905551112222", "test")
@@ -538,6 +576,7 @@ class TestWhatsAppService:
 
     def test_send_message_success(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = True
 
         mock_client = MagicMock()
@@ -548,6 +587,7 @@ class TestWhatsAppService:
 
     def test_send_message_with_jid(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = True
 
         mock_client = MagicMock()
@@ -557,6 +597,7 @@ class TestWhatsAppService:
 
     def test_send_message_exception(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = True
 
         mock_client = MagicMock()
@@ -606,6 +647,7 @@ class TestWhatsAppService:
 
     def test_send_reminder_with_phone(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         WhatsAppService._connected = False
         patient = MagicMock()
         patient.phone = "+905551112222"
@@ -614,6 +656,7 @@ class TestWhatsAppService:
 
     def test_send_reminder_no_phone(self, app):
         from app.services.whatsapp_service import WhatsAppService
+
         patient = MagicMock()
         patient.phone = None
         result = WhatsAppService.send_reminder(patient, "reminder msg")
@@ -624,6 +667,7 @@ class TestWhatsAppService:
 # whatsapp routes (31% → target 85%+)
 # ============================================================
 
+
 class TestWhatsAppRoutes:
     def test_index(self, client, app):
         login(client, "admin", "admin-pass")
@@ -632,37 +676,56 @@ class TestWhatsAppRoutes:
 
     def test_connect(self, client, app):
         login(client, "admin", "admin-pass")
-        with patch("app.services.whatsapp_service.WhatsAppService.connect", return_value={"success": True, "message": "OK"}):
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.connect", return_value={"success": True, "message": "OK"}
+        ):
             response = client.post("/whatsapp/connect", data={"phone_number": "+905551234567"}, follow_redirects=False)
             assert response.status_code == 302
 
     def test_connect_without_phone(self, client, app):
         login(client, "admin", "admin-pass")
-        with patch("app.services.whatsapp_service.WhatsAppService.connect", return_value={"success": True, "message": "QR bekleniyor"}):
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.connect",
+            return_value={"success": True, "message": "QR bekleniyor"},
+        ):
             response = client.post("/whatsapp/connect", data={"phone_number": ""}, follow_redirects=False)
             assert response.status_code == 302
 
     def test_disconnect(self, client, app):
         login(client, "admin", "admin-pass")
-        with patch("app.services.whatsapp_service.WhatsAppService.disconnect", return_value={"success": True, "message": "Kesildi"}):
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.disconnect",
+            return_value={"success": True, "message": "Kesildi"},
+        ):
             response = client.post("/whatsapp/disconnect", follow_redirects=False)
             assert response.status_code == 302
 
     def test_send_message(self, client, app):
         login(client, "admin", "admin-pass")
-        with patch("app.services.whatsapp_service.WhatsAppService.send_message", return_value={"success": True, "message": "Gonderildi"}):
-            response = client.post("/whatsapp/send", data={
-                "phone_number": "+905551234567",
-                "message": "Test mesaj",
-            }, follow_redirects=False)
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.send_message",
+            return_value={"success": True, "message": "Gonderildi"},
+        ):
+            response = client.post(
+                "/whatsapp/send",
+                data={
+                    "phone_number": "+905551234567",
+                    "message": "Test mesaj",
+                },
+                follow_redirects=False,
+            )
             assert response.status_code == 302
 
     def test_send_message_missing_fields(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/whatsapp/send", data={
-            "phone_number": "",
-            "message": "",
-        }, follow_redirects=False)
+        response = client.post(
+            "/whatsapp/send",
+            data={
+                "phone_number": "",
+                "message": "",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_send_makbuz(self, client, app):
@@ -675,10 +738,17 @@ class TestWhatsAppRoutes:
                 db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
             ).scalar_one()
             party_id = party.id
-            db.session.add(WorkOrder(
-                party_id=party_id, work_date=date.today(), apparatus_type="Nance",
-                patient_name="Test Hasta", apparatus_price=500, extra_price=0, total_price=500,
-            ))
+            db.session.add(
+                WorkOrder(
+                    party_id=party_id,
+                    work_date=date.today(),
+                    apparatus_type="Nance",
+                    patient_name="Test Hasta",
+                    apparatus_price=500,
+                    extra_price=0,
+                    total_price=500,
+                )
+            )
             db.session.commit()
 
         response = client.post(
@@ -689,13 +759,14 @@ class TestWhatsAppRoutes:
         assert response.status_code == 302
 
         with app.app_context():
-            makbuz = db.session.execute(
-                db.select(Makbuz).where(Makbuz.party_id == party_id)
-            ).scalar_one()
+            makbuz = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one()
             makbuz_id = makbuz.id
             assert makbuz.grand_total == 500
 
-        with patch("app.services.whatsapp_service.WhatsAppService.send_makbuz_message", return_value={"success": True, "message": "Gonderildi"}):
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.send_makbuz_message",
+            return_value={"success": True, "message": "Gonderildi"},
+        ):
             response = client.post(f"/makbuzlar/{makbuz_id}/send", follow_redirects=False)
             assert response.status_code == 302
 
@@ -717,11 +788,18 @@ class TestWhatsAppRoutes:
             pid = party.id
 
         WhatsAppService._connected = True
-        with patch("app.services.whatsapp_service.WhatsAppService.send_message", return_value={"success": True, "message": "OK"}):
-            response = client.post("/whatsapp/send-bulk", data={
-                "message": "Toplu mesaj",
-                "patient_ids": [pid],
-            }, follow_redirects=False)
+        with patch(
+            "app.services.whatsapp_service.WhatsAppService.send_message",
+            return_value={"success": True, "message": "OK"},
+        ):
+            response = client.post(
+                "/whatsapp/send-bulk",
+                data={
+                    "message": "Toplu mesaj",
+                    "patient_ids": [pid],
+                },
+                follow_redirects=False,
+            )
             assert response.status_code == 302
             if BulkMessageQueue._thread is not None:
                 BulkMessageQueue._thread.join(timeout=2)
@@ -731,10 +809,14 @@ class TestWhatsAppRoutes:
 
     def test_send_bulk_validation(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/whatsapp/send-bulk", data={
-            "message": "",
-            "patient_ids": [],
-        }, follow_redirects=False)
+        response = client.post(
+            "/whatsapp/send-bulk",
+            data={
+                "message": "",
+                "patient_ids": [],
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_status(self, client, app):
@@ -748,6 +830,7 @@ class TestWhatsAppRoutes:
 # ============================================================
 # privacy routes (53% → target 85%+)
 # ============================================================
+
 
 class TestPrivacyRoutes:
     def test_audit_index(self, client, app):
@@ -813,14 +896,15 @@ class TestPrivacyRoutes:
         assert "work_orders" in data
 
 
-
 # ============================================================
 # email_service.py (66% → target 85%+)
 # ============================================================
 
+
 class TestEmailService:
     def test_get_smtp_config(self, app):
         from app.services.email_service import get_smtp_config
+
         with app.app_context():
             with patch("app.services.security_service.decrypt_value", return_value="decrypted_pass"):
                 config = get_smtp_config()
@@ -901,58 +985,69 @@ class TestEmailService:
 # validation_service.py (66% → target 85%+)
 # ============================================================
 
-class TestValidationService:
 
+class TestValidationService:
     def test_parse_decimal_valid(self):
         from app.services.validation_service import parse_decimal
+
         result = parse_decimal("123.456")
         assert result == Decimal("123.46")
 
     def test_parse_decimal_comma(self):
         from app.services.validation_service import parse_decimal
+
         result = parse_decimal("123,45")
         assert result == Decimal("123.45")
 
     def test_parse_decimal_empty(self):
         from app.services.validation_service import parse_decimal
+
         assert parse_decimal("") is None
         assert parse_decimal(None) is None
 
     def test_parse_decimal_infinite(self):
         from app.services.validation_service import parse_decimal
+
         assert parse_decimal("inf") is None
 
     def test_parse_decimal_invalid(self):
         from app.services.validation_service import parse_decimal
+
         assert parse_decimal("not-a-number") is None
 
     def test_parse_int_valid(self):
         from app.services.validation_service import parse_int
+
         assert parse_int("42") == 42
         assert parse_int(" 42 ") == 42
 
     def test_parse_int_empty(self):
         from app.services.validation_service import parse_int
+
         assert parse_int("") is None
         assert parse_int(None) is None
 
     def test_parse_int_invalid(self):
         from app.services.validation_service import parse_int
+
         assert parse_int("abc") is None
 
     def test_parse_enum_valid(self):
         from app.models.models import PartyType
         from app.services.validation_service import parse_enum
+
         assert parse_enum(PartyType, "dentist") == PartyType.DENTIST
 
     def test_parse_enum_invalid(self):
         from app.models.models import PartyType
         from app.services.validation_service import parse_enum
+
         assert parse_enum(PartyType, "nonexistent") is None
 
     def test_parse_enum_empty(self):
         from app.models.models import PartyType
         from app.services.validation_service import parse_enum
+
         assert parse_enum(PartyType, "") is None
         assert parse_enum(PartyType, None) is None
 
@@ -961,36 +1056,45 @@ class TestValidationService:
 # settings routes — extra coverage
 # ============================================================
 
+
 class TestSettingsExtra:
     def test_update_smtp_password_encrypted(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/settings/update", data={
-            "clinic_name": "Test Clinic",
-            "smtp_password": "new-secret-password",
-        }, follow_redirects=False)
+        response = client.post(
+            "/settings/update",
+            data={
+                "clinic_name": "Test Clinic",
+                "smtp_password": "new-secret-password",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
         from app.extensions import db
         from app.models.models import Settings
         from app.services.security_service import decrypt_value
+
         with app.app_context():
-            pw = db.session.execute(
-                db.select(Settings.value).where(Settings.key == "smtp_password")
-            ).scalar_one()
+            pw = db.session.execute(db.select(Settings.value).where(Settings.key == "smtp_password")).scalar_one()
             assert decrypt_value(pw) == "new-secret-password"
 
     def test_update_smtp_password_empty_skipped(self, client, app):
         login(client, "admin", "admin-pass")
         from app.extensions import db
         from app.models.models import Settings
+
         with app.app_context():
             s = db.session.execute(db.select(Settings).where(Settings.key == "smtp_password")).scalar_one()
             s.value = "existing-encrypted"
             db.session.commit()
 
-        response = client.post("/settings/update", data={
-            "smtp_password": "",
-        }, follow_redirects=False)
+        response = client.post(
+            "/settings/update",
+            data={
+                "smtp_password": "",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
         with app.app_context():
@@ -999,21 +1103,30 @@ class TestSettingsExtra:
 
     def test_update_no_allowed_keys(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/settings/update", data={
-            "not_a_key": "value",
-        }, follow_redirects=False)
+        response = client.post(
+            "/settings/update",
+            data={
+                "not_a_key": "value",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_exchange_rate_update_existing(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/settings/exchange-rate/add", data={
-            "rate_date": date.today().isoformat(),
-            "eur_try_rate": "42.1234",
-        }, follow_redirects=False)
+        response = client.post(
+            "/settings/exchange-rate/add",
+            data={
+                "rate_date": date.today().isoformat(),
+                "eur_try_rate": "42.1234",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
         from app.extensions import db
         from app.models.models import ExchangeRate
+
         with app.app_context():
             rate = db.session.execute(
                 db.select(ExchangeRate).where(
@@ -1034,6 +1147,7 @@ class TestSettingsExtra:
 # auth routes — extra coverage
 # ============================================================
 
+
 class TestAuthExtra:
     def test_login_already_authenticated_redirects(self, client, app):
         login(client, "admin", "admin-pass")
@@ -1042,18 +1156,26 @@ class TestAuthExtra:
         assert "/" in response.headers["Location"]
 
     def test_login_with_safe_next(self, client, app):
-        response = client.post("/login?next=/invoices/", data={
-            "username": "admin",
-            "password": "admin-pass",
-        }, follow_redirects=False)
+        response = client.post(
+            "/login?next=/invoices/",
+            data={
+                "username": "admin",
+                "password": "admin-pass",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
         assert "/invoices/" in response.headers["Location"]
 
     def test_login_with_unsafe_next(self, client, app):
-        response = client.post("/login?next=http://evil.com", data={
-            "username": "admin",
-            "password": "admin-pass",
-        }, follow_redirects=False)
+        response = client.post(
+            "/login?next=http://evil.com",
+            data={
+                "username": "admin",
+                "password": "admin-pass",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
         assert "evil.com" not in response.headers["Location"]
 
@@ -1066,16 +1188,21 @@ class TestAuthExtra:
             user.is_active = False
             db.session.commit()
 
-        response = client.post("/login", data={
-            "username": "admin",
-            "password": "admin-pass",
-        }, follow_redirects=True)
+        response = client.post(
+            "/login",
+            data={
+                "username": "admin",
+                "password": "admin-pass",
+            },
+            follow_redirects=True,
+        )
         assert response.status_code == 200
 
 
 # ============================================================
 # makbuzlar routes — extra coverage
 # ============================================================
+
 
 class TestMakbuzApiExtra:
     def test_api_exchange_rate_valid_date(self, client, app):
@@ -1099,6 +1226,7 @@ class TestMakbuzApiExtra:
 # treatments routes — extra coverage
 # ============================================================
 
+
 class TestTreatmentsExtra:
     def test_get_add_form(self, client, app):
         login(client, "admin", "admin-pass")
@@ -1112,30 +1240,42 @@ class TestTreatmentsExtra:
 
     def test_add_empty_name(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/add", data={
-            "name": "",
-            "category": "ana_islemler",
-            "price_eur": "50",
-        }, follow_redirects=False)
+        response = client.post(
+            "/treatments/add",
+            data={
+                "name": "",
+                "category": "ana_islemler",
+                "price_eur": "50",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_add_invalid_category(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/add", data={
-            "name": "Bad Cat",
-            "category": "invalid_category",
-            "price_eur": "50",
-        }, follow_redirects=False)
+        response = client.post(
+            "/treatments/add",
+            data={
+                "name": "Bad Cat",
+                "category": "invalid_category",
+                "price_eur": "50",
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_add_long_description(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/add", data={
-            "name": "Long Desc",
-            "category": "ana_islemler",
-            "price_eur": "50",
-            "description": "x" * 2001,
-        }, follow_redirects=False)
+        response = client.post(
+            "/treatments/add",
+            data={
+                "name": "Long Desc",
+                "category": "ana_islemler",
+                "price_eur": "50",
+                "description": "x" * 2001,
+            },
+            follow_redirects=False,
+        )
         assert response.status_code == 302
 
     def test_import_no_file(self, client, app):
@@ -1146,12 +1286,15 @@ class TestTreatmentsExtra:
     def test_import_invalid_extension(self, client, app):
         login(client, "admin", "admin-pass")
         data = {"file": (io.BytesIO(b"test"), "test.txt")}
-        response = client.post("/treatments/import", data=data, content_type="multipart/form-data", follow_redirects=False)
+        response = client.post(
+            "/treatments/import", data=data, content_type="multipart/form-data", follow_redirects=False
+        )
         assert response.status_code == 302
 
     def test_api_update_invalid_json(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/api/update",
+        response = client.post(
+            "/treatments/api/update",
             data="not json",
             content_type="application/json",
         )
@@ -1159,7 +1302,8 @@ class TestTreatmentsExtra:
 
     def test_api_update_missing_id(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/api/update",
+        response = client.post(
+            "/treatments/api/update",
             data=json.dumps({"name": "Test"}),
             content_type="application/json",
         )
@@ -1167,7 +1311,8 @@ class TestTreatmentsExtra:
 
     def test_api_update_invalid_price(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/api/update",
+        response = client.post(
+            "/treatments/api/update",
             data=json.dumps({"id": 1, "price_eur": "not-a-number"}),
             content_type="application/json",
         )
@@ -1175,7 +1320,8 @@ class TestTreatmentsExtra:
 
     def test_api_update_category_mapping(self, client, app):
         login(client, "admin", "admin-pass")
-        response = client.post("/treatments/api/update",
+        response = client.post(
+            "/treatments/api/update",
             data=json.dumps({"id": 1, "category": "ana_islemler"}),
             content_type="application/json",
         )
@@ -1192,6 +1338,7 @@ class TestTreatmentsExtra:
 # ============================================================
 # reports routes — extra coverage
 # ============================================================
+
 
 class TestReportsExtra:
     def test_reports_last_30(self, client, app):
@@ -1238,19 +1385,22 @@ class TestReportsExtra:
 # models — extra coverage
 # ============================================================
 
+
 class TestModelsExtra:
     def test_money_none(self):
         from app.models.models import money
+
         assert money(None) == Decimal("0.00")
 
     def test_money_value(self):
         from app.models.models import money
-        assert money(100) == Decimal("100.00")
 
+        assert money(100) == Decimal("100.00")
 
     def test_party_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Party
+
         with app.app_context():
             party = db.session.execute(db.select(Party).limit(1)).scalar_one()
             r = repr(party)
@@ -1259,6 +1409,7 @@ class TestModelsExtra:
     def test_party_full_name(self, client, app):
         from app.extensions import db
         from app.models.models import Party, PartyType
+
         with app.app_context():
             party = db.session.execute(
                 db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
@@ -1268,6 +1419,7 @@ class TestModelsExtra:
     def test_treatment_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Treatment
+
         with app.app_context():
             t = db.session.execute(db.select(Treatment).limit(1)).scalar_one()
             assert "Treatment" in repr(t)
@@ -1275,10 +1427,14 @@ class TestModelsExtra:
     def test_invoice_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Party, PartyType
+
         with app.app_context():
-            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+            party = db.session.execute(
+                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
+            ).scalar_one()
             inv = _make_invoice(
-                session=db.session, party_id=party.id,
+                session=db.session,
+                party_id=party.id,
                 items=[{"item_type": "service", "description": "Repr Test", "quantity": 1, "unit_price_eur": 100}],
                 invoice_date=date.today(),
             )
@@ -1287,10 +1443,14 @@ class TestModelsExtra:
     def test_invoice_item_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Party, PartyType
+
         with app.app_context():
-            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+            party = db.session.execute(
+                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
+            ).scalar_one()
             inv = _make_invoice(
-                session=db.session, party_id=party.id,
+                session=db.session,
+                party_id=party.id,
                 items=[{"item_type": "service", "description": "Item Repr", "quantity": 2, "unit_price_eur": 50}],
                 invoice_date=date.today(),
             )
@@ -1300,6 +1460,7 @@ class TestModelsExtra:
     def test_settings_repr(self, client, app):
         from app.extensions import db
         from app.models.models import Settings
+
         with app.app_context():
             s = db.session.execute(db.select(Settings).limit(1)).scalar_one()
             assert "Settings" in repr(s)
@@ -1307,6 +1468,7 @@ class TestModelsExtra:
     def test_exchange_rate_repr(self, client, app):
         from app.extensions import db
         from app.models.models import ExchangeRate
+
         with app.app_context():
             er = db.session.execute(db.select(ExchangeRate).limit(1)).scalar_one()
             assert "ExchangeRate" in repr(er)
@@ -1314,6 +1476,7 @@ class TestModelsExtra:
     def test_whatsapp_session_repr(self, client, app):
         from app.extensions import db
         from app.models.models import WhatsAppSession
+
         with app.app_context():
             ws = WhatsAppSession(session_id="repr-test", status="disconnected")
             db.session.add(ws)
@@ -1322,6 +1485,7 @@ class TestModelsExtra:
 
     def test_login_attempt_repr(self, client, app):
         from app.models.models import LoginAttempt
+
         with app.app_context():
             la = LoginAttempt(ip_address="127.0.0.1", username="test", is_successful=True)
             assert "LoginAttempt" in repr(la)
@@ -1329,6 +1493,7 @@ class TestModelsExtra:
     def test_user_repr(self, client, app):
         from app.extensions import db
         from app.models.models import User
+
         with app.app_context():
             u = db.session.execute(db.select(User).limit(1)).scalar_one()
             assert "User" in repr(u)
@@ -1336,6 +1501,7 @@ class TestModelsExtra:
     def test_patient_treatment_repr(self, client, app):
         from app.extensions import db
         from app.models.models import PatientTreatment
+
         with app.app_context():
             pt = db.session.execute(db.select(PatientTreatment).limit(1)).scalar_one()
             assert "PatientTreatment" in repr(pt)
@@ -1343,10 +1509,14 @@ class TestModelsExtra:
     def test_invoice_category_mixed(self, client, app):
         from app.extensions import db
         from app.models.models import Party, PartyType
+
         with app.app_context():
-            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+            party = db.session.execute(
+                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
+            ).scalar_one()
             inv = _make_invoice(
-                session=db.session, party_id=party.id,
+                session=db.session,
+                party_id=party.id,
                 items=[
                     {"item_type": "service", "description": "Svc", "quantity": 1, "unit_price_eur": 100},
                     {"item_type": "product", "description": "Prod", "quantity": 1, "unit_price_eur": 50},
@@ -1360,6 +1530,7 @@ class TestModelsExtra:
     def test_invoice_item_no_discount(self, client, app):
         from app.extensions import db
         from app.models.models import InvoiceItem
+
         with app.app_context():
             items = db.session.execute(db.select(InvoiceItem)).scalars().all()
             for item in items:
@@ -1371,8 +1542,11 @@ class TestModelsExtra:
     def test_invoice_item_with_amount_discount(self, client, app):
         from app.extensions import db
         from app.models.models import InvoiceItem
+
         with app.app_context():
-            items = db.session.execute(db.select(InvoiceItem).where(InvoiceItem.discount_type == "amount")).scalars().all()
+            items = (
+                db.session.execute(db.select(InvoiceItem).where(InvoiceItem.discount_type == "amount")).scalars().all()
+            )
             for item in items:
                 _ = item.line_total_eur
                 _ = item.line_total_try
@@ -1380,6 +1554,7 @@ class TestModelsExtra:
     def test_patient_treatment_effective_price(self, client, app):
         from app.extensions import db
         from app.models.models import PatientTreatment
+
         with app.app_context():
             pt = db.session.execute(db.select(PatientTreatment).limit(1)).scalar_one()
             _ = pt.effective_price_eur
@@ -1389,15 +1564,20 @@ class TestModelsExtra:
 # invoice_service — extra coverage
 # ============================================================
 
+
 class TestPdfServiceExtra:
     def test_pdf_with_due_date(self, client, app):
         from app.extensions import db
         from app.models.models import Party, PartyType
         from app.services.pdf_service import generate_invoice_pdf
+
         with app.app_context():
-            party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one()
+            party = db.session.execute(
+                db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)
+            ).scalar_one()
             inv = _make_invoice(
-                session=db.session, party_id=party.id,
+                session=db.session,
+                party_id=party.id,
                 items=[{"item_type": "service", "description": "PDF Test", "quantity": 1, "unit_price_eur": 100}],
                 invoice_date=date.today(),
             )
@@ -1411,6 +1591,7 @@ class TestPdfServiceExtra:
 # ============================================================
 # app/__init__.py — extra coverage
 # ============================================================
+
 
 class TestAppInitExtra:
     def test_trust_proxy(self):

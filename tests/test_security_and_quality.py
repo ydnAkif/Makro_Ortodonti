@@ -8,6 +8,7 @@ These tests complement the existing suites with:
 - Secret management (Fernet round-trip, fail-closed behaviour)
 - PartyType input validation (no 500 on bad enum value)
 """
+
 from __future__ import annotations
 
 import pytest
@@ -20,7 +21,8 @@ from app.config import DEFAULT_DEV_SECRET
 from app.extensions import db
 from app.models.base import Base
 from app.models.models import (
-    ExchangeRate, User,
+    ExchangeRate,
+    User,
 )
 from app.services.invoice_service import _normalize_item
 from conftest import login
@@ -29,6 +31,7 @@ from conftest import login
 # ──────────────────────────────────────────────
 # CSRF-enabled fixture
 # ──────────────────────────────────────────────
+
 
 class CsrfConfig:
     TESTING = True
@@ -62,8 +65,7 @@ def csrf_app():
     with app.app_context():
         Base.metadata.create_all(bind=db.engine)
         admin_hash = bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode()
-        db.session.add(User(username="admin", password_hash=admin_hash,
-                            full_name="Admin", role=User.ROLE_ADMIN))
+        db.session.add(User(username="admin", password_hash=admin_hash, full_name="Admin", role=User.ROLE_ADMIN))
         db.session.add(ExchangeRate(rate_date=date.today(), eur_to_try=40.0, source="ecb"))
         db.session.commit()
     yield app
@@ -92,6 +94,7 @@ def test_production_requires_separate_encryption_key():
 # CSRF tests
 # ──────────────────────────────────────────────
 
+
 def test_csrf_rejects_missing_token_on_post(csrf_client):
     """POST without CSRF token must be rejected (400)."""
     response = csrf_client.post(
@@ -110,6 +113,7 @@ def test_csrf_accepts_valid_token(csrf_client):
     # Extract the CSRF token from the meta tag
     html = get_resp.get_data(as_text=True)
     import re
+
     match = re.search(r'name="csrf-token" content="([^"]+)"', html)
     if not match:
         # Try hidden input fallback
@@ -129,6 +133,7 @@ def test_csrf_accepts_valid_token(csrf_client):
 # ──────────────────────────────────────────────
 # Financial invariant tests
 # ──────────────────────────────────────────────
+
 
 def _make_valid_item(**overrides):
     base = {
@@ -177,12 +182,14 @@ def test_invoice_service_rejects_percent_discount_over_100(app):
 def test_invoice_service_rejects_amount_discount_exceeding_line_total(app):
     with app.app_context():
         with pytest.raises(ValueError, match="satır tutarını"):
-            _normalize_item(_make_valid_item(
-                unit_price_eur=50.0,
-                quantity=1,
-                discount_type="amount",
-                discount_value=200.0,  # 200 > 50 * 1
-            ))
+            _normalize_item(
+                _make_valid_item(
+                    unit_price_eur=50.0,
+                    quantity=1,
+                    discount_type="amount",
+                    discount_value=200.0,  # 200 > 50 * 1
+                )
+            )
 
 
 def test_invoice_service_rejects_empty_description(app):
@@ -191,10 +198,10 @@ def test_invoice_service_rejects_empty_description(app):
             _normalize_item(_make_valid_item(description=""))
 
 
-
 # ──────────────────────────────────────────────
 # Security service tests
 # ──────────────────────────────────────────────
+
 
 def test_fernet_encrypt_decrypt_roundtrip(app):
     """encrypt_value → decrypt_value must round-trip correctly."""
@@ -232,6 +239,7 @@ def test_fernet_encrypt_empty_returns_empty(app):
 # Health endpoint
 # ──────────────────────────────────────────────
 
+
 def test_health_endpoint_returns_ok(client):
     """GET /health must return 200 with status=ok."""
     login(client, "admin", "admin-pass")
@@ -252,6 +260,7 @@ def test_health_endpoint_accessible_without_login(client):
 # Input validation (APP-002)
 # ──────────────────────────────────────────────
 
+
 def test_invalid_party_type_param_returns_redirect_not_500(client):
     """GET /parties/?type=invalid must redirect gracefully, not 500."""
     login(client, "admin", "admin-pass")
@@ -267,8 +276,6 @@ def test_parties_list_all_types_render(client):
         url = f"/parties/?type={ptype}" if ptype else "/parties/"
         resp = client.get(url)
         assert resp.status_code == 200, f"Failed for type={ptype!r}"
-
-
 
 
 def test_force_hsts_and_request_id_headers(app):

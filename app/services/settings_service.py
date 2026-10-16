@@ -10,9 +10,7 @@ from app.models.models import Settings
 
 
 def get_setting(key: str, default: str = "") -> str:
-    value = db.session.execute(
-        db.select(Settings.value).where(Settings.key == key)
-    ).scalar_one_or_none()
+    value = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
     return value or default
 
 

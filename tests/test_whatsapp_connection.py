@@ -52,9 +52,7 @@ class TestStart:
         with patch.object(WhatsAppService, "get_client", return_value=mock_client):
             assert WhatsAppService.start() is True
             assert WhatsAppService.start() is True
-        assert mock_client.connect.call_count <= 1 or _wait_until(
-            lambda: mock_client.connect.call_count == 1
-        )
+        assert mock_client.connect.call_count <= 1 or _wait_until(lambda: mock_client.connect.call_count == 1)
         release.set()
 
     def test_start_refused_without_process_lock(self, app):
@@ -230,9 +228,7 @@ class TestConnectFlow:
                 result = WhatsAppService.connect(phone_number="+90 555 123 45 67")
         assert result["success"] is True
         assert _wait_until(lambda: WhatsAppService._pair_code == "ABCD-1234")
-        mock_client.PairPhone.assert_called_once_with(
-            "905551234567", show_push_notification=True
-        )
+        mock_client.PairPhone.assert_called_once_with("905551234567", show_push_notification=True)
         with app.app_context():
             status = WhatsAppService.get_status()
             assert status["pair_code"] == "ABCD-1234"

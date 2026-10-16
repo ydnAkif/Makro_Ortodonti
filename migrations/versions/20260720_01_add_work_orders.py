@@ -16,7 +16,7 @@ depends_on = None
 
 def upgrade():
     bind = op.get_bind()
-    inspector = __import__('sqlalchemy').inspect(bind)
+    inspector = __import__("sqlalchemy").inspect(bind)
     if "work_orders" in inspector.get_table_names():
         return
     op.create_table(

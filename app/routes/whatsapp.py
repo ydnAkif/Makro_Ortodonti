@@ -16,12 +16,16 @@ def _makbuz_candidates(year: int, month: int) -> list[dict]:
     """Doctors that have a makbuz for the period, ready to send over WhatsApp."""
     from app.services.search_service import tr_order
 
-    rows = db.session.execute(
-        db.select(Makbuz)
-        .join(Party, Makbuz.party_id == Party.id)
-        .where(Makbuz.year == year, Makbuz.month == month, Party.is_active.is_(True))
-        .order_by(tr_order(Party.name))
-    ).scalars().all()
+    rows = (
+        db.session.execute(
+            db.select(Makbuz)
+            .join(Party, Makbuz.party_id == Party.id)
+            .where(Makbuz.year == year, Makbuz.month == month, Party.is_active.is_(True))
+            .order_by(tr_order(Party.name))
+        )
+        .scalars()
+        .all()
+    )
 
     return [
         {
@@ -57,19 +61,23 @@ def _current_send_job() -> dict | None:
 
 def _doctors_without_makbuz(year: int, month: int) -> int:
     """Doctors with work orders in the period but no makbuz generated yet."""
-    with_orders = db.session.execute(
-        db.select(WorkOrder.party_id)
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(
-            extract("year", WorkOrder.work_date) == year,
-            extract("month", WorkOrder.work_date) == month,
-            Party.is_active.is_(True),
+    with_orders = (
+        db.session.execute(
+            db.select(WorkOrder.party_id)
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                extract("year", WorkOrder.work_date) == year,
+                extract("month", WorkOrder.work_date) == month,
+                Party.is_active.is_(True),
+            )
+            .distinct()
         )
-        .distinct()
-    ).scalars().all()
-    with_makbuz = db.session.execute(
-        db.select(Makbuz.party_id).where(Makbuz.year == year, Makbuz.month == month)
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
+    with_makbuz = (
+        db.session.execute(db.select(Makbuz.party_id).where(Makbuz.year == year, Makbuz.month == month)).scalars().all()
+    )
     return len(set(with_orders) - set(with_makbuz))
 
 
@@ -89,19 +97,25 @@ def index():
     candidates = _makbuz_candidates(year, month)
     missing_makbuz_count = _doctors_without_makbuz(year, month)
 
-    send_history = db.session.execute(
-        db.select(MakbuzSendLog).order_by(MakbuzSendLog.id.desc()).limit(25)
-    ).scalars().all()
+    send_history = (
+        db.session.execute(db.select(MakbuzSendLog).order_by(MakbuzSendLog.id.desc()).limit(25)).scalars().all()
+    )
 
     from app.services.search_service import tr_order
 
-    parties_with_phone = db.session.execute(
-        db.select(Party).where(
-            Party.is_active.is_(True),
-            Party.phone.isnot(None),
-            Party.phone != "",
-        ).order_by(tr_order(Party.name))
-    ).scalars().all()
+    parties_with_phone = (
+        db.session.execute(
+            db.select(Party)
+            .where(
+                Party.is_active.is_(True),
+                Party.phone.isnot(None),
+                Party.phone != "",
+            )
+            .order_by(tr_order(Party.name))
+        )
+        .scalars()
+        .all()
+    )
     selected_party_id = request.args.get("message_party_id", type=int)
     selected_recipient = next(
         (party for party in parties_with_phone if party.id == selected_party_id),
@@ -149,9 +163,7 @@ def auto_send_toggle():
     from app.services.scheduler_service import AUTO_SEND_TOGGLE_KEY
 
     enabled = request.form.get("enabled") == "on"
-    row = db.session.execute(
-        db.select(Settings).where(Settings.key == AUTO_SEND_TOGGLE_KEY)
-    ).scalar_one_or_none()
+    row = db.session.execute(db.select(Settings).where(Settings.key == AUTO_SEND_TOGGLE_KEY)).scalar_one_or_none()
     if row is None:
         row = Settings(
             key=AUTO_SEND_TOGGLE_KEY,
@@ -207,6 +219,7 @@ def payment_reminder_toggle():
 @permissions_required("messaging.use")
 def connect():
     from app.services.whatsapp_service import WhatsAppService
+
     phone = request.form.get("phone_number", "").strip()
     result = WhatsAppService.connect(phone_number=phone if phone else None)
     flash(result["message"], "success" if result["success"] else "danger")
@@ -218,6 +231,7 @@ def connect():
 @permissions_required("messaging.use")
 def disconnect():
     from app.services.whatsapp_service import WhatsAppService
+
     result = WhatsAppService.disconnect()
     flash(result["message"], "success" if result["success"] else "danger")
     return redirect(url_for("whatsapp.index"))
@@ -228,6 +242,7 @@ def disconnect():
 @permissions_required("messaging.use")
 def send_message():
     from app.services.whatsapp_service import WhatsAppService
+
     phone = request.form.get("phone_number", "").strip()
     message = request.form.get("message", "").strip()
 

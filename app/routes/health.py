@@ -1,4 +1,5 @@
 """Health / readiness endpoint for load-balancers and monitoring."""
+
 from flask import Blueprint, jsonify
 from sqlalchemy import text
 

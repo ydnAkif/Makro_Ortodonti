@@ -32,9 +32,7 @@ def list_payments():
     if active_tab not in {"pending", "paid", "summary"}:
         active_tab = "pending"
 
-    doctors_query = db.select(Party).where(
-        Party.party_type == PartyType.DENTIST, Party.is_active.is_(True)
-    )
+    doctors_query = db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
     if search:
         from app.services.search_service import tr_contains
 
@@ -54,9 +52,7 @@ def list_payments():
 
     party_payment_query = db.select(PartyPayment)
     if year:
-        party_payment_query = party_payment_query.where(
-            db.extract("year", PartyPayment.payment_date) == year
-        )
+        party_payment_query = party_payment_query.where(db.extract("year", PartyPayment.payment_date) == year)
     all_party_payments = db.session.execute(party_payment_query).scalars().all()
     party_payments_by_party: dict[int, list[PartyPayment]] = {}
     for payment in all_party_payments:
@@ -66,46 +62,62 @@ def list_payments():
     for party in doctors:
         m_list = by_party.get(party.id, [])
         financial_makbuzlar = [m for m in m_list if m.affects_balance]
-        billed = money(sum(
-            (m.grand_total for m in financial_makbuzlar),
-            Decimal("0.00"),
-        ))
+        billed = money(
+            sum(
+                (m.grand_total for m in financial_makbuzlar),
+                Decimal("0.00"),
+            )
+        )
         # Tahsil edilen, kasaya giren gerçek hareket toplamıdır. Bir ödeme
         # hem güncel makbuzu hem de devreden borcu kapatabileceği için bunu
         # makbuz tutarıyla sınırlamayız.
-        paid = money(sum(
-            (
-                sum((entry.amount for entry in m.payment_entries), Decimal("0.00"))
-                if m.payment_entries
-                else (m.paid_amount or Decimal("0.00"))
-                for m in m_list
-            ),
-            Decimal("0.00"),
-        ) + sum(
-            (payment.amount for payment in party_payments_by_party.get(party.id, [])),
-            Decimal("0.00"),
-        ))
+        paid = money(
+            sum(
+                (
+                    sum((entry.amount for entry in m.payment_entries), Decimal("0.00"))
+                    if m.payment_entries
+                    else (m.paid_amount or Decimal("0.00"))
+                    for m in m_list
+                ),
+                Decimal("0.00"),
+            )
+            + sum(
+                (payment.amount for payment in party_payments_by_party.get(party.id, [])),
+                Decimal("0.00"),
+            )
+        )
         prev_bal = party.previous_balance_outstanding
         current_year, current_month = date.today().year, date.today().month
-        prior_makbuzlar_outstanding = money(sum(
-            (m.outstanding_amount for m in financial_makbuzlar if (m.year * 100 + m.month) < (current_year * 100 + current_month)),
-            Decimal("0.00")
-        ))
+        prior_makbuzlar_outstanding = money(
+            sum(
+                (
+                    m.outstanding_amount
+                    for m in financial_makbuzlar
+                    if (m.year * 100 + m.month) < (current_year * 100 + current_month)
+                ),
+                Decimal("0.00"),
+            )
+        )
         carried_over_balance = money(prior_makbuzlar_outstanding + prev_bal)
 
-        outstanding = money(sum(
-            (m.outstanding_amount for m in financial_makbuzlar),
-            Decimal("0.00"),
-        ) + prev_bal)
-        rows.append({
-            "party": party,
-            "billed": billed,
-            "paid": paid,
-            "previous_balance": prev_bal,
-            "carried_over_balance": carried_over_balance,
-            "outstanding": outstanding,
-            "makbuz_count": len(m_list),
-        })
+        outstanding = money(
+            sum(
+                (m.outstanding_amount for m in financial_makbuzlar),
+                Decimal("0.00"),
+            )
+            + prev_bal
+        )
+        rows.append(
+            {
+                "party": party,
+                "billed": billed,
+                "paid": paid,
+                "previous_balance": prev_bal,
+                "carried_over_balance": carried_over_balance,
+                "outstanding": outstanding,
+                "makbuz_count": len(m_list),
+            }
+        )
 
     rows.sort(key=lambda r: r["outstanding"], reverse=True)
 
@@ -117,18 +129,21 @@ def list_payments():
     from app.services.makbuz_account_service import account_statement
 
     pending_makbuzlar = [
-        m for m in all_makbuzlar
-        if m.affects_balance
-        and m.outstanding_amount > 0
-        and m.party_id in visible_party_ids
+        m for m in all_makbuzlar if m.affects_balance and m.outstanding_amount > 0 and m.party_id in visible_party_ids
     ]
     for m in pending_makbuzlar:
         statement = account_statement(m)
         m._effective_outstanding = statement.total_due
-        m._payment_total = money(sum(
-            (entry.amount for entry in m.payment_entries),
-            Decimal("0.00"),
-        )) if m.payment_entries else money(m.paid_amount or Decimal("0.00"))
+        m._payment_total = (
+            money(
+                sum(
+                    (entry.amount for entry in m.payment_entries),
+                    Decimal("0.00"),
+                )
+            )
+            if m.payment_entries
+            else money(m.paid_amount or Decimal("0.00"))
+        )
 
     pending_party_ids = {m.party_id for m in pending_makbuzlar}
     for doctor in doctors:
@@ -139,33 +154,34 @@ def list_payments():
                 statement = account_statement(latest_m)
                 if statement.total_due > 0:
                     latest_m._effective_outstanding = statement.total_due
-                    latest_m._payment_total = money(sum(
-                        (entry.amount for entry in latest_m.payment_entries),
-                        Decimal("0.00"),
-                    )) if latest_m.payment_entries else money(latest_m.paid_amount or Decimal("0.00"))
+                    latest_m._payment_total = (
+                        money(
+                            sum(
+                                (entry.amount for entry in latest_m.payment_entries),
+                                Decimal("0.00"),
+                            )
+                        )
+                        if latest_m.payment_entries
+                        else money(latest_m.paid_amount or Decimal("0.00"))
+                    )
                     pending_makbuzlar.append(latest_m)
                     pending_party_ids.add(doctor.id)
 
     pending_makbuzlar.sort(key=lambda m: (m.year, m.month), reverse=True)
     payment_entries = sorted(
-        (
-            entry for m in all_makbuzlar
-            if m.party_id in visible_party_ids
-            for entry in m.payment_entries
-        ),
+        (entry for m in all_makbuzlar if m.party_id in visible_party_ids for entry in m.payment_entries),
         key=lambda entry: (entry.payment_date, entry.id),
         reverse=True,
     )
     party_payment_entries = sorted(
-        (
-            payment for payment in all_party_payments
-            if payment.party_id in visible_party_ids
-        ),
+        (payment for payment in all_party_payments if payment.party_id in visible_party_ids),
         key=lambda payment: (payment.payment_date, payment.id),
         reverse=True,
     )
 
-    years = sorted({m.year for m in db.session.execute(db.select(Makbuz)).scalars().all()} | {date.today().year}, reverse=True)
+    years = sorted(
+        {m.year for m in db.session.execute(db.select(Makbuz)).scalars().all()} | {date.today().year}, reverse=True
+    )
 
     pending_doctors = [r for r in rows if r["outstanding"] > 0]
     previous_balance_rows = [
@@ -200,6 +216,7 @@ def mark_paid(makbuz_id):
     makbuz = db.session.get(Makbuz, makbuz_id)
     if not makbuz:
         from app.services.makbuz_service import sync_all_missing_makbuzlar
+
         sync_all_missing_makbuzlar()
         makbuz = db.get_or_404(Makbuz, makbuz_id)
     if makbuz.outstanding_amount <= 0:
@@ -242,8 +259,7 @@ def mark_paid(makbuz_id):
 
         if makbuz.outstanding_amount > 0:
             flash(
-                f"Kısmi ödeme kaydedildi: ₺{paid_amount:,.2f}. "
-                f"Kalan bakiye: ₺{makbuz.outstanding_amount:,.2f}",
+                f"Kısmi ödeme kaydedildi: ₺{paid_amount:,.2f}. " f"Kalan bakiye: ₺{makbuz.outstanding_amount:,.2f}",
                 "success",
             )
             return redirect(url_for("payments.list_payments", tab="pending"))
@@ -295,20 +311,21 @@ def pay_previous_balance(party_id):
             flash("Geçerli bir ödeme yöntemi seçin.", "danger")
             return redirect(url_for("payments.pay_previous_balance", party_id=party.id))
 
-        db.session.add(PartyPayment(
-            party=party,
-            payment_date=payment_date,
-            amount=amount,
-            method=method,
-            reference=reference,
-            notes=notes,
-        ))
+        db.session.add(
+            PartyPayment(
+                party=party,
+                payment_date=payment_date,
+                amount=amount,
+                method=method,
+                reference=reference,
+                notes=notes,
+            )
+        )
         db.session.commit()
         remaining = party.previous_balance_outstanding
         if remaining > 0:
             flash(
-                f"Devreden borç tahsilatı kaydedildi: ₺{amount:,.2f}. "
-                f"Kalan: ₺{remaining:,.2f}",
+                f"Devreden borç tahsilatı kaydedildi: ₺{amount:,.2f}. " f"Kalan: ₺{remaining:,.2f}",
                 "success",
             )
         else:

@@ -12,9 +12,7 @@ from werkzeug.serving import make_server
 from app import create_app
 from app.extensions import db
 from app.models.base import Base
-from app.models.models import (
-    ExchangeRate, Patient, PatientTreatment, Party, PartyType, Settings, Treatment, User
-)
+from app.models.models import ExchangeRate, Patient, PatientTreatment, Party, PartyType, Settings, Treatment, User
 
 
 class TestConfig:
@@ -32,9 +30,7 @@ def _reset_whatsapp_state(tmp_path_factory, monkeypatch):
     no session/lock files in the repo's data/ directory."""
     from app.services.whatsapp_service import WhatsAppService
 
-    monkeypatch.setattr(
-        WhatsAppService, "_session_dir", str(tmp_path_factory.mktemp("whatsapp"))
-    )
+    monkeypatch.setattr(WhatsAppService, "_session_dir", str(tmp_path_factory.mktemp("whatsapp")))
     monkeypatch.setattr(WhatsAppService, "_app", None)
     monkeypatch.setattr(WhatsAppService, "_client", None)
     monkeypatch.setattr(WhatsAppService, "_thread", None)
@@ -150,9 +146,7 @@ def app(tmp_path):
             )
         )
 
-        db.session.add(
-            ExchangeRate(rate_date=date.today(), eur_to_try=40.0, source="ecb")
-        )
+        db.session.add(ExchangeRate(rate_date=date.today(), eur_to_try=40.0, source="ecb"))
         db.session.commit()
 
     yield app
@@ -196,18 +190,28 @@ def live_server_url(tmp_path_factory):
     e2e_app = create_app(E2EConfig)
     with e2e_app.app_context():
         Base.metadata.create_all(bind=db.engine)
-        db.session.add(User(
-            username="admin", full_name="E2E Admin", role="admin",
-            password_hash=bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode(),
-        ))
-        db.session.add(Party(
-            party_type=PartyType.DENTIST, name="Dr. E2E Hekim",
-            phone="5551112233",
-        ))
-        db.session.add(Party(
-            party_type=PartyType.DENTIST, name="Dr. Pınar Şahin",
-            phone="5551114455",
-        ))
+        db.session.add(
+            User(
+                username="admin",
+                full_name="E2E Admin",
+                role="admin",
+                password_hash=bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode(),
+            )
+        )
+        db.session.add(
+            Party(
+                party_type=PartyType.DENTIST,
+                name="Dr. E2E Hekim",
+                phone="5551112233",
+            )
+        )
+        db.session.add(
+            Party(
+                party_type=PartyType.DENTIST,
+                name="Dr. Pınar Şahin",
+                phone="5551114455",
+            )
+        )
         db.session.add(Treatment(name="E2E Muayene", category="ana_islemler", price_eur=Decimal("50.00")))
         db.session.add(ExchangeRate(rate_date=date.today(), eur_to_try=Decimal("40.0000"), source="ecb"))
         db.session.add(Settings(key="invoice_prefix", value="MKR"))

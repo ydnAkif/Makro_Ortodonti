@@ -57,33 +57,47 @@ def _build_kdv_doctor_rows(year: int, month: int) -> list[dict]:
     from app.extensions import db
     from app.models.models import Party, PartyType, Makbuz, WorkOrder, money
 
-    doctors = db.session.execute(
-        db.select(Party).where(
-            Party.party_type == PartyType.DENTIST,
-            Party.is_active.is_(True),
-            Party.applies_kdv.is_(True),
-        ).order_by(Party.name)
-    ).scalars().all()
+    doctors = (
+        db.session.execute(
+            db.select(Party)
+            .where(
+                Party.party_type == PartyType.DENTIST,
+                Party.is_active.is_(True),
+                Party.applies_kdv.is_(True),
+            )
+            .order_by(Party.name)
+        )
+        .scalars()
+        .all()
+    )
     if not doctors:
         return []
 
     doctor_ids = [doctor.id for doctor in doctors]
-    summaries = db.session.execute(
-        db.select(Makbuz).where(
-            Makbuz.party_id.in_(doctor_ids),
-            Makbuz.year == year,
-            Makbuz.month == month,
+    summaries = (
+        db.session.execute(
+            db.select(Makbuz).where(
+                Makbuz.party_id.in_(doctor_ids),
+                Makbuz.year == year,
+                Makbuz.month == month,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     summary_by_party = {summary.party_id: summary for summary in summaries}
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder).where(
-            WorkOrder.party_id.in_(doctor_ids),
-            extract("year", WorkOrder.work_date) == year,
-            extract("month", WorkOrder.work_date) == month,
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder).where(
+                WorkOrder.party_id.in_(doctor_ids),
+                extract("year", WorkOrder.work_date) == year,
+                extract("month", WorkOrder.work_date) == month,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     work_orders_by_party: dict[int, list] = {doctor_id: [] for doctor_id in doctor_ids}
     for work_order in work_orders:
         work_orders_by_party[work_order.party_id].append(work_order)
@@ -93,32 +107,40 @@ def _build_kdv_doctor_rows(year: int, month: int) -> list[dict]:
         summary = summary_by_party.get(doctor.id)
         doctor_work_orders = work_orders_by_party[doctor.id]
         subtotal = money(
-            summary.subtotal if summary
+            summary.subtotal
+            if summary
             else sum((work_order.total_price for work_order in doctor_work_orders), Decimal("0.00"))
         )
         vat_rate = VAT_RATE
-        vat_amount = money(summary.vat_amount) if summary and summary.vat_applied else money(subtotal * vat_rate / Decimal("100"))
+        vat_amount = (
+            money(summary.vat_amount)
+            if summary and summary.vat_applied
+            else money(subtotal * vat_rate / Decimal("100"))
+        )
         grand_total = money(subtotal + vat_amount)
         if len(doctor_work_orders) == 0 and (not summary or summary.subtotal <= 0):
             continue
 
-        rows.append({
-            "party_id": doctor.id,
-            "name": doctor.display_name,
-            "tax_id": doctor.tax_id or "-",
-            "work_order_count": len(doctor_work_orders),
-            "net_total": subtotal,
-            "vat_rate": vat_rate,
-            "vat_total": vat_amount,
-            "grand_total": grand_total,
-            "status": "Özet hazır" if summary else ("Özet bekliyor" if doctor_work_orders else "İşlem yok"),
-        })
+        rows.append(
+            {
+                "party_id": doctor.id,
+                "name": doctor.display_name,
+                "tax_id": doctor.tax_id or "-",
+                "work_order_count": len(doctor_work_orders),
+                "net_total": subtotal,
+                "vat_rate": vat_rate,
+                "vat_total": vat_amount,
+                "grand_total": grand_total,
+                "status": "Özet hazır" if summary else ("Özet bekliyor" if doctor_work_orders else "İşlem yok"),
+            }
+        )
     return rows
 
 
 # ---------------------------------------------------------------------------
 # Ana rapor sayfası
 # ---------------------------------------------------------------------------
+
 
 @reports_bp.route("/")
 @login_required
@@ -135,14 +157,20 @@ def index():
     data = fetch_report_data(start_date, end_date)
 
     overview = build_period_overview(
-        start_date, end_date,
-        data["invoices"], data["payments"],
-        data["work_orders"], data["makbuzlar"], data["all_makbuzlar"],
+        start_date,
+        end_date,
+        data["invoices"],
+        data["payments"],
+        data["work_orders"],
+        data["makbuzlar"],
+        data["all_makbuzlar"],
         data.get("receivable_invoices"),
     )
     doctor_summaries = build_doctor_summaries(
-        start_date, end_date,
-        data["work_orders"], data["all_makbuzlar"],
+        start_date,
+        end_date,
+        data["work_orders"],
+        data["all_makbuzlar"],
     )
     aging = build_aging_buckets(end_date, data["all_makbuzlar"], data.get("receivable_invoices"))
     treatment_stats = build_treatment_stats(data["work_orders"])
@@ -191,6 +219,7 @@ def index():
 # Doktor detay raporu
 # ---------------------------------------------------------------------------
 
+
 @reports_bp.route("/doctor/<int:party_id>")
 @login_required
 @permissions_required("reports.view")
@@ -205,9 +234,7 @@ def doctor_detail(party_id: int):
 
     data = fetch_report_data(start_date, end_date)
     detail = build_doctor_detail(party_id, start_date, end_date, data["all_makbuzlar"], data["work_orders"])
-    vat_summary = build_vat_summary([
-        m for m in data["makbuzlar"] if m.party_id == party_id
-    ])
+    vat_summary = build_vat_summary([m for m in data["makbuzlar"] if m.party_id == party_id])
 
     return render_template(
         "reports/doctor_detail.html",
@@ -226,6 +253,7 @@ def doctor_detail(party_id: int):
 # PDF Raporlar
 # ---------------------------------------------------------------------------
 
+
 @reports_bp.route("/pdf/doctor/<int:party_id>")
 @login_required
 @permissions_required("reports.view")
@@ -240,9 +268,7 @@ def doctor_pdf(party_id: int):
 
     data = fetch_report_data(start_date, end_date)
     detail = build_doctor_detail(party_id, start_date, end_date, data["all_makbuzlar"], data["work_orders"])
-    vat_data = build_vat_summary([
-        m for m in data["makbuzlar"] if m.party_id == party_id
-    ])
+    vat_data = build_vat_summary([m for m in data["makbuzlar"] if m.party_id == party_id])
 
     period_lbl = _period_label(start_date, end_date)
     summary_rows = [
@@ -254,16 +280,12 @@ def doctor_pdf(party_id: int):
         ("Açık bakiye (₺)", f"{detail.doctor.outstanding_try:,.2f}"),
         ("Devreden borç (₺)", f"{detail.doctor.previous_debt:,.2f}"),
     ]
-    vat_list = [
-        {"label": v.label, "gross": v.gross, "vat_amount": v.vat_amount, "net": v.net}
-        for v in vat_data
-    ]
-    aging_list = [
-        {"label": b.label, "count": b.count, "amount": b.amount}
-        for b in detail.aging if b.amount > 0
-    ]
+    vat_list = [{"label": v.label, "gross": v.gross, "vat_amount": v.vat_amount, "net": v.net} for v in vat_data]
+    aging_list = [{"label": b.label, "count": b.count, "amount": b.amount} for b in detail.aging if b.amount > 0]
 
-    pdf_bytes = __import__("app.services.reports_pdf_service", fromlist=["generate_doctor_report_pdf"]).generate_doctor_report_pdf(
+    pdf_bytes = __import__(
+        "app.services.reports_pdf_service", fromlist=["generate_doctor_report_pdf"]
+    ).generate_doctor_report_pdf(
         clinic_name=_get_setting("clinic_name", "Makro Ortodonti"),
         clinic_phone=_get_setting("clinic_phone"),
         clinic_email=_get_setting("clinic_email"),
@@ -302,14 +324,20 @@ def period_pdf():
     data = fetch_report_data(start_date, end_date)
 
     overview = build_period_overview(
-        start_date, end_date,
-        data["invoices"], data["payments"],
-        data["work_orders"], data["makbuzlar"], data["all_makbuzlar"],
+        start_date,
+        end_date,
+        data["invoices"],
+        data["payments"],
+        data["work_orders"],
+        data["makbuzlar"],
+        data["all_makbuzlar"],
         data.get("receivable_invoices"),
     )
     doctor_summaries = build_doctor_summaries(
-        start_date, end_date,
-        data["work_orders"], data["all_makbuzlar"],
+        start_date,
+        end_date,
+        data["work_orders"],
+        data["all_makbuzlar"],
     )
     aging = build_aging_buckets(end_date, data["all_makbuzlar"], data.get("receivable_invoices"))
     vat_data = build_vat_summary(data["makbuzlar"])
@@ -335,16 +363,11 @@ def period_pdf():
         }
         for d in doctor_summaries
     ]
-    vat_list = [
-        {"label": v.label, "gross": v.gross, "vat_amount": v.vat_amount, "net": v.net}
-        for v in vat_data
-    ]
-    aging_list = [
-        {"label": b.label, "count": b.count, "amount": b.amount}
-        for b in aging if b.amount > 0
-    ]
+    vat_list = [{"label": v.label, "gross": v.gross, "vat_amount": v.vat_amount, "net": v.net} for v in vat_data]
+    aging_list = [{"label": b.label, "count": b.count, "amount": b.amount} for b in aging if b.amount > 0]
 
     from app.services.reports_pdf_service import generate_period_report_pdf
+
     pdf_bytes = generate_period_report_pdf(
         clinic_name=_get_setting("clinic_name", "Makro Ortodonti"),
         clinic_phone=_get_setting("clinic_phone"),
@@ -401,6 +424,7 @@ def kdv_doctors_pdf():
 
     clinic = get_clinic_identity()
     from app.constants import MONTHS
+
     period_lbl = f"{MONTHS[month - 1][1]} {year}"
 
     pdf_bytes = generate_kdv_doctors_pdf(

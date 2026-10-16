@@ -26,7 +26,7 @@ def test_turkish_font_families_are_loaded(page, live_server_url):
     }""")
 
     assert result["headingFamily"].startswith('"Familjen Grotesk"')
-    assert result["bodyFamily"].startswith('Manrope') or result["bodyFamily"].startswith('"Manrope"')
+    assert result["bodyFamily"].startswith("Manrope") or result["bodyFamily"].startswith('"Manrope"')
     assert result["familjenLoaded"] is True
     assert result["manropeLoaded"] is True
 
@@ -37,7 +37,9 @@ def test_authenticated_shell_has_no_serious_accessibility_violations(authenticat
     page.set_viewport_size(viewport)
     page.reload()
     page.add_script_tag(content=AXE_SOURCE.read_text())
-    result = page.evaluate("async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})")
+    result = page.evaluate(
+        "async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})"
+    )
     serious = [v for v in result["violations"] if v["impact"] in {"serious", "critical"}]
     assert serious == [], json.dumps(serious, ensure_ascii=False, indent=2)
 

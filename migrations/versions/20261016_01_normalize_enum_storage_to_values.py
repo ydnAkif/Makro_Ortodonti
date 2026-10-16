@@ -72,9 +72,7 @@ def _convert(bind, table, column, mapping) -> None:
         return
     for old, new in mapping.items():
         op.execute(
-            sa.text(f'UPDATE "{table}" SET "{column}" = :new WHERE "{column}" = :old').bindparams(
-                new=new, old=old
-            )
+            sa.text(f'UPDATE "{table}" SET "{column}" = :new WHERE "{column}" = :old').bindparams(new=new, old=old)
         )
 
 

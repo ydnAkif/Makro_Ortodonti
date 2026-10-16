@@ -1,4 +1,5 @@
 """Legacy /patients routes — kept as redirects for bookmark compatibility."""
+
 from flask import Blueprint, redirect, url_for
 from flask_login import login_required
 from app.extensions import db
@@ -17,4 +18,3 @@ def catch_all(path):
         if patient and patient.party_id:
             return redirect(url_for("parties.detail_party", party_id=patient.party_id))
     return redirect(url_for("parties.list_parties"))
-

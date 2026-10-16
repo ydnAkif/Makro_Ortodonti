@@ -59,9 +59,7 @@ class PdfQueue:
             cls._queue.append((job_id, fn, args, kwargs))
             cls._cleanup_old_jobs()
             if cls._worker_thread is None or not cls._worker_thread.is_alive():
-                cls._worker_thread = threading.Thread(
-                    target=cls._worker, daemon=True, name="pdf-queue-worker"
-                )
+                cls._worker_thread = threading.Thread(target=cls._worker, daemon=True, name="pdf-queue-worker")
                 cls._worker_thread.start()
         logger.info("PDF kuyruğuna iş eklendi: %s", job_id)
         return job_id
@@ -111,8 +109,7 @@ class PdfQueue:
         """Tamamlanmış eski job'ları temizle (bellek sızıntısı önleme)."""
         now = time.monotonic()
         stale = [
-            jid for jid, j in cls._jobs.items()
-            if j.status in ("completed", "failed") and (now - j.created_at) > 600
+            jid for jid, j in cls._jobs.items() if j.status in ("completed", "failed") and (now - j.created_at) > 600
         ]
         for jid in stale:
             del cls._jobs[jid]

@@ -19,7 +19,6 @@ from app.services.validation_service import (
 
 
 class PartyService:
-
     @staticmethod
     def is_period_locked(party_id: int, year: int, month: int) -> bool:
         """Tahsilat hareketi bulunan dönemler finansal tutarlılık için kilitlidir."""
@@ -107,10 +106,9 @@ class PartyService:
 
         db.session.flush()
         if party.applies_kdv != old_applies_kdv:
-            makbuzlar = db.session.execute(
-                db.select(Makbuz).where(Makbuz.party_id == party.id)
-            ).scalars().all()
+            makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id)).scalars().all()
             from app.services.makbuz_service import generate_makbuz
+
             for m in makbuzlar:
                 generate_makbuz(
                     party.id,
@@ -173,6 +171,7 @@ class PartyService:
         db.session.flush()
 
         from app.services.makbuz_service import generate_makbuz
+
         party = cls.get_party_or_404(party_id)
         generate_makbuz(
             party_id,
@@ -198,7 +197,9 @@ class PartyService:
             if cls.is_period_locked(party_id, work_date.year, work_date.month):
                 raise PermissionError("Hedef dönemde tahsilat hareketi bulunduğu için iş emri bu tarihe taşınamaz.")
         if cls.is_period_locked(party_id, wo.work_date.year, wo.work_date.month):
-            raise PermissionError("Bu dönemde tahsilat hareketi bulunduğu için iş emri düzenlenemez. Önce tahsilat kaydını geri alın.")
+            raise PermissionError(
+                "Bu dönemde tahsilat hareketi bulunduğu için iş emri düzenlenemez. Önce tahsilat kaydını geri alın."
+            )
 
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
 
@@ -225,7 +226,9 @@ class PartyService:
     def delete_work_order(cls, party_id: int, wo_id: int) -> bool:
         wo = cls.get_work_order_or_404(party_id, wo_id)
         if cls.is_period_locked(party_id, wo.work_date.year, wo.work_date.month):
-            raise PermissionError("Bu dönemde tahsilat hareketi bulunduğu için iş emri silinemez. Önce tahsilat kaydını geri alın.")
+            raise PermissionError(
+                "Bu dönemde tahsilat hareketi bulunduğu için iş emri silinemez. Önce tahsilat kaydını geri alın."
+            )
 
         year, month = wo.work_date.year, wo.work_date.month
         db.session.delete(wo)

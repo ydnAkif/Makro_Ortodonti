@@ -14,6 +14,7 @@ access_logger = logging.getLogger("makro.access")
 def init_observability(app: Flask) -> None:
     if app.config.get("SENTRY_DSN"):
         import sentry_sdk
+
         sentry_sdk.init(
             dsn=app.config["SENTRY_DSN"],
             send_default_pii=False,
@@ -43,10 +44,18 @@ def init_observability(app: Flask) -> None:
         if request.is_secure or app.config.get("FORCE_HSTS"):
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         elapsed_ms = round((time.monotonic() - started_at) * 1000, 2)
-        access_logger.info(json.dumps({
-            "event": "http_request", "request_id": request_id,
-            "method": request.method, "path": request.path,
-            "status": response.status_code, "duration_ms": elapsed_ms,
-            "remote_addr": request.remote_addr,
-        }, ensure_ascii=False))
+        access_logger.info(
+            json.dumps(
+                {
+                    "event": "http_request",
+                    "request_id": request_id,
+                    "method": request.method,
+                    "path": request.path,
+                    "status": response.status_code,
+                    "duration_ms": elapsed_ms,
+                    "remote_addr": request.remote_addr,
+                },
+                ensure_ascii=False,
+            )
+        )
         return response

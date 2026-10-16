@@ -22,12 +22,15 @@ parties_bp = Blueprint("parties", __name__)
 
 
 def _get_treatments_by_category(category):
-
-    treatments = db.session.execute(
-        db.select(Treatment)
-        .where(Treatment.category == category, Treatment.is_active.is_(True))
-        .order_by(tr_order(Treatment.name))
-    ).scalars().all()
+    treatments = (
+        db.session.execute(
+            db.select(Treatment)
+            .where(Treatment.category == category, Treatment.is_active.is_(True))
+            .order_by(tr_order(Treatment.name))
+        )
+        .scalars()
+        .all()
+    )
     return [{"id": t.id, "name": t.name, "price": float(t.price_eur), "currency": t.currency} for t in treatments]
 
 
@@ -57,23 +60,21 @@ def list_parties():
                 tr_contains(Party.name, search),
                 tr_contains(Party.tax_id, search),
                 tr_contains(Party.email, search),
-                db.func.replace(db.func.replace(Party.phone, " ", ""), "-", "").ilike(
-                    f"%{phone_digits}%"
-                ),
+                db.func.replace(db.func.replace(Party.phone, " ", ""), "-", "").ilike(f"%{phone_digits}%"),
             )
         )
 
     query = query.order_by(tr_order(Party.name))
-    pagination = db.paginate(query, page=max(request.args.get("page", 1, type=int), 1), per_page=25, max_per_page=100, error_out=False)
+    pagination = db.paginate(
+        query, page=max(request.args.get("page", 1, type=int), 1), per_page=25, max_per_page=100, error_out=False
+    )
     parties = pagination.items
 
     page_party_ids = [p.id for p in parties]
     kasa_by_party: dict[int, dict] = {}
 
     if page_party_ids:
-        all_makbuzlar = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id.in_(page_party_ids))
-        ).scalars().all()
+        all_makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id.in_(page_party_ids))).scalars().all()
 
         makbuzlar_by_party: dict[int, list[Makbuz]] = {}
         for m in all_makbuzlar:
@@ -86,23 +87,27 @@ def list_parties():
             # Açık bakiye gerçek açık dönemlerden hesaplanır. Tahsilatı toplam
             # iş hacminden çıkarmak, devreden borca ayrılan fazla ödemeyi ikinci
             # kez düşürüp negatif bakiye üretiyordu.
-            total_balance = money(sum(
-                (m.outstanding_amount for m in financial_makbuzlar),
-                Decimal("0.00"),
-            ) + prev_bal)
+            total_balance = money(
+                sum(
+                    (m.outstanding_amount for m in financial_makbuzlar),
+                    Decimal("0.00"),
+                )
+                + prev_bal
+            )
 
             current_m = next((m for m in party_makbuzlar if m.year == today.year and m.month == today.month), None)
 
             kasa_by_party[p.id] = {
                 "work_total": money(current_m.grand_total) if current_m else Decimal("0.00"),
                 "vat_total": (money(current_m.vat_amount) if current_m.vat_applied else None) if current_m else None,
-                "payment_total": money(sum(
-                    (entry.amount for entry in current_m.payment_entries),
-                    Decimal("0.00"),
-                )) if current_m and current_m.payment_entries else (
-                    money(current_m.paid_amount or Decimal("0.00"))
-                    if current_m else Decimal("0.00")
-                ),
+                "payment_total": money(
+                    sum(
+                        (entry.amount for entry in current_m.payment_entries),
+                        Decimal("0.00"),
+                    )
+                )
+                if current_m and current_m.payment_entries
+                else (money(current_m.paid_amount or Decimal("0.00")) if current_m else Decimal("0.00")),
                 "balance": total_balance,
             }
     else:
@@ -115,9 +120,12 @@ def list_parties():
             }
 
     # System-wide overall metrics for top summary cards
-    total_doctors_count = db.session.scalar(
-        db.select(db.func.count(Party.id)).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
-    ) or 0
+    total_doctors_count = (
+        db.session.scalar(
+            db.select(db.func.count(Party.id)).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
+        )
+        or 0
+    )
 
     current_month_start = date(today.year, today.month, 1)
     next_month_start = date(today.year + (today.month == 12), today.month % 12 + 1, 1)
@@ -152,29 +160,35 @@ def list_parties():
 
     current_month_work_total = money(current_month_makbuz_sum + current_month_wo_without_makbuz_sum)
 
-    all_active_parties = db.session.execute(
-        db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
-    ).scalars().all()
+    all_active_parties = (
+        db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True)))
+        .scalars()
+        .all()
+    )
     all_party_ids = [p.id for p in all_active_parties]
-    sum_prev_balances = money(sum(
-        (p.previous_balance_outstanding for p in all_active_parties),
-        Decimal("0.00"),
-    ))
+    sum_prev_balances = money(
+        sum(
+            (p.previous_balance_outstanding for p in all_active_parties),
+            Decimal("0.00"),
+        )
+    )
 
     if all_party_ids:
-        active_summaries = db.session.execute(
-            db.select(Makbuz).where(
-                Makbuz.party_id.in_(all_party_ids),
+        active_summaries = (
+            db.session.execute(
+                db.select(Makbuz).where(
+                    Makbuz.party_id.in_(all_party_ids),
+                )
             )
-        ).scalars().all()
-        total_summary_outstanding = money(sum(
-            (
-                summary.outstanding_amount
-                for summary in active_summaries
-                if summary.affects_balance
-            ),
-            Decimal("0.00"),
-        ))
+            .scalars()
+            .all()
+        )
+        total_summary_outstanding = money(
+            sum(
+                (summary.outstanding_amount for summary in active_summaries if summary.affects_balance),
+                Decimal("0.00"),
+            )
+        )
     else:
         total_summary_outstanding = Decimal("0.00")
 
@@ -185,11 +199,7 @@ def list_parties():
     kasa_page_total_balance = money(sum((row["balance"] for row in kasa_by_party.values()), Decimal("0.00")))
 
     # Canlı arama yalnızca sonuç tablosunu ister; sayfa yeniden yüklenmez.
-    template = (
-        "parties/_results.html"
-        if request.args.get("partial") == "1"
-        else "parties/list.html"
-    )
+    template = "parties/_results.html" if request.args.get("partial") == "1" else "parties/list.html"
     return render_template(
         template,
         parties=parties,
@@ -228,11 +238,7 @@ def _resolve_work_order_query(request_args):
     next_nav_month = 1 if month == 12 else month + 1
     next_nav_year = year + 1 if month == 12 else year
 
-    query = (
-        db.select(WorkOrder)
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(Party.is_active.is_(True))
-    )
+    query = db.select(WorkOrder).join(Party, WorkOrder.party_id == Party.id).where(Party.is_active.is_(True))
 
     if view == "all":
         period_label = "Tüm Zamanlar"
@@ -266,17 +272,17 @@ def _resolve_work_order_query(request_args):
         )
 
     if search:
-        query = query.where(db.or_(
-            tr_contains(Party.name, search),
-            tr_contains(WorkOrder.patient_name, search),
-            tr_contains(WorkOrder.apparatus_type, search),
-            tr_contains(WorkOrder.extra_addons, search),
-            tr_contains(WorkOrder.notes, search),
-        ))
+        query = query.where(
+            db.or_(
+                tr_contains(Party.name, search),
+                tr_contains(WorkOrder.patient_name, search),
+                tr_contains(WorkOrder.apparatus_type, search),
+                tr_contains(WorkOrder.extra_addons, search),
+                tr_contains(WorkOrder.notes, search),
+            )
+        )
 
-    work_orders = db.session.execute(
-        query.order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
-    ).scalars().all()
+    work_orders = db.session.execute(query.order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())).scalars().all()
 
     return {
         "work_orders": work_orders,
@@ -361,15 +367,19 @@ def export_party_summary_pdf(party_id):
         period_end = date(year + (month == 12), month % 12 + 1, 1)
         period_label = f"{party.display_name} · {MONTHS[month - 1][1]} {year}"
 
-    work_orders = db.session.execute(
-        db.select(WorkOrder)
-        .where(
-            WorkOrder.party_id == party.id,
-            WorkOrder.work_date >= period_start,
-            WorkOrder.work_date < period_end,
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == party.id,
+                WorkOrder.work_date >= period_start,
+                WorkOrder.work_date < period_end,
+            )
+            .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
         )
-        .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
 
     clinic = get_clinic_identity()
 
@@ -459,12 +469,16 @@ def import_parties():
 
                 # Yalnızca isimle eşleştir (Türkçe duyarlı): aynı telefonu paylaşan
                 # farklı isimli kayıtlar (ör. iki şubeli klinik) ayrı satır kalmalı.
-                existing = db.session.execute(
-                    db.select(Party).where(
-                        Party.party_type == PartyType.DENTIST,
-                        tr_equals(Party.name, name),
+                existing = (
+                    db.session.execute(
+                        db.select(Party).where(
+                            Party.party_type == PartyType.DENTIST,
+                            tr_equals(Party.name, name),
+                        )
                     )
-                ).scalars().first()
+                    .scalars()
+                    .first()
+                )
 
                 if existing:
                     existing.name = name
@@ -476,11 +490,18 @@ def import_parties():
                     existing.is_active = True
                     updated += 1
                 else:
-                    db.session.add(Party(
-                        party_type=PartyType.DENTIST, name=name, phone=phone,
-                        email=email, address=address, tax_id=tax_id, notes=notes,
-                        is_active=True,
-                    ))
+                    db.session.add(
+                        Party(
+                            party_type=PartyType.DENTIST,
+                            name=name,
+                            phone=phone,
+                            email=email,
+                            address=address,
+                            tax_id=tax_id,
+                            notes=notes,
+                            is_active=True,
+                        )
+                    )
                     added += 1
 
             db.session.commit()
@@ -490,8 +511,11 @@ def import_parties():
         except (KeyError, IndexError, ValueError, OSError, BadZipFile) as exc:
             db.session.rollback()
             logger.warning("Hekim içe aktarma: dosya okunamadı: %s", exc)
-            flash("Dosya okunamadı. Geçerli bir .xlsx dosyası olduğundan ve beklenen sütun düzenine "
-                  "sahip olduğundan emin olun.", "danger")
+            flash(
+                "Dosya okunamadı. Geçerli bir .xlsx dosyası olduğundan ve beklenen sütun düzenine "
+                "sahip olduğundan emin olun.",
+                "danger",
+            )
             return redirect(url_for("parties.import_parties"))
         except Exception:
             db.session.rollback()
@@ -514,24 +538,32 @@ def detail_party(party_id):
 
     if view == "all":
         month = None
-        period_work_orders = db.session.execute(
-            db.select(WorkOrder)
-            .where(WorkOrder.party_id == party_id)
-            .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
-        ).scalars().all()
+        period_work_orders = (
+            db.session.execute(
+                db.select(WorkOrder)
+                .where(WorkOrder.party_id == party_id)
+                .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
+            )
+            .scalars()
+            .all()
+        )
     elif view == "year":
         month = None
         period_start = date(year, 1, 1)
         period_end = date(year + 1, 1, 1)
-        period_work_orders = db.session.execute(
-            db.select(WorkOrder)
-            .where(
-                WorkOrder.party_id == party_id,
-                WorkOrder.work_date >= period_start,
-                WorkOrder.work_date < period_end,
+        period_work_orders = (
+            db.session.execute(
+                db.select(WorkOrder)
+                .where(
+                    WorkOrder.party_id == party_id,
+                    WorkOrder.work_date >= period_start,
+                    WorkOrder.work_date < period_end,
+                )
+                .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
             )
-            .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     else:
         view = "month"
         month = request.args.get("month", today.month, type=int)
@@ -541,24 +573,40 @@ def detail_party(party_id):
             year, month = today.year, today.month
             period_start = date(year, month, 1)
         period_end = date(year + (month == 12), month % 12 + 1, 1)
-        period_work_orders = db.session.execute(
-            db.select(WorkOrder)
-            .where(
-                WorkOrder.party_id == party_id,
-                WorkOrder.work_date >= period_start,
-                WorkOrder.work_date < period_end,
+        period_work_orders = (
+            db.session.execute(
+                db.select(WorkOrder)
+                .where(
+                    WorkOrder.party_id == party_id,
+                    WorkOrder.work_date >= period_start,
+                    WorkOrder.work_date < period_end,
+                )
+                .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
             )
-            .order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
     search = request.args.get("search", "").strip()
     if search:
         folded_search = tr_fold(search)
         work_orders = [
-            wo for wo in period_work_orders
-            if folded_search in tr_fold(" ".join(filter(None, [
-                wo.patient_name, wo.apparatus_type, wo.extra_addons, wo.notes,
-            ])))
+            wo
+            for wo in period_work_orders
+            if folded_search
+            in tr_fold(
+                " ".join(
+                    filter(
+                        None,
+                        [
+                            wo.patient_name,
+                            wo.apparatus_type,
+                            wo.extra_addons,
+                            wo.notes,
+                        ],
+                    )
+                )
+            )
         ]
     else:
         work_orders = period_work_orders
@@ -581,24 +629,29 @@ def detail_party(party_id):
 
     year_start = date(year, 1, 1)
     year_end = date(year + 1, 1, 1)
-    year_work_orders = db.session.execute(
-        db.select(WorkOrder)
-        .where(
-            WorkOrder.party_id == party_id,
-            WorkOrder.work_date >= year_start,
-            WorkOrder.work_date < year_end,
+    year_work_orders = (
+        db.session.execute(
+            db.select(WorkOrder).where(
+                WorkOrder.party_id == party_id,
+                WorkOrder.work_date >= year_start,
+                WorkOrder.work_date < year_end,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     year_total_apparatus = sum((wo.apparatus_price for wo in year_work_orders), Decimal("0.00"))
     year_total_extra = sum((wo.extra_price for wo in year_work_orders), Decimal("0.00"))
     year_total_overall = sum((wo.total_price for wo in year_work_orders), Decimal("0.00"))
     year_work_order_count = len(year_work_orders)
 
     monthly_totals = _compute_monthly_totals(party_id, year, year_work_orders)
-    year_total_vat = money(sum(
-        (month_total["vat"] for month_total in monthly_totals),
-        Decimal("0.00"),
-    ))
+    year_total_vat = money(
+        sum(
+            (month_total["vat"] for month_total in monthly_totals),
+            Decimal("0.00"),
+        )
+    )
     year_total_with_vat = money(year_total_overall + year_total_vat)
 
     previous_periods_debt = _compute_previous_debt(party_id, year, month, view)
@@ -668,22 +721,24 @@ def detail_party(party_id):
                 Makbuz.STATUS_SENT: "Gönderildi",
                 Makbuz.STATUS_PAID: "Ödendi",
             }.get(period_makbuz.status, period_makbuz.status)
-            if period_makbuz else None
+            if period_makbuz
+            else None
         ),
     )
 
 
 def _get_party_outstanding(party: Party) -> Decimal:
     """Doktorun devreden borç ve ödenmemiş makbuzlarının toplam açık bakiyesini hesapla."""
-    makbuzlar = db.session.execute(
-        db.select(Makbuz).where(Makbuz.party_id == party.id)
-    ).scalars().all()
+    makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id)).scalars().all()
 
     prev_bal = party.previous_balance_outstanding
-    return money(sum(
-        (m.outstanding_amount for m in makbuzlar if m.affects_balance),
-        Decimal("0.00"),
-    ) + prev_bal)
+    return money(
+        sum(
+            (m.outstanding_amount for m in makbuzlar if m.affects_balance),
+            Decimal("0.00"),
+        )
+        + prev_bal
+    )
 
 
 def _compute_monthly_totals(party_id: int, year: int, year_work_orders: list) -> list[dict]:
@@ -699,15 +754,17 @@ def _compute_monthly_totals(party_id: int, year: int, year_work_orders: list) ->
                 Makbuz.month == m,
             )
         ).scalar_one_or_none()
-        monthly_totals.append({
-            "month_number": m,
-            "month_name": MONTHS[m - 1][1],
-            "count": len(month_wos),
-            "total": month_total,
-            "vat": month_makbuz.vat_amount if month_makbuz else Decimal("0.00"),
-            "grand_total": (month_total + month_makbuz.vat_amount) if month_makbuz else month_total,
-            "makbuz_status": month_makbuz.status if month_makbuz else None,
-        })
+        monthly_totals.append(
+            {
+                "month_number": m,
+                "month_name": MONTHS[m - 1][1],
+                "count": len(month_wos),
+                "total": month_total,
+                "vat": month_makbuz.vat_amount if month_makbuz else Decimal("0.00"),
+                "grand_total": (month_total + month_makbuz.vat_amount) if month_makbuz else month_total,
+                "makbuz_status": month_makbuz.status if month_makbuz else None,
+            }
+        )
     return monthly_totals
 
 
@@ -715,19 +772,27 @@ def _compute_previous_debt(party_id: int, year: int, month: int | None, view: st
     """Bir önceki dönemlere ait ödenmemiş makbuz toplamını hesapla."""
     previous_periods_debt = Decimal("0.00")
     if view == "month" and month is not None:
-        prev_makbuzlar = db.session.execute(
-            db.select(Makbuz).where(
-                Makbuz.party_id == party_id,
-                (Makbuz.year * 100 + Makbuz.month) < (year * 100 + month),
+        prev_makbuzlar = (
+            db.session.execute(
+                db.select(Makbuz).where(
+                    Makbuz.party_id == party_id,
+                    (Makbuz.year * 100 + Makbuz.month) < (year * 100 + month),
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     else:
-        prev_makbuzlar = db.session.execute(
-            db.select(Makbuz).where(
-                Makbuz.party_id == party_id,
-                Makbuz.year < year,
+        prev_makbuzlar = (
+            db.session.execute(
+                db.select(Makbuz).where(
+                    Makbuz.party_id == party_id,
+                    Makbuz.year < year,
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     for m in prev_makbuzlar:
         if m.affects_balance and m.outstanding_amount > 0:
             previous_periods_debt += m.outstanding_amount
@@ -745,7 +810,10 @@ def edit_party(party_id):
         if not new_is_active and party.is_active:
             outstanding = _get_party_outstanding(party)
             if outstanding > Decimal("0.00"):
-                flash(f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan pasife alınamaz.", "danger")
+                flash(
+                    f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan pasife alınamaz.",
+                    "danger",
+                )
                 return redirect(url_for("parties.edit_party", party_id=party.id))
 
         party.name = normalize_display_name(request.form.get("name", ""))
@@ -772,7 +840,10 @@ def delete_party(party_id):
     party = db.get_or_404(Party, party_id)
     outstanding = _get_party_outstanding(party)
     if outstanding > Decimal("0.00"):
-        flash(f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan doktor silinemez veya pasifleştirilemez.", "danger")
+        flash(
+            f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan doktor silinemez veya pasifleştirilemez.",
+            "danger",
+        )
         return redirect(url_for("parties.detail_party", party_id=party.id))
 
     party.is_active = False
@@ -791,10 +862,14 @@ def add_work_order(party_id):
         try:
             wo = PartyService.create_work_order(party_id, request.form)
             flash("İş emri başarıyla eklendi.", "success")
-            return redirect(url_for(
-                "parties.detail_party", party_id=party.id,
-                year=wo.work_date.year, month=wo.work_date.month,
-            ))
+            return redirect(
+                url_for(
+                    "parties.detail_party",
+                    party_id=party.id,
+                    year=wo.work_date.year,
+                    month=wo.work_date.month,
+                )
+            )
         except ValueError as exc:
             flash(str(exc), "danger")
             return redirect(url_for("parties.add_work_order", party_id=party.id))
@@ -829,25 +904,34 @@ def edit_work_order(party_id, wo_id):
             if request.form.get("return_to") == "work_orders":
                 view = request.form.get("return_view", "day")
                 if view == "month":
-                    return redirect(url_for(
-                        "parties.list_work_orders", view="month",
+                    return redirect(
+                        url_for(
+                            "parties.list_work_orders",
+                            view="month",
+                            year=request.form.get("return_year", type=int),
+                            month=request.form.get("return_month", type=int),
+                            search=request.form.get("return_search", ""),
+                        )
+                    )
+                return redirect(
+                    url_for(
+                        "parties.list_work_orders",
+                        view="day",
+                        date=request.form.get("return_date", ""),
+                        search=request.form.get("return_search", ""),
+                    )
+                )
+            if request.form.get("return_to") == "party_detail":
+                return redirect(
+                    url_for(
+                        "parties.detail_party",
+                        party_id=party.id,
+                        view=request.form.get("return_view", "month"),
                         year=request.form.get("return_year", type=int),
                         month=request.form.get("return_month", type=int),
                         search=request.form.get("return_search", ""),
-                    ))
-                return redirect(url_for(
-                    "parties.list_work_orders", view="day",
-                    date=request.form.get("return_date", ""),
-                    search=request.form.get("return_search", ""),
-                ))
-            if request.form.get("return_to") == "party_detail":
-                return redirect(url_for(
-                    "parties.detail_party", party_id=party.id,
-                    view=request.form.get("return_view", "month"),
-                    year=request.form.get("return_year", type=int),
-                    month=request.form.get("return_month", type=int),
-                    search=request.form.get("return_search", ""),
-                ))
+                    )
+                )
             return redirect(url_for("parties.detail_party", party_id=party.id))
         except ValueError as exc:
             flash(str(exc), "danger")
@@ -881,15 +965,21 @@ def delete_work_order(party_id, wo_id):
     if request.form.get("return_to") == "work_orders":
         view = request.form.get("return_view", "day")
         if view == "month":
-            return redirect(url_for(
-                "parties.list_work_orders", view="month",
-                year=request.form.get("return_year", type=int),
-                month=request.form.get("return_month", type=int),
+            return redirect(
+                url_for(
+                    "parties.list_work_orders",
+                    view="month",
+                    year=request.form.get("return_year", type=int),
+                    month=request.form.get("return_month", type=int),
+                    search=request.form.get("return_search", ""),
+                )
+            )
+        return redirect(
+            url_for(
+                "parties.list_work_orders",
+                view="day",
+                date=request.form.get("return_date", ""),
                 search=request.form.get("return_search", ""),
-            ))
-        return redirect(url_for(
-            "parties.list_work_orders", view="day",
-            date=request.form.get("return_date", ""),
-            search=request.form.get("return_search", ""),
-        ))
+            )
+        )
     return redirect(url_for("parties.detail_party", party_id=party_id))

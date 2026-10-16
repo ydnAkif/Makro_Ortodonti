@@ -71,8 +71,7 @@ def test_can_add_work_order_after_summary_is_sent(client, app):
     with app.app_context():
         count = db.session.execute(
             db.select(db.func.count(WorkOrder.id)).where(
-                WorkOrder.party_id == party_id,
-                WorkOrder.work_date == date(2026, 6, 15)
+                WorkOrder.party_id == party_id, WorkOrder.work_date == date(2026, 6, 15)
             )
         ).scalar()
         assert count == 1
@@ -109,9 +108,7 @@ def test_can_edit_work_order_after_summary_is_sent(client, app):
         wo = db.session.get(WorkOrder, wo_id)
         assert wo.patient_name == "Updated Name"
         assert wo.apparatus_price == Decimal("2000.00")
-        summary = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        summary = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one()
         assert summary.status == Makbuz.STATUS_DRAFT
         assert summary.subtotal == Decimal("2000.00")
 
@@ -214,8 +211,6 @@ def test_can_delete_work_order_after_summary_is_sent(client, app):
     assert response.status_code == 200
     with app.app_context():
         assert db.session.get(WorkOrder, wo_id) is None
-        summary = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == party_id)
-        ).scalar_one()
+        summary = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalar_one()
         assert summary.status == Makbuz.STATUS_DRAFT
         assert summary.subtotal == Decimal("0.00")
