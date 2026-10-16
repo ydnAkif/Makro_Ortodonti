@@ -17,6 +17,8 @@ jobs:
           cache: "pip"
       - run: pip install -r requirements-dev.txt
       - run: ruff check app/ tests/ migrations/ run.py
+      - run: ruff format --check app/ tests/ migrations/ run.py
+      - run: mypy app
 
   test:
     runs-on: ubuntu-latest

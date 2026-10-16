@@ -1,10 +1,16 @@
 # Makro Ortodonti — Yapılacaklar (TODO) ve Yol Haritası
 
-> **Sürüm**: v3.1.0
-> **Mimari Seviye**: A+ (95+)  
-> **Test Durumu**: Pytest birim ve entegrasyon paketiyle doğrulanır | %90+ Coverage hedefi (554+ test)
+> **Sürüm**: v3.1.1
+> **Test Durumu**: Pytest birim ve entegrasyon paketiyle doğrulanır | %90+ Coverage bariyeri (560+ test) | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
 
 ---
+
+## ✅ v3.1.1 Sürümünde Tamamlananlar (Toparlama)
+
+- [x] **Yedekleme Güvenliği**: Yedekler `PRAGMA integrity_check` ile doğrulanır (bozuk yedek silinir, eski sağlamlar korunur), tek dosya olarak yazılır. `flask db-tools backup` CLI komutu eklendi (cron/launchd ile uygulama kapalıyken de çalışır).
+- [x] **Depo Hijyeni**: `data/makroortodonti.db`, `__pycache__` ve `.pyc` dosyaları git takibinden çıkarıldı; `.gitignore` `data/backups/` ve `data/*.backup*` dosyalarını kapsar.
+- [x] **Kalite Bariyerleri**: `mypy app` 24 hatadan 0 hataya indi; tüm kod `ruff format` ile biçimlendi; CI'a `ruff format --check` ve `mypy app` adımları eklendi.
+- [x] **Temizlik**: Ölü `app/models/invoice_service.py` shim'i ve var olmayan modüllere işaret eden `TYPE_CHECKING` importları kaldırıldı; `__version__` README ile hizalandı.
 
 ## ✅ v3.1.1 Sürümünde Tamamlananlar (bakım)
 
@@ -71,12 +77,19 @@
 
 ## 🚀 Gelecek Yol Haritası (v2.0 Planları)
 
-### 🔐 1. Detaylı Kullanıcı & Rol Yetkilendirme Sistemi (Staff Role Restrictions)
-- [ ] **Admin ve Kullanıcı (Staff) Rol Kısıtlamaları**:
-  - Şu anda Admin tüm yetkilere (`*`) sahip olup sınırsız işlem yapabilmektedir.
-  - İleride eklenecek `staff` (sekreter/muhasebeci) rolü için:
-    - Manuel ödeme hareketi silme ve geçmiş aylık hesap özeti iptali yetkileri sınırlandırılacak.
-    - Sadece onaylı süreçlerde kayıt girebilme imkanı sunulacak.
+### 🧹 0. Teknik Borç (Öncelikli)
+- [ ] **Eski EUR Fatura Modelinin Kaldırılması**:
+  - `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ve `invoice_service.py` v3 öncesi tasarıma aittir; üretim verisinde 0 kayıt vardır ve kullanıcı rotası yoktur.
+  - Hâlâ şunlar tarafından kullanılırlar: `reports_service.fetch_report_data`, `settings` (veri sıfırlama), `seeds.py`, `/patients/*` yönlendirmesi, `tests/conftest.py` fixture'ları ve çok sayıda test.
+  - Plan: raporları yalnızca `Makbuz`/`WorkOrder` verisine bağla → modelleri ve servisi sil → tabloları düşüren migration yaz → testleri sadeleştir.
+- [ ] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**:
+  - `data/makroortodonti.db` (gerçek hekim adları/telefonları) git geçmişinde 4 commit'te kalmıştır; dosya artık izlenmiyor ama eski commit'ler duruyor. Depo public olduğundan geçmiş yeniden yazılmalı (`git filter-repo`) ve force-push yapılmalıdır.
+- [ ] **Düşük Kapsamalı Modüller**: `cli.py` (%63), `backup_service.py` (%77), `base_pdf.py` (%73), `bulk_message_queue.py` (%78), `makbuz_send_queue.py` (%85), `reports_service.py` / `reports_pdf_service.py` (%86).
+- [ ] **Bağımlılık Güncellemesi**: `ruff`, `mypy`, `pytest` sürümleri eski (`requirements-dev.txt`).
+
+### 🔐 1. Rol Yetkilendirme Sistemi
+- [x] **Admin / Staff ayrımı**: `app/authz.py` ile merkezi yetki matrisi; ödeme hareketi silme, ödendi işaretini geri alma, hekim silme ve tüm ayarlar yalnızca admin'e açıktır.
+- [ ] **Staff için ince ayar**: Gerekirse staff rolüne kısıtlı geri alma/iptal yetkileri tanımlanacak ve audit ekranında rol bazlı filtre eklenecek.
 
 ### 🎨 1. Arayüz ve Kullanıcı Deneyimi (UI/UX)
 - [ ] **Diğer Listelerde Mobil Kart Dönüşümü**:
@@ -100,5 +113,5 @@
 ### 📱 3. Müşteri Portalı ve Bildirimler (Customer Portal & Reminders)
 - [ ] **Diş Hekimi Müşteri Portalı (Dentist Self-Service)**:
   - Diş hekimlerinin kendi kullanıcı hesaplarıyla sisteme girip iş emirlerini ve aylık hesap özetlerini izleyebilecekleri müşteri portalı eklenecek.
-- [ ] **Otomatik Ödeme Hatırlatıcı Cron Job**:
-  - Vadesi geçen alacaklar için periyodik otomatik WhatsApp / SMS hatırlatma altyapısı kurulacak.
+- [x] **Otomatik Ödeme Hatırlatıcı**: Günlük 10:00'da (ayar açıksa) 15+ gündür ödenmemiş `sent` özetler için WhatsApp hatırlatması gönderilir; aynı özet için 7 gün bekleme süresi uygulanır.
+- [ ] **SMS Hatırlatma**: WhatsApp dışı kanal (yalnızca ihtiyaç olursa).

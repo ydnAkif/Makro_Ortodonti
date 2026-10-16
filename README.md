@@ -1,10 +1,19 @@
-# Makro Ortodonti (v3.1.0) 🌟
+# Makro Ortodonti (v3.1.1) 🌟
 
 [![Python Version](https://img.shields.io/badge/python-3.13%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![Flask Version](https://img.shields.io/badge/flask-3.x-green.svg)](https://flask.palletsprojects.com/)
 [![Test Suite](https://img.shields.io/badge/pytest-passing-success.svg)]()
 
 Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve aparey takiplerini, **TRY (₺)**, **EUR (€)** ve **USD ($)** çoklu para birimli fiyatlandırmayı, bilgilendirme amaçlı hesap özetlerini, devreden borç takibini, WhatsApp bildirimlerini ve klinik raporlamayı tek noktadan yöneten Flask tabanlı klinik operasyon yazılımıdır. Uygulamadaki hesap özetleri resmi fatura veya makbuz değildir; e-fatura süreçleri uygulama dışında yürütülür.
+
+---
+
+## 🧹 v3.1.1 Toparlama: Yedekleme, Depo Hijyeni & Kalite Bariyerleri
+
+- **💾 Doğrulanmış yedekler & CLI**: Yedekler `PRAGMA integrity_check` ile doğrulanır (bozuk yedek silinir), tek dosya olarak yazılır. `flask db-tools backup` cron/launchd ile uygulama kapalıyken de çalışır.
+- **🔒 Depo hijyeni**: Veritabanı, `__pycache__` ve `.pyc` dosyaları git takibinden çıkarıldı; yedekler `.gitignore` kapsamında.
+- **✅ Kalite bariyerleri**: `mypy app` sıfır hata; kod tabanı `ruff format` ile biçimli; CI artık `ruff check`, `ruff format --check` ve `mypy app` çalıştırır.
+- **🛠️ Enum depolama migration'ı** (`20261016_01`): Eski veritabanlarında `DENTIST` → `dentist` dönüşümü; `db upgrade` çalıştırmadan panel ve hesap özetleri HTTP 500 verir.
 
 ---
 
@@ -147,14 +156,11 @@ python -c 'import secrets; print(secrets.token_urlsafe(48))'   # ENCRYPTION_KEY 
 
 Üretilen iki değeri `.env` içindeki `SECRET_KEY=` ve `ENCRYPTION_KEY=` satırlarına yazın.
 
-> **Not:** Bu depo `data/makroortodonti.db` dosyasını (örnek/demo verisiyle birlikte)
-> doğrudan sürüm kontrolüne dahil eder. Yani depoyu klonladığınızda veritabanı zaten
-> dolu gelir ve `flask db-tools seed` var olan `admin` hesabını bulup **yeni bir şifre
-> üretmez** (idempotent seed — mevcut kullanıcıya dokunmaz). Kendi admin şifrenizi
-> bilmeden başlamak isterseniz önce bu dosyayı silin:
-> ```bash
-> rm -f data/makroortodonti.db data/makroortodonti.db-wal data/makroortodonti.db-shm
-> ```
+> **Not (KVKK):** `data/` klasörü gerçek hekim adları ve telefon numaraları içerir ve
+> **git tarafından yok sayılır**; veritabanı ve yedekler asla depoya eklenmemelidir.
+> Yeni bir kurulumda veritabanı yoktur; `flask db-tools seed` onu oluşturur ve yalnızca
+> ilk çalıştırmada admin şifresini bir kez yazdırır. Mevcut bir `admin` kullanıcısı varsa
+> seed yeni şifre üretmez; şifre için `db-tools reset-password` kullanın.
 
 ```bash
 # Veritabanını (yeniden) oluşturun ve seed verilerini yükleyin
@@ -188,6 +194,9 @@ flask --app run:app db-tools seed
 # Şema güncellemelerini uygulama (yeni migration eklendiğinde)
 flask --app run:app db upgrade
 
+# Doğrulanmış veritabanı yedeği alma (data/backups/, son 30 yedek saklanır)
+flask --app run:app db-tools backup
+
 # Günlük döviz kurunu güncelleme
 flask --app run:app refresh-exchange-rate
 
@@ -208,6 +217,12 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 ```
 
 > **Önemli Not:** WhatsApp entegrasyonu nedeniyle Gunicorn `--workers 1` ile çalıştırılmalıdır.
+>
+> **Yedekleme:** Gece 02:00 yedeği uygulama içi zamanlayıcıyla alınır ve yalnızca süreç o saatte açıksa çalışır. Garanti için `db-tools backup` komutunu ayrıca cron/launchd ile zamanlayın, örneğin her gece 02:15:
+> ```cron
+> 15 2 * * * cd /yol/Makro_Ortodonti && .venv/bin/flask --app run:app db-tools backup
+> ```
+> Yedekler `PRAGMA integrity_check` ile doğrulanır; bozuk yedek saklanmaz. `data/backups/` klasörünü ayrıca harici bir diske veya şifreli bir buluta kopyalayın (yedekler de gerçek PII içerir).
 >
 > **Diskte şifreleme:** Uygulama, SQLite veritabanı dosyasını kendisi şifrelemez (yalnızca SMTP şifresi gibi belirli hassas alanlar `ENCRYPTION_KEY` ile Fernet şifrelenir — bkz. `security_service.py`). KVKK kapsamındaki verinin diskte şifrelenmesi gerekiyorsa işletim sistemi seviyesinde tam disk şifrelemesi (LUKS/FileVault/BitLocker) veya SQLCipher gibi bir çözüm operatör tarafından ayrıca kurulmalıdır.
 
@@ -242,7 +257,7 @@ pytest tests/e2e --browser chromium       # dizin tabanlı
 ## 📁 Proje Klasör Yapısı
 
 ```
-MakroOrtoDonti/
+Makro_Ortodonti/
 ├── app/
 │   ├── cli.py                    # CLI komut grupları (db-tools)
 │   ├── authz.py                  # Merkezi yetki matrisi
@@ -260,7 +275,7 @@ MakroOrtoDonti/
 │   └── templates/                # Jinja2 HTML şablonları & bileşenler
 ├── data/                         # SQLite veritabanı ve oturum dosyaları
 ├── migrations/                   # Alembic şema taşıma geçmişi
-├── tests/                        # Pytest test suitleri (484+ test)
+├── tests/                        # Pytest test suitleri (560+ test)
 ├── run.py                        # Uygulama başlatıcı
 └── README.md                     # Proje dokümantasyonu
 ```

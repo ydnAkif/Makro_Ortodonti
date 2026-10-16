@@ -2,13 +2,15 @@
 
 ## What this application is
 
-**Makro Ortodonti** is a private-clinic operations application for a Turkish orthodontic lab. It manages the complete billing lifecycle between the lab and its referring dentist customers: work orders for orthodontic appliances, monthly doctor receipts (makbuzlar), collections, EUR-based invoicing with TRY conversion, and WhatsApp delivery of those receipts.
+**Makro Ortodonti** is a private-clinic operations application for a Turkish orthodontic lab. It manages the monthly billing cycle between the lab and its referring dentist customers: work orders (iş emirleri) for orthodontic appliances, **Aylık Hesap Özeti** (monthly account statement, stored as `Makbuz`), carried-over debt, collections (tahsilat), KDV reporting, and WhatsApp delivery of those statements.
 
 It is not a generic clinic or hospital system. There are no appointment slots, no patient scheduling, and no insurance workflows. The primary actors are:
 
 - **Diş hekimleri (dentists)** — `Party` rows with `party_type = DENTIST`; the lab's paying customers
-- **Ortodonti hastası (orthodontic patient)** — `patient_name` field on `WorkOrder`; the dentist's patient, not the lab's direct customer
+- **Ortodonti hastası (orthodontic patient)** — `patient_name` text field on `WorkOrder`; the dentist's patient, not the lab's direct customer
 - **Admin / Staff** — internal users operating the system
+
+> **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); e-fatura is handled outside the application. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history).
 
 ---
 
@@ -16,15 +18,15 @@ It is not a generic clinic or hospital system. There are no appointment slots, n
 
 ```
 app/
-  models/        SQLAlchemy models + invoice domain service
-  routes/        Flask blueprints (one file per domain area)
-  services/      PDF, e-mail, exchange-rate, security, WhatsApp services
+  models/        SQLAlchemy models (models.py), seeds, db helpers
+  routes/        Flask blueprints (one file per domain area) + JSON API (/api/v1)
+  services/      Makbuz/account logic, PDF, WhatsApp, reports, scheduler, backup, exchange rate
   templates/     Jinja2 views
   static/        Design system CSS, JS, brand SVG, self-hosted vendor assets
-tests/           Pytest unit + integration + Playwright e2e tests
+tests/           Pytest unit + integration + Playwright e2e tests (tests/e2e)
 migrations/      Alembic/Flask-Migrate schema history
-data/            SQLite database, WhatsApp session DB, backups
-run.py           Application entry point (dev + seed bootstrap)
+data/            SQLite DB, WhatsApp session DB, backups/   (git-ignored; contains real PII)
+run.py           Application entry point
 ```
 
 ---
@@ -33,56 +35,83 @@ run.py           Application entry point (dev + seed bootstrap)
 
 | File | Role |
 |---|---|
-| `run.py` | Entry point; seeds DB on first run (44 Ana İşlemler + 10 Ekstra İşlemler, exchange rate, demo doctor + admin) |
-| `app/__init__.py` | Application factory; registers blueprints, CSRF, Login, Migrate, security headers |
-| `app/config.py` | All environment-variable configuration (`SECRET_KEY`, `ENCRYPTION_KEY`, `DATABASE_URL`, `TRUST_PROXY`, etc.) |
-| `app/models/models.py` | **All domain models** — `Party`, `Treatment`, `WorkOrder`, `Invoice`, `InvoiceItem`, `Payment`, `Makbuz`, `MakbuzSendLog`, `ExchangeRate`, `Settings`, `User`, `WhatsAppSession`, `AuditLog`, `LoginAttempt` |
-| `app/models/invoice_service.py` | EUR↔TRY arithmetic, invoice totals, KDV/discount calculation |
-| `app/authz.py` | Central permission matrix (`admin = *`; `staff = clinical.view/edit, billing.view/edit, reports.view, messaging.use`) |
-| `app/routes/dashboard.py` | Overview metrics: active dentist count, monthly work orders, monthly EUR total, draft/sent makbuz counts |
-| `app/routes/parties.py` | Dentist CRUD + live Turkish-aware search + work order list |
-| `app/routes/makbuzlar.py` | Monthly receipt generation, status transitions (draft → sent → paid) |
-| `app/routes/payments.py` | Partial collection recording, overpayment guard |
-| `app/routes/whatsapp.py` | QR-code connect flow, batch receipt send with 3 s inter-doctor delay, send log |
-| `app/routes/reports.py` | Period receivables, aging, category breakdown |
-| `app/services/search_service.py` | `tr_fold` (Turkish ASCII fold for search) + `tr_sort_key` (correct Turkish alphabet ordering) |
+| `run.py` | Entry point (dev server on `127.0.0.1:5001`) |
+| `app/__init__.py` | Application factory; blueprints, CSRF, Login, Migrate, security headers, `__version__` |
+| `app/config.py` | All environment-variable configuration |
+| `app/cli.py` | `flask db-tools seed / reset-password / backup` |
+| `app/models/models.py` | **All domain models** (see below) |
+| `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, status labels |
+| `app/authz.py` | Central permission matrix (`admin = *`; `staff` limited) |
+| `app/services/makbuz_service.py` | Generates/syncs a monthly `Makbuz` from work orders |
+| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment`, excess allocation |
+| `app/services/makbuz_send_queue.py` / `bulk_message_queue.py` | Background WhatsApp batch sending (inter-doctor delay) |
+| `app/services/whatsapp_service.py` | Neonize integration, QR connect flow, message formatting |
+| `app/services/reports_service.py` / `reports_pdf_service.py` | Period receivables, aging, KDV doctors report |
+| `app/services/scheduler_service.py` | APScheduler jobs (monthly statements, auto-send, reminders, backup, purges) |
+| `app/services/backup_service.py` | Verified SQLite backups into `data/backups/` (keeps 30) |
+| `app/services/exchange_service.py` | Frankfurter/ECB + TCMB fallback rate fetch |
+| `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
+| `app/services/invoice_service.py` | **Legacy** EUR invoice service (see "Legacy" below) |
 | `app/static/css/style.css` | **Design system** — all CSS custom properties live here |
-| `app/templates/base.html` | Shell: topbar, sidebar, mobile bottom-nav, flash messages, exchange-rate staleness banner |
-| `app/templates/components/sidebar.html` | Navigation sections: Çalışma alanı / İzleme / Araçlar |
-| `migrations/` | Alembic history; `20260720_02` repopulates treatment catalogue (non-idempotent, run once) |
+
+Routes: `parties.py` (dentist CRUD, work orders, live search), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (read-only JSON), `health.py`.
 
 ---
 
 ## Domain model quick reference
 
-### Core flow
+### Core flow (current — v3)
 
 ```
-WorkOrder (apparatus built for a patient of a dentist)
-  └─► Makbuz (monthly snapshot per dentist — draft → sent → paid)
-        └─► MakbuzSendLog (each WhatsApp delivery attempt)
-
-Invoice (EUR-denominated invoice to any Party)
-  └─► InvoiceItem (treatment / product / service / lab / custom)
-        └─► Payment (partial or full collection, EUR + TRY amounts)
+Party (DENTIST)
+  ├─ previous_balance            opening debt ("devreden borç" seed)
+  ├─ PartyPayment                collection applied directly to opening debt
+  └─► WorkOrder                  appliance built for a patient; price in TRY
+        └─► Makbuz               monthly statement per dentist (unique party+year+month)
+              ├─ MakbuzPayment   each collection movement (cash/transfer/…)
+              └─ MakbuzSendLog   each WhatsApp delivery attempt
 ```
 
-### Key enums / constants (from `models.py`)
+- Money is **TRY-primary** in the active flow: `WorkOrder.total_price`, `Makbuz.subtotal/vat_amount/grand_total`. `exchange_rate_applied` records the rate used when pricing from the EUR/USD catalogue. Rates (`ExchangeRate`) come from Frankfurter/ECB with TCMB fallback.
+- **KDV rule (critical):** KDV (`VAT_RATE`, 10 %) applies **only to the current month's `subtotal`**. Carried-over balance and opening debt never get KDV added again. `Party.applies_kdv` marks doctors for whom KDV is applied (used by the KDV doctors report).
+- Statement breakdown shown everywhere (UI, PDF, WhatsApp): this month's work → this month's KDV → this month's total → carried-over debt → total payable.
+- No draft/approval step: work orders hit the balance immediately. `Makbuz.STATUS_DRAFT` still exists as the initial value; `sent` = delivered via WhatsApp (does **not** lock editing); `paid` = fully collected. A statement with `MakbuzPayment` rows cannot be deleted until those movements are removed.
+
+### Legacy (kept for history, do not build on it)
+
+`Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` + `app/services/invoice_service.py` belong to the pre-v3 EUR invoice design. They have **no UI routes and 0 rows in production data**, but are still referenced by `reports_service.fetch_report_data`, `settings` (data reset), seeds and many tests. Removing them requires a dedicated refactor + a table-drop migration. `/patients/*` only redirects old bookmarks to `/parties`.
+
+### Key enums / constants
 
 | Symbol | Values |
 |---|---|
-| `PartyType` | `DENTIST`, `PATIENT`, `DENTIST_CUSTOMER`, `COMPANY_CUSTOMER` |
+| `PartyType` | `DENTIST`, `PATIENT`, `DENTIST_CUSTOMER`, `COMPANY_CUSTOMER` (stored as lowercase **values**, e.g. `dentist`) |
 | `TreatmentCategory` | `ana_islemler`, `ekstra_islemler` |
-| `InvoiceItemType` | `TREATMENT`, `PRODUCT`, `SERVICE`, `LAB`, `CUSTOM` |
-| `PaymentMethod` | `CASH`, `CARD`, `TRANSFER`, `CHECK`, `OTHER` |
-| `Invoice.STATUS_*` | `pending`, `paid`, `overdue`, `cancelled` |
 | `Makbuz.STATUS_*` | `draft`, `sent`, `paid` |
+| `PaymentMethod` | `cash`, `card`, `transfer`, `check`, `other` |
 | `MONEY_SCALE` | `Decimal("0.01")` — all monetary values quantized here |
 | `RATE_SCALE` | `Decimal("0.0001")` — exchange rates |
 
-### `Settings.DEFAULTS` keys (clinic identity, used in PDF + UI)
+**Enum storage gotcha:** `SQLEnum(..., values_callable=...)` stores lowercase values. Databases created before that change hold member *names* (`DENTIST`); migration `20261016_01` rewrites them. Always run `flask --app run:app db upgrade` after pulling.
 
-`clinic_name`, `clinic_address`, `clinic_phone`, `clinic_email`, `clinic_logo_path`, `tax_id`, `invoice_prefix` (`"MKR"`), `invoice_next_number`, `invoice_footer_text`, `default_exchange_rate_source` (`"ecb"`), `currency_symbol_eur` (`"€"`), `currency_symbol_try` (`"₺"`), `whatsapp_session_id`, `whatsapp_phone_number`
+### `Settings` keys of note
+
+`clinic_*`, `tax_id`, `whatsapp_session_id`, `whatsapp_phone_number`, `whatsapp_auto_send_makbuz` (monthly auto-send toggle), `whatsapp_payment_reminders` (daily overdue reminders toggle), `makbuz_auto_run_date` / `makbuz_auto_send_run_date` (once-per-day claim guards).
+
+---
+
+## Background jobs (APScheduler, in-process)
+
+| When | Job |
+|---|---|
+| 1st of month 06:00 | Generate previous month's statements for active doctors with work orders |
+| 1st of month 09:30 | Auto-send via WhatsApp (only if toggle on and WhatsApp connected) |
+| Daily 10:00 | Payment reminders (toggle; statements `sent` ≥ 15 days, 7-day cooldown) |
+| Daily 02:00 | `scheduled_backup` → `data/backups/` |
+| Sunday 03:00 | Purge old `LoginAttempt` rows |
+| 1st of month 03:30 | Purge `AuditLog` older than `AUDIT_RETENTION_DAYS` |
+
+The scheduler only runs while the app process is up. For guaranteed backups also schedule `flask --app run:app db-tools backup` via cron/launchd.
 
 ---
 
@@ -133,15 +162,15 @@ All tokens live in `app/static/css/style.css` `:root`.
 
 ## Technology stack
 
-- **Python 3.13 / 3.14** (both CI-tested)
-- **Flask + Flask-Login + Flask-WTF + Flask-SQLAlchemy**
+- **Python 3.13 / 3.14** (CI runs 3.13)
+- **Flask + Flask-Login + Flask-WTF + Flask-SQLAlchemy**, APScheduler
 - **SQLite** via SQLAlchemy 2, Alembic/Flask-Migrate; `Numeric` columns for all money
 - **Jinja2 + Bootstrap 5** (self-hosted) + custom design system
-- **fpdf2** for Turkish PDF invoice output
+- **fpdf2** for Turkish PDF output
 - **OpenPyXL** for Excel import of treatment catalogue and doctors
 - **Neonize** for WhatsApp Web protocol (no paid API)
-- **Gunicorn** production server — **must run with `--workers 1`** due to WhatsApp in-process thread
-- **Pytest + branch coverage ≥ 90%** + Playwright Chromium e2e
+- **Gunicorn** production server — **must run with `--workers 1`** (WhatsApp session + APScheduler are in-process)
+- **Pytest + branch coverage ≥ 90 %**, **ruff** (lint + format) and **mypy** are CI gates, Playwright Chromium e2e
 
 ---
 
@@ -150,25 +179,26 @@ All tokens live in `app/static/css/style.css` `:root`.
 Defined in `app/authz.py`. Two roles:
 
 - `admin` — full access (`*`)
-- `staff` — `clinical.view`, `clinical.edit`, `billing.view`, `billing.edit`, `reports.view`, `messaging.use`
+- `staff` — `clinical.view/edit`, `billing.view/edit`, `reports.view`, `messaging.use`
 
-Admin-only: delete party/invoice/payment, all settings, KVKK export/anonymize (`privacy.audit`, `privacy.export`, `privacy.anonymize`), `settings.manage`.
+Admin-only: deleting parties, makbuz and individual payment entries, un-marking paid (`billing.cancel_makbuz`), all settings, KVKK export/anonymise, `settings.manage`.
 
 ---
 
 ## Goals and non-goals
 
 **Goals:**
-1. Complete monthly billing cycle for a Turkish orthodontic lab: work order entry → monthly receipt generation → WhatsApp delivery → collection recording
-2. EUR-primary pricing with live ECB exchange rate, TRY equivalent on every document
-3. KVKK compliance: audit log on all mutations, data export per person, anonymisation with open-invoice guard
-4. Operate reliably for a small clinical team on SQLite without external services beyond SMTP
+1. Complete monthly cycle for a Turkish orthodontic lab: work order entry → monthly account statement → WhatsApp delivery → collection recording → carried-over debt
+2. TRY statements with correct KDV/carried-over maths; EUR/USD catalogue pricing with live rates
+3. KVKK compliance: audit log on all mutations, data export per person, anonymisation with open-balance guard
+4. Operate reliably for a small team on SQLite without external services beyond SMTP/WhatsApp
 
 **Non-goals:**
 - Multi-clinic / multi-tenant
 - PostgreSQL / high-concurrency scale
 - Appointment scheduling or clinical workflow beyond treatment cataloguing
 - Paid WhatsApp Business API
+- Official e-fatura / e-makbuz issuance
 
 ---
 
@@ -176,19 +206,24 @@ Admin-only: delete party/invoice/payment, all settings, KVKK export/anonymize (`
 
 ```bash
 # Dev
-FLASK_DEBUG=true python run.py
+FLASK_DEBUG=true python run.py            # http://127.0.0.1:5001
 
-# Schema upgrade
+# Schema upgrade (run after every pull)
 flask --app run:app db upgrade
 
-# Scheduled jobs (cron/platform scheduler)
+# Admin / maintenance
+flask --app run:app db-tools seed
+flask --app run:app db-tools reset-password --username admin
+flask --app run:app db-tools backup       # verified backup -> data/backups/
 flask --app run:app refresh-exchange-rate
 flask --app run:app purge-expired-audit-logs
 
-# Tests
-pytest
-pytest --cov=app --cov-report=term-missing --cov-fail-under=90
-pytest tests/e2e --browser chromium
+# Quality gates (same as CI)
+ruff check app/ tests/ migrations/ run.py
+ruff format --check app/ tests/ migrations/ run.py
+mypy app
+pytest -m "not e2e" --cov=app --cov-fail-under=90
+pytest -m e2e --browser chromium
 
 # Production
 gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
@@ -200,17 +235,16 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 
 - All UI text, navigation labels, flash messages, and form labels are in **Turkish**.
 - Search uses `tr_fold`: İ/ı→i, Ş/ş→s, Ğ/ğ→g, Ü/ü→u, Ö/ö→o, Ç/ç→c (registered as `tr_fold` SQLite function).
-- Sorting uses `tr_sort_key` for correct Turkish alphabet order (ç after c, ı before i, etc.).
-- Live search on the doctor list uses `?partial=1` to return only the `parties/_results.html` fragment without a full page reload.
+- Sorting uses `tr_sort_key` for correct Turkish alphabet order.
+- Live search on the doctor list uses `?partial=1` to return only the `parties/_results.html` fragment.
 
 ---
 
-## Security posture
+## Security & data protection
 
-- CSRF on all forms (Flask-WTF)
-- Passwords: bcrypt; SMTP password: Fernet + `ENCRYPTION_KEY`
-- Login lockout on failed attempts (`LoginAttempt` table)
-- `AuditLog` records every ORM create/update/delete with actor, IP, `X-Request-ID`, and diff JSON
+- CSRF on all forms; bcrypt passwords; SMTP password Fernet-encrypted with `ENCRYPTION_KEY`
+- Login lockout on failed attempts (`LoginAttempt`); `AuditLog` on every ORM create/update/delete
 - CSP / `X-Content-Type-Options` / Referrer-Policy / Permissions-Policy on every response; HSTS only when `FORCE_HSTS=true`
-- No third-party CDN calls at runtime (all vendor assets self-hosted)
-- Production refuses to start if `SECRET_KEY` or `ENCRYPTION_KEY` is missing, < 32 chars, or equals the dev placeholder
+- No third-party CDN calls at runtime
+- Production refuses to start if `SECRET_KEY` or `ENCRYPTION_KEY` is missing, < 32 chars, or a placeholder
+- **`data/` holds real doctor names and phone numbers. It is git-ignored and must never be committed or pushed** (the repository may be public). Backups in `data/backups/` are equally sensitive.
