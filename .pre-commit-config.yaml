@@ -1,0 +1,27 @@
+# pre-commit install  ->  hooks run automatically on `git commit`
+# Run manually across the whole repo:  pre-commit run --all-files
+default_language_version:
+  python: python3.13
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^(app|tests|migrations|scripts)/|^run\.py$
+      - id: ruff-format
+        files: ^(app|tests|migrations|scripts)/|^run\.py$
+
+  - repo: local
+    hooks:
+      - id: no-pii
+        name: block personal data and secrets (KVKK)
+        entry: python3 scripts/check_no_pii.py
+        language: system
+        pass_filenames: true
+      - id: no-tracked-db
+        name: block tracked databases and bytecode
+        entry: bash -c 'for f in "$@"; do case "$f" in *.db|*.db-wal|*.db-shm|*.pyc) echo "$f takip edilemez"; exit 1;; esac; done' --
+        language: system
+        pass_filenames: true

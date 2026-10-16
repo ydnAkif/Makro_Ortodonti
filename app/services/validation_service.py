@@ -96,7 +96,7 @@ def format_whatsapp_url(value: object) -> str:
 
 
 def normalize_whatsapp_jid(value: object) -> str | None:
-    """Format phone number as a valid WhatsApp JID (e.g. 905321234567@s.whatsapp.net)."""
+    """Format phone number as a valid WhatsApp JID (e.g. 905551234567@s.whatsapp.net)."""
     raw = str(value or "").strip()
     digits = "".join(char for char in raw if char.isdigit())
     if not digits:

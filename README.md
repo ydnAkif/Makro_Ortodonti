@@ -140,6 +140,9 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 # Bağımlılıkları yükleyin
 python -m pip install -r requirements-dev.txt
 
+# PII/secret koruma kancalarını kurun (KVKK — gerçek veri commit'ini engeller)
+pre-commit install
+
 # Çevre değişkenlerini kopyalayın
 cp .env.example .env
 ```
@@ -156,8 +159,21 @@ python -c 'import secrets; print(secrets.token_urlsafe(48))'   # ENCRYPTION_KEY 
 
 Üretilen iki değeri `.env` içindeki `SECRET_KEY=` ve `ENCRYPTION_KEY=` satırlarına yazın.
 
-> **Not (KVKK):** `data/` klasörü gerçek hekim adları ve telefon numaraları içerir ve
-> **git tarafından yok sayılır**; veritabanı ve yedekler asla depoya eklenmemelidir.
+> **Not (KVKK):** Gerçek müşteri verisi — hekim adları, telefon numaraları, vergi
+> numaraları, hasta adları — **bu depoda hiçbir zaman tutulmaz**. Bu kural hem çalışma
+> ağacı hem de git geçmişi için geçerlidir; depo geçmişinde bir kez yer alan veri
+> kalıcı olarak sızmış sayılır ve yalnızca geçmişi yeniden yazmakla temizlenebilir.
+>
+> - `data/` klasörü **git tarafından yok sayılır**; veritabanı ve yedekler asla
+>   depoya eklenmemelidir.
+> - `app/models/seeds.py` yalnızca **kurgusal** demo hekimleri içerir. Telefonlar
+>   uluslararası kurgusal aralık olan `+90 555` ile başlamak zorundadır.
+> - Gerçek kayıtlar arayüzden, Excel içe aktarımından veya doğrulanmış bir
+>   veritabanı yedeğinden (`flask db-tools backup`) gelir — kaynak koddan asla.
+> - `pre-commit` kancaları bunu zorlar: `no-pii` kancası `+90 555` dışındaki telefon
+>   numaralarını, bcrypt hash'lerini ve SQLite dosyalarını commit anında reddeder.
+>   Kurulum: `pre-commit install` (bir kez).
+>
 > Yeni bir kurulumda veritabanı yoktur; `flask db-tools seed` onu oluşturur ve yalnızca
 > ilk çalıştırmada admin şifresini bir kez yazdırır. Mevcut bir `admin` kullanıcısı varsa
 > seed yeni şifre üretmez; şifre için `db-tools reset-password` kullanın.

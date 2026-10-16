@@ -10,7 +10,7 @@ def test_patients_route_redirects_to_dentist_party(app, client):
     with app.app_context():
         from app.extensions import db
 
-        party = Party(name="Dr. Ahmet Yılmaz", party_type=PartyType.DENTIST, phone="05321112233")
+        party = Party(name="Dr. Ahmet Yılmaz", party_type=PartyType.DENTIST, phone="05551234567")
         db.session.add(party)
         db.session.flush()
 
@@ -65,7 +65,7 @@ def test_party_service_crud_and_validations(app):
             {
                 "name": "Dr. Ayşe Demir",
                 "party_type": "dentist",
-                "phone": "0533 222 33 44",
+                "phone": "0555 222 33 44",
                 "email": "ayse@example.com",
                 "address": "Kadıköy İstanbul",
                 "notes": "VIP Hekim",
@@ -81,7 +81,7 @@ def test_party_service_crud_and_validations(app):
             party.id,
             {
                 "name": "Dr. Ayşe Demir (Güncellendi)",
-                "phone": "0533 999 88 77",
+                "phone": "0555 999 88 77",
                 "is_active": True,
             },
         )

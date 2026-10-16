@@ -86,7 +86,7 @@ def test_work_order_apparatus_and_extra_lists():
 def test_normalize_whatsapp_jid():
     from app.services.validation_service import normalize_whatsapp_jid
 
-    assert normalize_whatsapp_jid("0532 123 45 67") == "905321234567@s.whatsapp.net"
-    assert normalize_whatsapp_jid("5321234567") == "905321234567@s.whatsapp.net"
-    assert normalize_whatsapp_jid("+90 (532) 123-4567") == "905321234567@s.whatsapp.net"
+    assert normalize_whatsapp_jid("0555 123 45 67") == "905551234567@s.whatsapp.net"
+    assert normalize_whatsapp_jid("5551234567") == "905551234567@s.whatsapp.net"
+    assert normalize_whatsapp_jid("+90 (555) 123-4567") == "905551234567@s.whatsapp.net"
     assert normalize_whatsapp_jid("") is None

@@ -247,4 +247,6 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 - CSP / `X-Content-Type-Options` / Referrer-Policy / Permissions-Policy on every response; HSTS only when `FORCE_HSTS=true`
 - No third-party CDN calls at runtime
 - Production refuses to start if `SECRET_KEY` or `ENCRYPTION_KEY` is missing, < 32 chars, or a placeholder
-- **`data/` holds real doctor names and phone numbers. It is git-ignored and must never be committed or pushed** (the repository may be public). Backups in `data/backups/` are equally sensitive.
+- **`data/` holds real doctor names and phone numbers. It is git-ignored and must never be committed or pushed.** Backups in `data/backups/` are equally sensitive.
+- **No real customer data in source, ever.** `app/models/seeds.py` and all tests must use fictional data only: phone numbers in the fictional `+90 555` range, invented names. This applies to the whole git history — a value that was committed once is leaked permanently and only removable by rewriting history.
+- `pre-commit` enforces this. `scripts/check_no_pii.py` rejects a commit containing a Turkish mobile number outside `+90 555`, a bcrypt hash, or a SQLite file. Run `pre-commit install` once per clone. Tests and fixtures put real-looking numbers in files; that is the rule being enforced.

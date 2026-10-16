@@ -151,8 +151,8 @@ class TestPartySearch:
 
     def test_phone_search_ignores_spaces(self, client, app):
         login(client, "admin", "admin-pass")
-        _seed_dentist(app, "Dr. Telefon", phone="+90 536 361 93 78")
-        response = client.get("/parties/?search=5363619378")
+        _seed_dentist(app, "Dr. Telefon", phone="+90 555 361 93 78")
+        response = client.get("/parties/?search=5553619378")
         assert b"Dr. Telefon" in response.data
 
     def test_no_match_returns_empty(self, client, app):
