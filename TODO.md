@@ -6,6 +6,24 @@
 
 ---
 
+## ✅ v3.1.1 Sürümünde Tamamlananlar (bakım)
+
+- [x] **Enum Depolama Biçimi Migration'ı**: `SQLEnum` kolonları `values_callable` ile
+  küçük değerlere (`dentist`) geçirilmişti ama mevcut satırlar eski biçimde (`DENTIST`)
+  kaldığı için `/` ve `/makbuzlar/` sayfaları `LookupError` ile 500 dönüyordu.
+  `20261016_01` migration'ı ile `parties.party_type`, `invoice_items.item_type` ve
+  `payments.method` kolonları geri dönüşümlü olarak normalize edildi.
+- [x] **Tarihe Bağımlı Test Düzeltmesi**: `test_overpayment_does_not_double_deduct_outstanding`
+  testi Temmuz 2026'ya sabitlenmişti, ancak `/parties/` üzerindeki "Bu Ayki İş Hacmi"
+  kartı yalnızca içinde bulunulan dönemi sayıyor — test yalnızca gerçek takvim Eylül
+  2026 iken geçiyordu. Dönem artık `date.today()`'den türetiliyor.
+- [x] **Coverage Barajı**: `app/services/invoice_service.py` için 20 yeni test ile
+  kapsam %89,27 → **%90,45** seviyesine çıkarıldı (%90 CI barajı geçiyor).
+- [x] **Kurulum Dokümantasyonu**: `libmagic` sistem bağımlılığı ve `db upgrade`
+  adımı README'ye eklendi; `.venv/` ve yerel veritabanı yedekleri `.gitignore`'a alındı.
+
+---
+
 ## ✅ v3.1.0 Sürümünde Tamamlananlar
 
 - [x] **TCMB Resmi Döviz Kuru Entegrasyonu**: Frankfurter API'sine ilave olarak TCMB'nin resmi `today.xml` servisi yedek kur kaynağı olarak entegre edildi.

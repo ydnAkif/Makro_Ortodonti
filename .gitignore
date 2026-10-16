@@ -2,9 +2,15 @@
 data/*.db
 data/*.db-wal
 data/*.db-shm
-data/*.lock
+data/*.db.lock
+# Manual backups taken before running migrations locally
+data/*.db.*
 __pycache__/
 *.pyc
+
+# Virtual environments
+.venv/
+venv/
 
 # Local environment overrides
 .env

@@ -121,6 +121,13 @@ cd Makro_Ortodonti
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
+# Sistem bağımlılığı: WhatsApp (Neonize) modülü python-magic üzerinden libmagic'e bağlıdır.
+# Kurulmazsa WhatsApp testleri ImportError ile düşer.
+#   macOS : brew install libmagic
+#   Debian: sudo apt-get install -y libmagic1
+#   Windows: choco install libmagic
+# CI bunu `playwright install-deps` ile kendisi kurar.
+
 # Bağımlılıkları yükleyin
 python -m pip install -r requirements-dev.txt
 
@@ -154,12 +161,23 @@ python -c 'import secrets; print(secrets.token_urlsafe(48))'   # ENCRYPTION_KEY 
 # (üretilen admin şifresi yalnızca bu ilk çalıştırmada terminale yazdırılır — not edin)
 flask --app run:app db-tools seed
 
+# Mevcut veritabanındaysa şema geçişlerini uygulayın
+# (enum depolama biçimi 20261016_01 ile değişti; bu migration OLMADAN
+#  / ve /makbuzlar/ sayfaları "LookupError: 'DENTIST'" ile 500 döner)
+flask --app run:app db upgrade
+
 # Uygulamayı başlatın
 FLASK_DEBUG=true python run.py
 ```
 
 Uygulama varsayılan olarak `http://127.0.0.1:5001` adresinde açılır; `admin` kullanıcı adı
 ve az önce terminale yazdırılan şifreyle giriş yapabilirsiniz.
+
+Şifrenizi unuttuysanız:
+
+```bash
+flask --app run:app db-tools reset-password --username admin
+```
 
 ### 2. CLI Komutları
 

@@ -860,16 +860,31 @@ def test_overpayment_does_not_double_deduct_outstanding(client, app):
         db.session.commit()
         party_id = p.id
 
-    _add_work_order(app, party_id, date(2026, 7, 1), 1320)
-    client.post(f"/makbuzlar/{party_id}/generate", data={"year": 2026, "month": 7}, follow_redirects=False)
+    # Dönem "bu ay"a sabitlenir: /parties/ üzerindeki "Bu Ayki İş Hacmi"
+    # kartı yalnızca içinde bulunulan dönemi sayar. Sabit bir tarih
+    # kullanmak testi takvim yılına göre kırılgan hale getirirdi.
+    today = date.today()
+    period_year, period_month = today.year, today.month
+    _add_work_order(app, party_id, today, 1320)
+    client.post(
+        f"/makbuzlar/{party_id}/generate",
+        data={"year": period_year, "month": period_month},
+        follow_redirects=False,
+    )
 
     with app.app_context():
-        m = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id, Makbuz.year == 2026, Makbuz.month == 7)).scalar_one()
+        m = db.session.execute(
+            db.select(Makbuz).where(
+                Makbuz.party_id == party_id,
+                Makbuz.year == period_year,
+                Makbuz.month == period_month,
+            )
+        ).scalar_one()
         m.status = Makbuz.STATUS_SENT
         mid = m.id
 
         from app.services.makbuz_account_service import record_payment
-        record_payment(m, payment_date=date(2026, 7, 27), amount=Decimal("2000.00"), method="cash")
+        record_payment(m, payment_date=today, amount=Decimal("2000.00"), method="cash")
         db.session.commit()
 
         m_after = db.session.get(Makbuz, mid)
