@@ -28,7 +28,7 @@
 
 ## ✅ v3.1.1 Sürümünde Tamamlananlar (Toparlama)
 
-- [x] **Yedekleme Güvenliği**: Yedekler `PRAGMA integrity_check` ile doğrulanır (bozuk yedek silinir, eski sağlamlar korunur), tek dosya olarak yazılır. `flask db-tools backup` CLI komutu eklendi (cron/launchd ile uygulama kapalıyken de çalışır).
+- [x] **Yedekleme Güvenliği**: Yedekler `PRAGMA integrity_check` ile doğrulanır (bozuk yedek silinir, eski sağlamlar korunur), tek dosya olarak yazılır. `flask db-tools backup` CLI komutu ve macOS için `scripts/install_backup_schedule.sh` (launchd LaunchAgent, her gece 02:15) eklendi; yedekler uygulama kapalıyken de alınır (`launchctl kickstart` ile doğrulandı).
 - [x] **Depo Hijyeni**: `data/makroortodonti.db`, `__pycache__` ve `.pyc` dosyaları git takibinden çıkarıldı; `.gitignore` `data/backups/` ve `data/*.backup*` dosyalarını kapsar.
 - [x] **Kalite Bariyerleri**: `mypy app` 24 hatadan 0 hataya indi; tüm kod `ruff format` ile biçimlendi; CI'a `ruff format --check` ve `mypy app` adımları eklendi.
 - [x] **Temizlik**: Ölü `app/models/invoice_service.py` shim'i ve var olmayan modüllere işaret eden `TYPE_CHECKING` importları kaldırıldı; `__version__` README ile hizalandı.
@@ -103,10 +103,10 @@
   - `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ve `invoice_service.py` v3 öncesi tasarıma aittir; üretim verisinde 0 kayıt vardır ve kullanıcı rotası yoktur.
   - Hâlâ şunlar tarafından kullanılırlar: `reports_service.fetch_report_data`, `settings` (veri sıfırlama), `seeds.py`, `/patients/*` yönlendirmesi, `tests/conftest.py` fixture'ları ve çok sayıda test.
   - Plan: raporları yalnızca `Makbuz`/`WorkOrder` verisine bağla → modelleri ve servisi sil → tabloları düşüren migration yaz → testleri sadeleştir.
-- [ ] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**:
-  - `data/makroortodonti.db` (gerçek hekim adları/telefonları) git geçmişinde 4 commit'te kalmıştır; dosya artık izlenmiyor ama eski commit'ler duruyor. Depo public olduğundan geçmiş yeniden yazılmalı (`git filter-repo`) ve force-push yapılmalıdır.
+- [x] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**:
+  - `data/makroortodonti.db` (gerçek hekim adları/telefonları) git geçmişinden `git filter-repo` ile çıkarıldı ve force-push edildi; depo private yapıldı.
 - [ ] **Düşük Kapsamalı Modüller**: `cli.py` (%63), `backup_service.py` (%77), `base_pdf.py` (%73), `bulk_message_queue.py` (%78), `makbuz_send_queue.py` (%85), `reports_service.py` / `reports_pdf_service.py` (%86).
-- [ ] **Bağımlılık Güncellemesi**: `ruff`, `mypy`, `pytest` sürümleri eski (`requirements-dev.txt`).
+- [x] **Bağımlılık Güncellemesi**: `ruff` (0.17.0), `mypy` (2.4.0), `pytest` (9.1.1), `pytest-playwright` (0.10.0) ve gruplanmış 10 üretim paketi güncellendi; SQLAlchemy 2.1 tip değişikliklerine uyum sağlandı.
 
 ### 🔐 1. Rol Yetkilendirme Sistemi
 - [x] **Admin / Staff ayrımı**: `app/authz.py` ile merkezi yetki matrisi; ödeme hareketi silme, ödendi işaretini geri alma, hekim silme ve tüm ayarlar yalnızca admin'e açıktır.
