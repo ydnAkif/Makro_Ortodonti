@@ -233,8 +233,6 @@ class TestReportsService:
             [],
             [],
             [],
-            [],
-            [],
         )
         assert result.issued_try == Decimal("0.00")
         assert result.collected_try == Decimal("0.00")

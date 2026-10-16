@@ -1,39 +1,43 @@
 """Tests for audit enhancements: patient routing, treatment price formatting, BasePDF helpers."""
 
+from urllib.parse import urlsplit
+
 import pytest
-from app.models.models import Patient, Party, PartyType, Treatment, TreatmentCategory
+from app.models.models import Party, PartyType, Treatment, TreatmentCategory
 from app.services.base_pdf import BasePDF
 
 
-def test_patients_route_redirects_to_dentist_party(app, client):
-    """Test /patients/<id> looks up patient's dentist party_id."""
+def test_patients_route_redirects_to_party_list(app, client):
+    """Eski /patients/<id> adresi, id bir hekime ait olsa bile hekim listesine yönlendirilir."""
     with app.app_context():
         from app.extensions import db
 
-        party = Party(name="Dr. Ahmet Yılmaz", party_type=PartyType.DENTIST, phone="05551234567")
+        party = Party(name="Dr. Ahmet Yılmaz", party_type=PartyType.DENTIST, phone="+905551234567")
         db.session.add(party)
-        db.session.flush()
-
-        patient = Patient(first_name="Mehmet", last_name="Kaya", party_id=party.id)
-        db.session.add(patient)
         db.session.commit()
-        patient_id = patient.id
         party_id = party.id
 
     client.post("/login", data={"username": "admin", "password": "admin-pass"})
 
-    response = client.get(f"/patients/{patient_id}")
+    response = client.get(f"/patients/{party_id}")
     assert response.status_code == 302
-    assert f"/parties/{party_id}" in response.location
+    assert urlsplit(response.location).path == "/parties/"
 
 
 def test_patients_route_redirects_to_list_when_not_found(app, client):
-    """Test /patients/<id> redirects to parties list when patient doesn't exist."""
+    """Var olmayan /patients/<id> adresi de hekim listesine yönlendirilir."""
     client.post("/login", data={"username": "admin", "password": "admin-pass"})
 
     response = client.get("/patients/999999")
     assert response.status_code == 302
-    assert "/parties" in response.location
+    assert urlsplit(response.location).path == "/parties/"
+
+
+def test_patients_route_requires_login(app, client):
+    """Giriş yapmamış kullanıcı /patients/... adresinden login sayfasına yönlendirilir."""
+    response = client.get("/patients/999999")
+    assert response.status_code == 302
+    assert urlsplit(response.location).path == "/login"
 
 
 def test_treatment_price_formatted_property():

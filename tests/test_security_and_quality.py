@@ -3,7 +3,6 @@ Security, invariant, and quality-gate tests.
 
 These tests complement the existing suites with:
 - CSRF-protection verification (WTF_CSRF_ENABLED=True fixture)
-- Financial invariant enforcement via InvoiceService
 - Health endpoint
 - Secret management (Fernet round-trip, fail-closed behaviour)
 - PartyType input validation (no 500 on bad enum value)
@@ -24,7 +23,7 @@ from app.models.models import (
     ExchangeRate,
     User,
 )
-from app.services.invoice_service import _normalize_item
+
 from conftest import login
 
 
@@ -128,74 +127,6 @@ def test_csrf_accepts_valid_token(csrf_client):
     )
     assert response.status_code == 200
     assert "Giriş başarılı" in response.get_data(as_text=True)
-
-
-# ──────────────────────────────────────────────
-# Financial invariant tests
-# ──────────────────────────────────────────────
-
-
-def _make_valid_item(**overrides):
-    base = {
-        "item_type": "custom",
-        "description": "Test kalemi",
-        "quantity": 1,
-        "unit_price_eur": 100.0,
-        "vat_rate": 20.0,
-        "discount_type": None,
-        "discount_value": 0.0,
-    }
-    base.update(overrides)
-    return base
-
-
-def test_invoice_service_rejects_zero_quantity(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="sıfırdan büyük"):
-            _normalize_item(_make_valid_item(quantity=0))
-
-
-def test_invoice_service_rejects_negative_quantity(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="sıfırdan büyük"):
-            _normalize_item(_make_valid_item(quantity=-1))
-
-
-def test_invoice_service_rejects_negative_unit_price(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="negatif olamaz"):
-            _normalize_item(_make_valid_item(unit_price_eur=-50.0))
-
-
-def test_invoice_service_rejects_vat_over_100(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="KDV oranı"):
-            _normalize_item(_make_valid_item(vat_rate=150.0))
-
-
-def test_invoice_service_rejects_percent_discount_over_100(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="100"):
-            _normalize_item(_make_valid_item(discount_type="percent", discount_value=110.0))
-
-
-def test_invoice_service_rejects_amount_discount_exceeding_line_total(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="satır tutarını"):
-            _normalize_item(
-                _make_valid_item(
-                    unit_price_eur=50.0,
-                    quantity=1,
-                    discount_type="amount",
-                    discount_value=200.0,  # 200 > 50 * 1
-                )
-            )
-
-
-def test_invoice_service_rejects_empty_description(app):
-    with app.app_context():
-        with pytest.raises(ValueError, match="boş olamaz"):
-            _normalize_item(_make_valid_item(description=""))
 
 
 # ──────────────────────────────────────────────

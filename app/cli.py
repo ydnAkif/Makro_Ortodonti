@@ -9,12 +9,7 @@ db_cli = AppGroup("db-tools", help="Database management and seeding commands.")
 @db_cli.command("seed")
 def seed_db_command():
     """Seed the database with initial catalog, exchange rates, and admin user."""
-    from app.models.database import (
-        init_db,
-        seed_sample_data,
-        migrate_patients_to_parties,
-        link_invoices_to_parties,
-    )
+    from app.models.database import init_db, seed_sample_data
 
     click.echo("Initializing database tables...")
     init_db()
@@ -24,12 +19,6 @@ def seed_db_command():
         click.echo("=" * 60)
         click.echo(f"  Admin şifresi (bir daha gösterilmeyecek): {generated_password}")
         click.echo("=" * 60)
-    migrated = migrate_patients_to_parties()
-    linked = link_invoices_to_parties()
-    if migrated:
-        click.echo(f"Migrated {migrated} patients to Party records.")
-    if linked:
-        click.echo(f"Linked {linked} invoices to Party records.")
     click.echo("Database seeding completed successfully.")
 
 

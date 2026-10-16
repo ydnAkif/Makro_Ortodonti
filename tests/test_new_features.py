@@ -17,15 +17,12 @@ from app.extensions import db
 from app.models.models import (
     AuditLog,
     ExchangeRate,
-    Invoice,
-    InvoiceItem,
-    InvoiceItemType,
     Makbuz,
     MakbuzPayment,
     MakbuzSendLog,
     Party,
+    PartyPayment,
     PartyType,
-    Payment,
     PaymentMethod,
     Settings,
     Treatment,
@@ -97,47 +94,6 @@ def _make_sent_makbuz(app, party_id, year=2026, month=2):
         db.session.add(m)
         db.session.commit()
         return m.id
-
-
-def _make_invoice(app, party_id):
-    """Basit bir fatura + kalem + ödeme oluşturur."""
-    with app.app_context():
-        inv = Invoice(
-            party_id=party_id,
-            invoice_number="MKR-TEST-001",
-            invoice_date=date(2026, 1, 15),
-            total_eur=Decimal("100.00"),
-            total_try=Decimal("4000.00"),
-            exchange_rate=Decimal("40.0000"),
-            status=Invoice.STATUS_PENDING,
-        )
-        db.session.add(inv)
-        db.session.flush()
-
-        treatment = db.session.execute(db.select(Treatment).limit(1)).scalar_one()
-        item = InvoiceItem(
-            invoice_id=inv.id,
-            item_type=InvoiceItemType.TREATMENT,
-            treatment_id=treatment.id,
-            description=treatment.name,
-            quantity=1,
-            unit_price_eur=Decimal("100.00"),
-            unit_price_try=Decimal("4000.00"),
-        )
-        db.session.add(item)
-        db.session.flush()
-
-        payment = Payment(
-            invoice_id=inv.id,
-            payment_date=date(2026, 1, 20),
-            amount_eur=Decimal("50.00"),
-            amount_try=Decimal("2000.00"),
-            exchange_rate=Decimal("40.0000"),
-            method=PaymentMethod.CASH,
-        )
-        db.session.add(payment)
-        db.session.commit()
-        return inv.id
 
 
 # ===========================================================================
@@ -401,7 +357,7 @@ class TestResetDefaults:
 
 class TestPurgeDemoData:
     def _seed_operational_data(self, app):
-        """WorkOrder, Makbuz, Invoice, Payment, AuditLog, ExchangeRate ekler."""
+        """WorkOrder, Makbuz, MakbuzPayment, PartyPayment ve AuditLog ekler (ExchangeRate conftest'ten gelir)."""
         with app.app_context():
             party = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().first()
 
@@ -426,6 +382,24 @@ class TestPurgeDemoData:
                 work_order_count=1,
             )
             db.session.add(m)
+            db.session.flush()
+
+            db.session.add(
+                MakbuzPayment(
+                    makbuz_id=m.id,
+                    payment_date=date(2026, 1, 20),
+                    amount=Decimal("100.00"),
+                    method=PaymentMethod.CASH.value,
+                )
+            )
+            db.session.add(
+                PartyPayment(
+                    party_id=party.id,
+                    payment_date=date(2026, 1, 25),
+                    amount=Decimal("50.00"),
+                    method=PaymentMethod.TRANSFER.value,
+                )
+            )
 
             log = AuditLog(
                 entity_type="work_orders",
@@ -434,14 +408,15 @@ class TestPurgeDemoData:
             )
             db.session.add(log)
             db.session.commit()
-            party_id = party.id
-
-        return _make_invoice(app, party_id)
 
     def test_operasyonel_veriler_silinir(self, client, app):
-        """Temizleme sonrası WorkOrder, Makbuz, Invoice tabloları boş olmalı."""
+        """Temizleme sonrası tüm operasyonel tablolar boş olmalı."""
         login(client, "admin", "admin-pass")
         self._seed_operational_data(app)
+
+        with app.app_context():
+            for model in (WorkOrder, Makbuz, MakbuzPayment, PartyPayment, ExchangeRate, AuditLog):
+                assert db.session.execute(db.select(model)).scalars().first() is not None, model.__name__
 
         resp = client.post("/settings/purge-demo-data", data={"confirm_phrase": "SİL"}, follow_redirects=True)
         assert resp.status_code == 200
@@ -450,9 +425,8 @@ class TestPurgeDemoData:
         with app.app_context():
             assert db.session.execute(db.select(WorkOrder)).scalars().first() is None
             assert db.session.execute(db.select(Makbuz)).scalars().first() is None
-            assert db.session.execute(db.select(Invoice)).scalars().first() is None
-            assert db.session.execute(db.select(InvoiceItem)).scalars().first() is None
-            assert db.session.execute(db.select(Payment)).scalars().first() is None
+            assert db.session.execute(db.select(MakbuzPayment)).scalars().first() is None
+            assert db.session.execute(db.select(PartyPayment)).scalars().first() is None
             assert db.session.execute(db.select(ExchangeRate)).scalars().first() is None
             assert db.session.execute(db.select(AuditLog)).scalars().first() is None
 
@@ -491,6 +465,7 @@ class TestPurgeDemoData:
 
         with app.app_context():
             assert db.session.execute(db.select(MakbuzPayment)).scalars().first() is None
+            assert db.session.execute(db.select(PartyPayment)).scalars().first() is None
             assert db.session.execute(db.select(MakbuzSendLog)).scalars().first() is None
             assert db.session.execute(db.select(Makbuz)).scalars().first() is None
 

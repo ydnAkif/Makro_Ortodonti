@@ -15,6 +15,15 @@ updates:
         applies-to: version-updates
         update-types: ["minor", "patch"]
 
+  # .pre-commit-config.yaml pins its own ruff revision; without this entry it
+  # silently drifts from requirements-dev.txt.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

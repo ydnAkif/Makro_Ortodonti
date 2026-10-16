@@ -237,11 +237,8 @@ def purge_demo_data():
         MakbuzPayment,
         PartyPayment,
         MakbuzSendLog,
-        Payment,
         ExchangeRate,
         AuditLog,
-        Invoice,
-        InvoiceItem,
     )
 
     if request.form.get("confirm_phrase", "").strip().upper() != "SİL":
@@ -253,9 +250,6 @@ def purge_demo_data():
     db.session.execute(db.delete(PartyPayment))
     db.session.execute(db.delete(MakbuzSendLog))
     db.session.execute(db.delete(Makbuz))
-    db.session.execute(db.delete(Payment))
-    db.session.execute(db.delete(InvoiceItem))
-    db.session.execute(db.delete(Invoice))
     db.session.execute(db.delete(WorkOrder))
     db.session.execute(db.delete(ExchangeRate))
     db.session.execute(db.delete(AuditLog))

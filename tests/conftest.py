@@ -12,7 +12,7 @@ from werkzeug.serving import make_server
 from app import create_app
 from app.extensions import db
 from app.models.base import Base
-from app.models.models import ExchangeRate, Patient, PatientTreatment, Party, PartyType, Settings, Treatment, User
+from app.models.models import ExchangeRate, Party, PartyType, Settings, Treatment, User
 
 
 class TestConfig:
@@ -109,10 +109,6 @@ def app(tmp_path):
             )
         )
 
-        patient = Patient(first_name="Ayse", last_name="Yilmaz", phone="5551112233")
-        db.session.add(patient)
-        db.session.flush()
-
         treatments_seed = [
             Treatment(name="Consultation", category="ana_islemler", price_eur=50.0),
             Treatment(name="Crown", category="ekstra_islemler", price_eur=200.0),
@@ -122,8 +118,7 @@ def app(tmp_path):
             db.session.add(t)
         db.session.flush()
 
-        # Test fixture: Hasta verisiyle ilişkili bir diş hekimi (DENTIST) oluştur.
-        # Patient → Party ilişkisi: hasta, bu diş hekimine yönlendirilmiştir (referred_by_id).
+        # Test fixture: bir diş hekimi (DENTIST) oluştur.
         dentist_party = Party(
             party_type=PartyType.DENTIST,
             name="Dr. Ayse Yilmaz",
@@ -133,18 +128,6 @@ def app(tmp_path):
         )
         db.session.add(dentist_party)
         db.session.flush()
-
-        patient.party_id = dentist_party.id
-
-        db.session.add(
-            PatientTreatment(
-                patient_id=patient.id,
-                party_id=dentist_party.id,
-                treatment_id=treatments_seed[0].id,
-                treatment_date=date.today(),
-                price_override_eur=55.0,
-            )
-        )
 
         db.session.add(ExchangeRate(rate_date=date.today(), eur_to_try=40.0, source="ecb"))
         db.session.commit()
