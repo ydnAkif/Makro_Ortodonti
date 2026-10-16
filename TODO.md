@@ -99,10 +99,13 @@
 ## 🚀 Gelecek Yol Haritası (v2.0 Planları)
 
 ### 🧹 0. Teknik Borç (Öncelikli)
-- [ ] **Eski EUR Fatura Modelinin Kaldırılması**:
-  - `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ve `invoice_service.py` v3 öncesi tasarıma aittir; üretim verisinde 0 kayıt vardır ve kullanıcı rotası yoktur.
-  - Hâlâ şunlar tarafından kullanılırlar: `reports_service.fetch_report_data`, `settings` (veri sıfırlama), `seeds.py`, `/patients/*` yönlendirmesi, `tests/conftest.py` fixture'ları ve çok sayıda test.
-  - Plan: raporları yalnızca `Makbuz`/`WorkOrder` verisine bağla → modelleri ve servisi sil → tabloları düşüren migration yaz → testleri sadeleştir.
+- [x] **Eski EUR Fatura Modelinin Kaldırılması**:
+  - `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment`, `invoice_service.py` ve `pdf_service.py` kaldırıldı; `Base.metadata` ve `SoftDeleteMixin` temizlendi. Aktif akış: **WorkOrder → Makbuz → MakbuzPayment/PartyPayment**.
+  - `20261016_02_drop_legacy_invoice_tables` migration'ı legacy tabloları düşürür (tablo boş değilse durur); `20260719_01` içindeki legacy hasta taşıma bloğu tablolar yoksa atlanacak şekilde koşullandırıldı.
+  - `/patients/*` yalnızca `/parties/`'e yönlendirir; seed, raporlar, ayarlar ve e-posta servisi legacy referanslardan arındırıldı. Raporlar yalnızca `Makbuz`/`WorkOrder` ve `Party` verisini okur.
+  - **Üretim DB'sine uygulandı** (`20261016_02`, head); 237 hekim ve 54 tedavi kaydı korundu.
+- [x] **Tedavi Kataloğunun Tek Kaynağa İndirilmesi**:
+  - Katalog hem `seeds.py` hem `20260720_02` migration'ında kopyalanmış ve drift yapmıştı (ekstra işlem para birimleri; `Z Zemberek` fiyatı). `app/constants.py` içindeki `TREATMENT_CATALOG` tek doğru kaynak yapıldı (üretim DB'siyle hizalı); migration aynı kaynaktan beslenir ve **idempotent** hâle getirildi.
 - [x] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**:
   - `data/makroortodonti.db` (gerçek hekim adları/telefonları) git geçmişinden `git filter-repo` ile çıkarıldı ve force-push edildi; depo private yapıldı.
 - [ ] **Düşük Kapsamalı Modüller**: `cli.py` (%63), `backup_service.py` (%77), `base_pdf.py` (%73), `bulk_message_queue.py` (%78), `makbuz_send_queue.py` (%85), `reports_service.py` / `reports_pdf_service.py` (%86).
@@ -116,8 +119,7 @@
 - [ ] **Diğer Listelerde Mobil Kart Dönüşümü**:
   - Aylık hesap özeti ve rapor sayfalarındaki geniş tablolar için mobilde dikey kart görünümü eklenecek.
 - [x] **Dark Mode Tema Değiştirici Düğmesi (UI Toggle)**: ✅ v1.8.0'da tamamlandı.
-- [ ] **Ciro & Tahsilat Trend Grafikleri**:
-  - Raporlar paneline Chart.js / ApexCharts entegrasyonu ile grafiksel görselleştirme eklenecek.
+- [x] **Ciro & Tahsilat Trend Grafikleri**: ✅ **v2.0'da tamamlanmıştı**. Raporlar panelinde Chart.js ile "Fatura" (ciro) ve "Tahsilat" serilerini içeren line chart, dark mode uyumlu. Canlı doğrulandı (ör. Mayıs–Temmuz 2026 dönemi verileriyle).
 
 ---
 
