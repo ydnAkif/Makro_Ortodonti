@@ -63,7 +63,7 @@ Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve apar
 
 ## 💎 v2.2.0 Modern Doktorlar UI & Kart Izgarası (Redesign)
 
-- **🎴 Doktor Kart Izgarası (Card Grid View)**: Hekim kayıtları için dairesel gradient başharf balonları (**AN** -> Alicia Demir), doğrudan WhatsApp erişimi ve borç durumu rozetleri içeren modern 3-kolonlu kart tasarımı.
+- **🎴 Doktor Kart Izgarası (Card Grid View)**: Hekim kayıtları için dairesel gradient başharf balonları (**AD** -> Alicia Demir), doğrudan WhatsApp erişimi ve borç durumu rozetleri içeren modern 3-kolonlu kart tasarımı.
 - **📑 Sadeleştirilmiş Modern Tablo**: Tekrarlayan hantal butonlar ve sıfır sütunları yerine birleştirilmiş akıllı finans hücresi ve temiz satır hover'ları.
 - **📊 Üst Metrik Kartları**: Doktorlar listesinin üzerinde 3 adet canlı istatistik kartı (Toplam Hekim, Toplam İş Hacmi, Açık Bakiye).
 - **🔀 Görünüm Değiştirici (Toggle)**: Kart ve Tablo görünüm modları arasında tek tıkla geçiş ve `localStorage` tercihi saklama.

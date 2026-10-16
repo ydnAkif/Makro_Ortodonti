@@ -41,7 +41,7 @@ class TestNormalizeDisplayName:
 class TestFormatTrPhone:
     def test_formats_common_turkish_phone_variants(self):
         expected = "+90 555 000 12 34"
-        assert format_tr_phone("+905550000084") == expected
+        assert format_tr_phone("+905550001234") == expected
         assert format_tr_phone("0555 000 12 34") == expected
         assert format_tr_phone("5550001234") == expected
 
@@ -248,8 +248,8 @@ class TestImportDedupe:
             "file": (
                 _xlsx(
                     [
-                        ["Demo Ağız Sağlığı", "+905550000164", None, None, None, None],
-                        ["Demo Diş Kliniği", "+905550000164", None, None, None, None],
+                        ["Demo Ağız Sağlığı", "+905550005678", None, None, None, None],
+                        ["Demo Diş Kliniği", "+905550005678", None, None, None, None],
                     ]
                 ),
                 "d.xlsx",
@@ -258,8 +258,8 @@ class TestImportDedupe:
         response = client.post("/parties/import", data=data, content_type="multipart/form-data", follow_redirects=True)
         assert "2 yeni" in response.get_data(as_text=True)
         with app.app_context():
-            names = db.session.execute(db.select(Party.name).where(Party.phone == "+905550000164")).scalars().all()
-            assert sorted(names) == ["Demo Diş Kliniği", "Demo Ağız Sağlığı"]
+            names = db.session.execute(db.select(Party.name).where(Party.phone == "+905550005678")).scalars().all()
+            assert sorted(names) == ["Demo Ağız Sağlığı", "Demo Diş Kliniği"]
 
     def test_turkish_case_name_match_updates(self, client, app):
         """'ŞAHİN işcan' gibi farklı büyük/küçük yazım mevcut kaydı güncellemeli."""

@@ -159,7 +159,7 @@ def test_adding_work_order_creates_draft_makbuz(client, app):
 
 def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, app):
     login(client, "admin", "admin-pass")
-    party_id = _make_doctor(app, name="Dr. KDV Özeti", phone="+905550000084")
+    party_id = _make_doctor(app, name="Dr. KDV Özeti", phone="+905550001234")
     with app.app_context():
         db.session.get(Party, party_id).previous_balance = Decimal("320.00")
         db.session.commit()
