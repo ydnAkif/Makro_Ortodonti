@@ -10,13 +10,14 @@ from typing import Any
 import bcrypt
 from sqlalchemy.orm import Session, scoped_session
 
+from app.constants import TREATMENT_CATALOG
+
 from .models import (
     ExchangeRate,
     Party,
     PartyType,
     Settings,
     Treatment,
-    TreatmentCategory,
     User,
 )
 
@@ -124,140 +125,8 @@ def seed_sample_data() -> str | None:
         return generated_password
 
     treatments = [
-        Treatment(
-            name="Dijital Planlama (Tek Çene)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1750.00,
-            currency="TL",
-        ),
-        Treatment(name="Lingual Ark", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1000.00, currency="TL"),
-        Treatment(
-            name="Dijital Plak (Adet)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1200.00, currency="TL"
-        ),
-        Treatment(name="Nance", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(
-            name="Şeffaf Plak (Soft, Medium, Hard)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1600.00,
-            currency="TL",
-        ),
-        Treatment(name="TPA", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1000.00, currency="TL"),
-        Treatment(name="Set-up'lı Sx", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(name="Habit Appliances", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1200.00, currency="TL"),
-        Treatment(
-            name="Dijital Model (Adet)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=500.00, currency="TL"
-        ),
-        Treatment(name="Quad Helix", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1200.00, currency="TL"),
-        Treatment(name="Bi Helix", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1200.00, currency="TL"),
-        Treatment(
-            name="Lingual Indirect Bonding Tek Çene 7-7",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=3500.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Lingual Indirect Bonding set-upsız Tek Diş",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=300.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Rapid Expansion (Hyrax Type) (Vidasız)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1400.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Labial Indirect Bonding Tek Çene",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1600.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Rapid Expansion (Mc Namara) (Vidasız)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1500.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Rapid Expansion (Fan Type) (Vidasız)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1500.00,
-            currency="TL",
-        ),
-        Treatment(name="Hawley", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(name="Molar Slider", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1500.00, currency="TL"),
-        Treatment(name="Wrap Around", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(name="Pendulum Appliance", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1500.00, currency="TL"),
-        Treatment(name="Lingual Retainer", category=TreatmentCategory.ANA_ISLEMLER, price_eur=450.00, currency="TL"),
-        Treatment(
-            name="Expansion (Transverse)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1500.00, currency="TL"
-        ),
-        Treatment(name="Sx Plak", category=TreatmentCategory.ANA_ISLEMLER, price_eur=375.00, currency="TL"),
-        Treatment(
-            name="Expansion (3 way Type) (Vidasız)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1400.00,
-            currency="TL",
-        ),
-        Treatment(name="Yer Tutucu (Sabit)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=850.00, currency="TL"),
-        Treatment(
-            name="Expansion (Fan Type) (Vidasız)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1400.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Yer Tutucu (Hareketli)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"
-        ),
-        Treatment(name="Bite Plate", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1500.00, currency="TL"),
-        Treatment(name="Gece Plağı", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1000.00, currency="TL"),
-        Treatment(name="Activator (FKO)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=2500.00, currency="TL"),
-        Treatment(
-            name="Durasoft Gece Plağı (2.5 mm)",
-            category=TreatmentCategory.ANA_ISLEMLER,
-            price_eur=1600.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Bionator (Açık-Kapalı)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=2700.00, currency="TL"
-        ),
-        Treatment(name="Eklem Splinti", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1750.00, currency="TL"),
-        Treatment(
-            name="Frankel (I, II, III, IV)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=3000.00, currency="TL"
-        ),
-        Treatment(name="Twin Block", category=TreatmentCategory.ANA_ISLEMLER, price_eur=3300.00, currency="TL"),
-        Treatment(
-            name="Horlama Apareyi (Akrilik)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=2900.00, currency="TL"
-        ),
-        Treatment(name="Herbst", category=TreatmentCategory.ANA_ISLEMLER, price_eur=4000.00, currency="TL"),
-        Treatment(
-            name="Horlama Apareyi (Plak)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=3600.00, currency="TL"
-        ),
-        Treatment(
-            name="Horlama Apareyi (SomnoMed)", category=TreatmentCategory.ANA_ISLEMLER, price_eur=5000.00, currency="TL"
-        ),
-        Treatment(name="Hotz Plate", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(name="Beyazlatma Plağı", category=TreatmentCategory.ANA_ISLEMLER, price_eur=1100.00, currency="TL"),
-        Treatment(name="Sporcu Plağı", category=TreatmentCategory.ANA_ISLEMLER, price_eur=2800.00, currency="TL"),
-        Treatment(name="PRO Sporcu Plağı", category=TreatmentCategory.ANA_ISLEMLER, price_eur=4000.00, currency="TL"),
-        Treatment(name="Bant", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=3.00, currency="USD"),
-        Treatment(name="Activator Tüpü", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=5.00, currency="EUR"),
-        Treatment(name="Tüplü Bant", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=4.00, currency="USD"),
-        Treatment(name="Hyrax Vida", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=20.00, currency="EUR"),
-        Treatment(name="Lingual Sheat", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=4.00, currency="USD"),
-        Treatment(name="3 way (Bertoni)", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=25.00, currency="EUR"),
-        Treatment(name="Ekstra Vida", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=4.50, currency="EUR"),
-        Treatment(name="Fantype (Hyrax)", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=60.00, currency="EUR"),
-        Treatment(
-            name="Z Zemberek, Finger Spring Vs.",
-            category=TreatmentCategory.EKSTRA_ISLEMLER,
-            price_eur=100.00,
-            currency="TL",
-        ),
-        Treatment(
-            name="Oklüzyon Yükseltme", category=TreatmentCategory.EKSTRA_ISLEMLER, price_eur=100.00, currency="TL"
-        ),
+        Treatment(name=name, category=category, price_eur=price, currency=currency)
+        for name, category, price, currency in TREATMENT_CATALOG
     ]
 
     settings_defaults = Settings.DEFAULTS.copy()
