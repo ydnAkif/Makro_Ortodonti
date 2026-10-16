@@ -5,6 +5,27 @@
 
 ---
 
+## ✅ v3.1.1 Sürümünde Tamamlananlar (Güvenlik & KVKK)
+
+- [x] **Kişisel Veri Temizliği (KVKK)**: Public repoda gerçek hekim verisi tespit edildi
+  (kaynak kodda 237 ad + 209 telefon, testlerde 3 ad + 3 telefon, geçmişteki
+  veritabanı ve bytecode'da tüm müşteri listesi). Depo **private** yapıldı; ardından
+  `git filter-repo` ile `seeds.py`, `data/makroortodonti.db` ve `.pyc` dosyaları tüm
+  geçmişten çıkarıldı, gerçek telefon numaraları değiştirildi ve force-push edildi.
+  Temizlik taze bir klonda tüm blob'lar taranarak doğrulandı.
+- [x] **Sentetik Seed Verisi**: `app/models/seeds.py` artık yalnızca kurgusal 12 hekim
+  içerir; tüm telefon numaraları uluslararası kurgusal aralık olan `+90 555` ile başlar.
+- [x] **Nüks Koruması**: `scripts/check_no_pii.py` + `.pre-commit-config.yaml` — `+90 555`
+  dışı telefon numarası, bcrypt hash'i, SQLite dosyası veya `.pyc` içeren commit'ler
+  engellenir. Gerçek numarayla commit denemesi yapılarak doğrulandı.
+- [x] **Kimlik Bilgisi Döndürme**: Geçmişteki veritabanında sızan admin bcrypt hash'i
+  nedeniyle admin şifresi `db-tools reset-password` ile yenilendi.
+- [x] **Bağımlılık Güvenliği**: Dependabot (pip gruplanmış minor/patch + GitHub Actions)
+  eklendi; CI action'ları node24 sürümlerine yükseltildi (checkout v7, setup-python v7,
+  cache v6) ve Node 20 deprecation uyarısı giderildi.
+
+---
+
 ## ✅ v3.1.1 Sürümünde Tamamlananlar (Toparlama)
 
 - [x] **Yedekleme Güvenliği**: Yedekler `PRAGMA integrity_check` ile doğrulanır (bozuk yedek silinir, eski sağlamlar korunur), tek dosya olarak yazılır. `flask db-tools backup` CLI komutu eklendi (cron/launchd ile uygulama kapalıyken de çalışır).
