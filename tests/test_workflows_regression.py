@@ -263,26 +263,6 @@ def test_privacy_html_redirects_and_audit_filters(client, app):
     assert client.get("/privacy/audit?action=update&entity_type=Party&actor=admin").status_code == 200
 
 
-def test_pdf_job_api_produces_downloadable_account(client, app, account):
-    from app.services.pdf_queue import PdfQueue
-
-    pid, mid = account
-    login(client, "admin", "admin-pass")
-    response = client.get(f"/api/v1/makbuzlar/{mid}")
-    assert response.status_code == 200
-    assert response.json["makbuz"]["grand_total"] == "1210.00"
-    assert client.get("/api/v1/makbuzlar/999999").status_code == 404
-    assert client.post("/api/v1/makbuzlar/999999/pdf-job").status_code == 404
-    response = client.post(f"/api/v1/makbuzlar/{mid}/pdf-job")
-    assert response.status_code == 202
-    jid = response.json["job_id"]
-    PdfQueue._worker_thread.join(timeout=10)
-    assert client.get(f"/api/v1/pdf-jobs/{jid}").json["ready"]
-    download = client.get(f"/api/v1/pdf-jobs/{jid}?download=1")
-    assert download.data.startswith(b"%PDF-")
-    assert client.get("/api/v1/pdf-jobs/missing").status_code == 404
-
-
 def test_paginated_work_orders_keep_total_and_navigation(client, app, account):
     pid, _ = account
     with app.app_context():

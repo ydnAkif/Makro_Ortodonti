@@ -61,6 +61,15 @@ class BasePDF(FPDF):
             value = value.replace(source, target)
         return value.encode("cp1252", errors="replace").decode("cp1252")
 
+    def fit_text(self, text: str, width: float) -> str:
+        """Tek satıra sığmayan metni üç noktayla kısaltır (geçerli yazı tipine göre)."""
+        text = self._safe_text(text)
+        if self.get_string_width(text) <= width:
+            return text
+        while text and self.get_string_width(text + "…") > width:
+            text = text[:-1]
+        return text + "…"
+
     def draw_header_banner(self, clinic_name: str, contacts_text: str, document_title: str, subtitle: str = ""):
         """Draw shared header with logo, clinic identity, document title, and divider line."""
         try:

@@ -70,11 +70,6 @@ def _parse_wo_items(raw: str | None) -> list[dict]:
     return []
 
 
-def _wo_to_try(wo: WorkOrder) -> Decimal:
-    """WorkOrder toplamını TL'ye çevir."""
-    return money(wo.total_price)
-
-
 def _wo_to_eur(wo: WorkOrder) -> Decimal:
     """WorkOrder toplamını EUR'ya çevir."""
     rate = _resolve_rate(wo.work_date, wo.exchange_rate_applied)

@@ -721,3 +721,142 @@ def test_receipts_migration_groups_v5_split_payments_and_keeps_every_row(tmp_pat
         )
         db.session.remove()
         db.engine.dispose()
+
+
+# ---------------------------------------------------------------------------
+# PDF kalem dökümü: aparey ve ekstra tek listede
+# ---------------------------------------------------------------------------
+
+
+def _wo(**kwargs):
+    from app.models.models import WorkOrder
+
+    base = dict(party_id=1, work_date=date(2026, 9, 1), patient_name="Hasta", extra_addons=None, is_remake=False)
+    base.update(kwargs)
+    base.setdefault("total_price", base.get("apparatus_price", 0) + base.get("extra_price", 0))
+    return WorkOrder(**base)
+
+
+def test_line_items_merge_apparatus_and_extras_with_try_amounts(app):
+    import json
+
+    from app.services.work_order_items import line_items
+
+    wo = _wo(
+        apparatus_type=json.dumps(
+            [
+                {"name": "Bi Helix", "price": 1200, "currency": "TL"},
+                {"name": "Activator (FKO)", "price": 2500, "currency": "TL"},
+            ]
+        ),
+        extra_addons=json.dumps(
+            [
+                {"name": "3 way (Bertoni)", "price": 25, "currency": "EUR"},
+                {"name": "Ekstra Vida", "price": 4.5, "currency": "EUR"},
+            ]
+        ),
+        apparatus_price=Decimal("3700.00"),
+        extra_price=Decimal("1638.73"),  # 29,50 € × 55,55 = 1.638,725 → kayıtta 1.638,73
+        exchange_rate_applied=Decimal("55.5500"),
+    )
+    with app.app_context():
+        lines = line_items(wo)
+    assert [(line.name, line.amount) for line in lines] == [
+        ("Bi Helix", Decimal("1200.00")),
+        ("Activator (FKO)", Decimal("2500.00")),
+        ("3 way (Bertoni)", Decimal("1388.75")),
+        ("Ekstra Vida", Decimal("249.98")),  # kuruş farkı son kaleme eklendi
+    ]
+    assert sum(line.amount for line in lines) == wo.total_price
+    assert not any(line.is_adjustment for line in lines)
+
+
+def test_line_items_show_manual_price_change_as_adjustment(app):
+    import json
+
+    from app.services.work_order_items import line_items
+
+    wo = _wo(
+        apparatus_type=json.dumps([{"name": "Hawley", "price": 1000, "currency": "TL"}]), apparatus_price=Decimal("900")
+    )
+    with app.app_context():
+        lines = line_items(wo)
+    assert [(line.name, line.amount, line.is_adjustment) for line in lines] == [
+        ("Hawley", Decimal("1000.00"), False),
+        ("Fiyat düzeltmesi", Decimal("-100.00"), True),
+    ]
+
+
+def test_line_items_plain_text_remake_and_usd(app):
+    import json
+
+    from app.models.models import ExchangeRate
+    from app.services.work_order_items import line_items
+
+    plain = _wo(
+        apparatus_type="Hawley Plak, Monoblok",
+        extra_addons="Vida",
+        apparatus_price=Decimal("500"),
+        extra_price=Decimal("50"),
+    )
+    remake = _wo(
+        apparatus_type=json.dumps([{"name": "Twin-block", "price": 3000, "currency": "TL"}]),
+        apparatus_price=Decimal("0"),
+        is_remake=True,
+    )
+    mixed = _wo(
+        apparatus_type=json.dumps([{"name": "Retainer", "price": 10, "currency": "EUR"}]),
+        extra_addons=json.dumps([{"name": "Yay", "price": 2, "currency": "USD"}]),
+        apparatus_price=Decimal("400.00"),
+        extra_price=Decimal("70.00"),
+        exchange_rate_applied=Decimal("40.0000"),
+        work_date=date(2026, 9, 1),
+    )
+    with app.app_context():
+        db.session.add(
+            ExchangeRate(rate_date=date(2026, 9, 1), eur_to_try=Decimal("40"), usd_to_try=Decimal("35"), source="ecb")
+        )
+        db.session.commit()
+        assert [(line.name, line.amount) for line in line_items(plain)] == [
+            ("Hawley Plak, Monoblok", Decimal("500.00")),
+            ("Vida", Decimal("50.00")),
+        ]
+        assert [(line.name, line.amount) for line in line_items(remake)] == [("Twin-block", Decimal("0.00"))]
+        assert [(line.name, line.amount) for line in line_items(mixed)] == [
+            ("Retainer", Decimal("400.00")),
+            ("Yay", Decimal("70.00")),  # USD kuru o günün kayıtlı kurundan (2 × 35)
+        ]
+
+
+def test_statement_pdf_lists_items_without_separate_extra_column(app):
+    import json
+
+    from app.services.makbuz_pdf_service import generate_makbuz_pdf
+
+    with app.app_context():
+        pid = _doctor(name="Dr. Kalem Kurgu")
+        PartyService.create_work_order(
+            pid,
+            {
+                "work_date": "2026-09-05",
+                "patient_name": "Hasta Kalem",
+                "apparatus_type": json.dumps([{"name": "Bi Helix", "price": 1200, "currency": "TL"}]),
+                "extra_addons": json.dumps([{"name": "Ekstra Vida", "price": 300, "currency": "TL"}]),
+                "apparatus_price": "1200",
+                "extra_price": "300",
+            },
+        )
+        makbuz = _makbuz(pid, 2026, 9)
+        pdf = generate_makbuz_pdf(makbuz, makbuz_work_orders := [*makbuz.party.work_orders])
+        assert pdf.startswith(b"%PDF") and makbuz_work_orders
+
+
+def test_line_items_label_priced_extras_without_names(app):
+    from app.services.work_order_items import line_items
+
+    wo = _wo(apparatus_type="Retainer", extra_addons=None, apparatus_price=Decimal("1800"), extra_price=Decimal("350"))
+    with app.app_context():
+        assert [(line.name, line.amount) for line in line_items(wo)] == [
+            ("Retainer", Decimal("1800.00")),
+            ("Diğer işlem", Decimal("350.00")),
+        ]

@@ -1,5 +1,4 @@
 from datetime import date
-from enum import Enum
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
 
@@ -95,23 +94,6 @@ def format_whatsapp_url(value: object) -> str:
     return f"https://wa.me/{digits}"
 
 
-def normalize_whatsapp_jid(value: object) -> str | None:
-    """Format phone number as a valid WhatsApp JID (e.g. 905551234567@s.whatsapp.net)."""
-    raw = str(value or "").strip()
-    digits = "".join(char for char in raw if char.isdigit())
-    if not digits:
-        return None
-    if len(digits) == 10:
-        digits = "90" + digits
-    elif len(digits) == 11 and digits.startswith("0"):
-        digits = "90" + digits[1:]
-    elif len(digits) == 12 and digits.startswith("90"):
-        pass
-    else:
-        return f"{digits}@s.whatsapp.net"
-    return f"{digits}@s.whatsapp.net"
-
-
 def normalize_treatment_fields(name, description, category, price_eur, currency=None):
     """Validate treatment input identically for forms, JSON and spreadsheets."""
     clean_name = str(name or "").strip()
@@ -159,31 +141,6 @@ def parse_decimal(val_str: str, scale: str = "0.01") -> Decimal | None:
             return None
         return value.quantize(Decimal(scale), rounding=ROUND_HALF_UP)
     except (InvalidOperation, ValueError, TypeError):
-        return None
-
-
-def parse_int(val_str: str) -> int | None:
-    """Safely parse a string value to integer, returning None if malformed or empty."""
-    if not val_str:
-        return None
-    try:
-        return int(val_str.strip())
-    except (ValueError, TypeError):
-        return None
-
-
-def parse_enum(enum_class: type[Enum], val: str) -> Enum | None:
-    """Safely parse a string value to an enum member, returning None if malformed or empty."""
-    if not val:
-        return None
-    try:
-        # Support either string value or name matching
-        val_clean = val.strip()
-        try:
-            return enum_class(val_clean)
-        except ValueError:
-            return enum_class[val_clean]
-    except (ValueError, KeyError, TypeError):
         return None
 
 

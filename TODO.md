@@ -11,6 +11,14 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Yeni görsel dil (v6.css, tek stil dosyası), yeni kabuk ve genel bakış, koyu tema, PDF paleti.
 - [x] V5 incelemesindeki yedi hata: Türkçe dosya adlı PDF'ler, KDV değişiminde kaybolan tahsilat, yarım silinen ödemeler, personelin özet silmesi, portal yönlendirme döngüsü, günlük görünüm hesapları, aralık dışı parametreler.
 
+## V6.1 (17 Ekim 2026)
+
+- [x] Açılır listelerde okun metnin üstüne binmesi giderildi (tüm form seçicileri).
+- [x] Hesap özeti ekranı yeni tasarıma taşındı; dönem seçici, tek gösterge şeridi, kilitli dönem bilgisi.
+- [x] Doktora giden PDF'lerde aparey ve ekstra işlemler tek listede, kalem kalem ve TL tutarıyla.
+- [x] Doktor/dönem raporu PDF'lerinde taşan özet, yanlış rapor tarihi ve eksik "resmi fatura değildir" uyarısı düzeltildi.
+- [x] Ulaşılamayan kod kaldırıldı: 10 JSON uç noktası + PDF kuyruğu, eski /patients yönlendirmeleri, toplu özet oluştur/sil, ayar sıfırlama ve tüm veriyi silme rotaları, kullanılmayan yardımcılar, `users.api_token_hash` sütunu (migration 20261018_02).
+
 ## Sonraki işler
 
 - [ ] Seçilen e-Fatura sağlayıcısının resmi API belgeleriyle bağlantıyı kur; test ortamında doğrula.

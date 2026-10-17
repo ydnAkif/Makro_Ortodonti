@@ -233,17 +233,12 @@ class User(UserMixin, Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     party_id: Mapped[int | None] = mapped_column(ForeignKey("parties.id"), nullable=True, index=True)
-    # SHA-256 hex digest of a bearer token for /api/v1/*, not the token
-    # itself — the raw token is shown once at generation time and cannot be
-    # recovered from this column (same pattern as GitHub/Stripe API keys).
-    api_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
 
     party: Mapped["Party | None"] = relationship(lazy="selectin")
 
     ROLE_ADMIN = "admin"
     ROLE_STAFF = "staff"
     ROLE_DENTIST = "dentist"
-    VALID_ROLES = [ROLE_ADMIN, ROLE_STAFF, ROLE_DENTIST]
 
     def __repr__(self) -> str:
         return f"<User {self.username} ({self.role})>"
@@ -293,39 +288,6 @@ class WorkOrder(Base, TimestampMixin):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     party: Mapped["Party"] = relationship(lazy="selectin")
-
-    def recalculate_total(self) -> None:
-        self.total_price = money(self.apparatus_price + self.extra_price)
-
-    @property
-    def apparatus_list(self) -> list[str]:
-        """Return structured list of apparatus types (handles JSON string, comma, or newline)."""
-        if not self.apparatus_type:
-            return []
-        import json
-
-        try:
-            val = json.loads(self.apparatus_type)
-            if isinstance(val, list):
-                return [str(x).strip() for x in val if str(x).strip()]
-        except Exception:
-            pass
-        return [part.strip() for part in self.apparatus_type.replace("\n", ",").split(",") if part.strip()]
-
-    @property
-    def extra_addons_list(self) -> list[str]:
-        """Return structured list of extra addons (handles JSON string, comma, or newline)."""
-        if not self.extra_addons:
-            return []
-        import json
-
-        try:
-            val = json.loads(self.extra_addons)
-            if isinstance(val, list):
-                return [str(x).strip() for x in val if str(x).strip()]
-        except Exception:
-            pass
-        return [part.strip() for part in self.extra_addons.replace("\n", ",").split(",") if part.strip()]
 
     @staticmethod
     def _item_names(raw: str | None) -> list[str]:

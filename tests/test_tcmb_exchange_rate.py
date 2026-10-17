@@ -75,18 +75,9 @@ def test_fetch_usd_try_rate_uses_tcmb_when_frankfurter_fails():
 
 def test_work_order_apparatus_and_extra_lists():
     wo_plain = WorkOrder(apparatus_type="Hawley Plak, Monoblok", extra_addons="Zemberek\nVida")
-    assert wo_plain.apparatus_list == ["Hawley Plak", "Monoblok"]
-    assert wo_plain.extra_addons_list == ["Zemberek", "Vida"]
+    assert wo_plain.apparatus_names == ["Hawley Plak", "Monoblok"]
+    assert wo_plain.extra_names == ["Zemberek", "Vida"]
 
     wo_json = WorkOrder(apparatus_type='["Hawley", "Expansion"]', extra_addons='["Spring"]')
-    assert wo_json.apparatus_list == ["Hawley", "Expansion"]
-    assert wo_json.extra_addons_list == ["Spring"]
-
-
-def test_normalize_whatsapp_jid():
-    from app.services.validation_service import normalize_whatsapp_jid
-
-    assert normalize_whatsapp_jid("0555 123 45 67") == "905551234567@s.whatsapp.net"
-    assert normalize_whatsapp_jid("5551234567") == "905551234567@s.whatsapp.net"
-    assert normalize_whatsapp_jid("+90 (555) 123-4567") == "905551234567@s.whatsapp.net"
-    assert normalize_whatsapp_jid("") is None
+    assert wo_json.apparatus_names == ["Hawley", "Expansion"]
+    assert wo_json.extra_names == ["Spring"]

@@ -3467,3 +3467,54 @@ a.receipt-no:hover {
     text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
     text-underline-offset: 3px;
 }
+
+/* Açılır listeler: ok simgesinin alanı her boyutta korunur.
+   (Üstteki padding kısaltmaları Bootstrap'in sağ boşluğunu eziyordu.) */
+.form-select,
+.compact-form .form-select,
+.period-stepper-group .form-select {
+    padding-right: 2.1rem;
+    background-position: right 0.65rem center;
+    background-size: 12px 9px;
+}
+
+.form-select-sm {
+    padding-right: 1.9rem;
+    background-position: right 0.55rem center;
+}
+
+.period-stepper-group .form-select {
+    padding-left: 0.5rem;
+}
+
+/* Hesap özeti detayı */
+.statement-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--surface-sunken);
+}
+
+.statement-recalc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.toolbar-panel .period-stepper-group .form-select {
+    width: auto;
+}
+
+.item-line {
+    line-height: 1.7;
+    white-space: nowrap;
+}
+
+.item-line.is-adjustment {
+    color: var(--muted);
+    font-style: italic;
+}

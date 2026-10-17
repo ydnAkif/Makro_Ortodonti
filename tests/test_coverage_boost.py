@@ -788,47 +788,6 @@ class TestValidationService:
 
         assert parse_decimal("not-a-number") is None
 
-    def test_parse_int_valid(self):
-        from app.services.validation_service import parse_int
-
-        assert parse_int("42") == 42
-        assert parse_int(" 42 ") == 42
-
-    def test_parse_int_empty(self):
-        from app.services.validation_service import parse_int
-
-        assert parse_int("") is None
-        assert parse_int(None) is None
-
-    def test_parse_int_invalid(self):
-        from app.services.validation_service import parse_int
-
-        assert parse_int("abc") is None
-
-    def test_parse_enum_valid(self):
-        from app.models.models import PartyType
-        from app.services.validation_service import parse_enum
-
-        assert parse_enum(PartyType, "dentist") == PartyType.DENTIST
-
-    def test_parse_enum_invalid(self):
-        from app.models.models import PartyType
-        from app.services.validation_service import parse_enum
-
-        assert parse_enum(PartyType, "nonexistent") is None
-
-    def test_parse_enum_empty(self):
-        from app.models.models import PartyType
-        from app.services.validation_service import parse_enum
-
-        assert parse_enum(PartyType, "") is None
-        assert parse_enum(PartyType, None) is None
-
-
-# ============================================================
-# settings routes — extra coverage
-# ============================================================
-
 
 class TestSettingsExtra:
     def test_update_smtp_password_encrypted(self, client, app):

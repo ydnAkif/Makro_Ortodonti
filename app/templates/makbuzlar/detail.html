@@ -2,308 +2,217 @@
 {% block title %}{{ party.name }} Hesap Özeti - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('makbuzlar.list_makbuzlar', year=year, month=month) }}">Hesap Özeti</a></li>
-            <li class="breadcrumb-item active">{{ party.name }}</li>
-        </ol>
-    </nav>
+{% set prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1) %}
+{% set next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1) %}
+{% set period_label = months[month - 1][1] ~ ' ' ~ year %}
+{% set locked = makbuz and (makbuz.payment_entries or makbuz.collected_amount > 0) %}
+
+<nav class="workspace-breadcrumb" aria-label="Konum">
+    <a href="{{ url_for('makbuzlar.list_makbuzlar', year=year, month=month) }}">Hesap özetleri</a>
+    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    <span>{{ party.name }}</span>
+</nav>
+
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">Aylık hesap özeti · {{ period_label }}</span>
+        <h1 class="page-title">{{ party.name }}</h1>
+        <p class="page-lede">
+            {% if makbuz %}
+                {% if makbuz.status == 'paid' %}<span class="badge badge-tint-success">Ödendi</span>
+                {% elif makbuz.is_partially_paid %}<span class="badge badge-tint-warning">Kısmi ödendi</span>
+                {% elif makbuz.status == 'sent' %}<span class="badge badge-tint-info">Gönderildi</span>
+                {% else %}<span class="badge badge-tint-secondary">Gönderilmedi</span>{% endif %}
+                {% if makbuz.sent_at %} · Gönderim {{ makbuz.sent_at.strftime('%d.%m.%Y %H:%M') }}{% endif %}
+                {% if makbuz.status == 'paid' and makbuz.paid_at %} · Kapanış {{ makbuz.paid_at.strftime('%d.%m.%Y') }}{% endif %}
+            {% else %}
+                Bu dönem için özet oluşturulmadı
+            {% endif %}
+        </p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('parties.detail_party', party_id=party.id, year=year, month=month) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person" aria-hidden="true"></i>Doktor</a>
+        <a href="{{ url_for('parties.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
+    </div>
+</header>
+
+<div class="toolbar-panel">
+    <form method="GET" action="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id) }}" class="period-stepper-group" aria-label="Dönem">
+        <a class="btn-stepper" href="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id, year=prev_year, month=prev_month) }}" aria-label="Önceki ay"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <span class="stepper-divider" aria-hidden="true"></span>
+        <select name="month" class="form-select stepper-control" aria-label="Ay" onchange="this.form.submit()">
+            {% for m_num, m_name in months %}<option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>{% endfor %}
+        </select>
+        <select name="year" class="form-select stepper-control" aria-label="Yıl" onchange="this.form.submit()">
+            {% for y in range(year - 2, year + 3) %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+        <span class="stepper-divider" aria-hidden="true"></span>
+        <a class="btn-stepper" href="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id, year=next_year, month=next_month) }}" aria-label="Sonraki ay"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <noscript><button class="btn btn-sm btn-outline-secondary" type="submit">Göster</button></noscript>
+    </form>
+    {% if party.phone %}<span class="text-muted small ms-auto"><i class="bi bi-whatsapp" aria-hidden="true"></i> {{ party.phone|phone_display }}</span>{% endif %}
+    {% if party.email %}<span class="text-muted small{% if not party.phone %} ms-auto{% endif %}"><i class="bi bi-envelope" aria-hidden="true"></i> {{ party.email }}</span>{% endif %}
 </div>
 
-<!-- Doctor Header -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center">
-                <div class="avatar-circle me-3 bg-success bg-opacity-10 text-success fw-bold rounded-circle d-flex align-items-center justify-content-center" style="width:56px;height:56px;font-size:1.2rem;">
-                    {{ (party.name[:2] if party else 'DH')|upper }}
-                </div>
-                <div>
-                    <h3 class="mb-0">{{ party.name }}</h3>
-                    {% if party.phone %}<span class="text-muted"><i class="bi bi-telephone me-1"></i>{{ party.phone|phone_display }}</span>{% endif %}
-                    {% if party.email %}<span class="text-muted ms-3"><i class="bi bi-envelope me-1"></i>{{ party.email }}</span>{% endif %}
-                </div>
-            </div>
-            <a href="{{ url_for('parties.detail_party', party_id=party.id) }}" class="btn btn-outline-primary">
-                <i class="bi bi-person"></i> Doktor Detayı
-            </a>
-        </div>
+{% if makbuz %}
+<div class="stat-strip" aria-label="Dönem özeti">
+    <div>
+        <span class="stat-label">Bu ayın işi</span>
+        <strong>{{ makbuz.subtotal|tl }}</strong>
+        <small class="stat-note">{{ work_orders|length }} iş emri · KDV hariç</small>
     </div>
-</div>
-
-<!-- Month Filter -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-        <form method="GET" action="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id) }}" class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label">Yıl</label>
-                <select name="year" class="form-select" aria-label="Yıl" onchange="this.form.submit()">
-                    {% for y in range(2024, 2031) %}
-                    <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Ay</label>
-                <select name="month" class="form-select" aria-label="Ay" onchange="this.form.submit()">
-                    {% for m_num, m_name in months %}
-                    <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-2">
-                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel"></i> Filtrele</button>
-            </div>
-        </form>
+    <div>
+        <span class="stat-label">KDV</span>
+        <strong>{{ makbuz.vat_amount|tl }}</strong>
+        <small class="stat-note">{% if makbuz.vat_applied %}%{{ '{:.0f}'.format(makbuz.vat_rate) }} · yalnızca bu ayın işine{% else %}Uygulanmıyor{% endif %}</small>
     </div>
-</div>
-
-<!-- Summary -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <article class="card metric-card h-100">
-            <div class="card-body">
-                <span class="metric-icon"><i class="bi bi-gear"></i></span>
-                <div class="metric-label">Aparat Toplamı</div>
-                <p class="metric-value">₺{{ "{:,.2f}".format(total_apparatus) }}</p>
-            </div>
-        </article>
-    </div>
-    <div class="col-md-4">
-        <article class="card metric-card h-100" style="--metric-color: var(--success-500); --metric-tint: rgba(45,155,115,.13);">
-            <div class="card-body">
-                <span class="metric-icon"><i class="bi bi-plus-circle"></i></span>
-                <div class="metric-label">Ekstra Toplam</div>
-                <p class="metric-value">₺{{ "{:,.2f}".format(total_extra) }}</p>
-            </div>
-        </article>
-    </div>
-    <div class="col-md-4">
-        <article class="card metric-card h-100" style="--metric-color: var(--sky-500); --metric-tint: rgba(53,175,208,.13);">
-            <div class="card-body">
-                <span class="metric-icon"><i class="bi bi-cash-stack"></i></span>
-                <div class="metric-label">Genel Toplam (canlı)</div>
-                <p class="metric-value">₺{{ "{:,.2f}".format(total_price) }}</p>
-            </div>
-        </article>
-    </div>
-</div>
-
-<!-- Makbuz Status / Actions -->
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body">
-        {% if makbuz %}
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-            <div style="min-width: 260px;">
-                {% if makbuz.status == 'paid' %}
-                <span class="badge-tint badge-tint-success mb-2"><i class="bi bi-check-circle-fill"></i> Ödendi</span>
-                {% elif makbuz.is_partially_paid %}
-                <span class="badge-tint badge-tint-warning mb-2"><i class="bi bi-pie-chart-fill"></i> Kısmi Ödendi</span>
-                {% elif makbuz.status == 'sent' %}
-                <span class="badge-tint badge-tint-info mb-2"><i class="bi bi-send-fill"></i> Gönderildi</span>
-                {% else %}
-                <span class="badge-tint badge-tint-secondary mb-2"><i class="bi bi-pencil-square"></i> Taslak</span>
-                {% endif %}
-                <p class="mb-1">Matrah: <strong>₺{{ "{:,.2f}".format(makbuz.subtotal) }}</strong>
-                    {% if makbuz.vat_applied %} + KDV (%{{ '{:.2f}'.format(makbuz.vat_rate) }}): <strong>₺{{ "{:,.2f}".format(makbuz.vat_amount) }}</strong>{% endif %}
-                </p>
-                <p class="mb-1">Dönem Toplamı: <strong class="fs-5">₺{{ "{:,.2f}".format(makbuz.grand_total) }}</strong></p>
-                {% if makbuz.grand_total > 0 %}
-                {% set pct = [((makbuz.collected_amount / makbuz.grand_total) * 100)|int, 100]|min %}
-                <div class="payment-progress-bar mb-2" title="%{{ pct }} tahsil edildi">
-                    <div class="payment-progress-fill" style="width: {{ pct }}%;"></div>
-                </div>
-                {% endif %}
-                {% if makbuz.collected_amount > 0 %}
-                <p class="mb-1">Tahsil edilen: <strong class="text-success">₺{{ "{:,.2f}".format(makbuz.collected_amount) }}</strong> · Dönemden kalan: <strong class="text-danger">₺{{ "{:,.2f}".format(makbuz.outstanding_amount) }}</strong></p>
-                {% endif %}
-                {% if statement and statement.previous_balance > 0 %}
-                <p class="mb-1">Önceki dönemlerden devir: <strong class="text-danger">₺{{ "{:,.2f}".format(statement.previous_balance) }}</strong></p>
-                {% endif %}
-                {% if statement %}<p class="mb-1">Toplam açık bakiye: <strong class="fs-5">₺{{ "{:,.2f}".format(statement.total_due) }}</strong></p>{% endif %}
-                {% if makbuz.luca_invoice_no %}
-                <div class="mt-2 p-2 rounded bg-success-subtle border border-success-subtle small">
-                    <i class="bi bi-patch-check-fill text-success me-1"></i>
-                    <strong>Kayıtlı fatura numarası:</strong> <code>{{ makbuz.luca_invoice_no }}</code>
-                    {% if makbuz.luca_ettn %}<span class="text-muted ms-1">(ETTN: {{ makbuz.luca_ettn[:8] }}…)</span>{% endif %}
-                </div>
-                {% elif makbuz.luca_error %}
-                <div class="mt-2 p-2 rounded bg-danger-subtle border border-danger-subtle small text-danger">
-                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                    <strong>Önceki entegrasyon kaydı:</strong> {{ makbuz.luca_error }}
-                </div>
-                {% endif %}
-                {% if makbuz.sent_at %}<small class="text-muted">Gönderildi: {{ makbuz.sent_at.strftime('%d.%m.%Y %H:%M') }}</small><br>{% endif %}
-                {% if makbuz.status == 'paid' %}<small class="text-muted">Kapatıldı: {{ makbuz.paid_at.strftime('%d.%m.%Y') if makbuz.paid_at else '-' }}</small>{% endif %}
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                {% if not makbuz.payment_entries and makbuz.collected_amount <= 0 %}
-                <form method="POST" action="{{ url_for('makbuzlar.generate_makbuz', party_id=party.id) }}">
-                    <input type="hidden" name="year" value="{{ year }}">
-                    <input type="hidden" name="month" value="{{ month }}">
-                    <div class="form-check form-switch mb-1">
-                        <input class="form-check-input" type="checkbox" name="vat_applied" id="vat_applied" {% if makbuz.vat_applied %}checked{% endif %}>
-                        <label class="form-check-label" for="vat_applied">Bu doktora KDV uygula</label>
-                    </div>
-                    <div class="input-group input-group-sm mb-2">
-                        <input type="hidden" name="vat_rate" value="10.00">
-                        <input type="text" class="form-control" value="%10" readonly aria-label="Sabit KDV oranı">
-                        <span class="input-group-text">%</span>
-                    </div>
-                    <button type="submit" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-arrow-repeat"></i> Özeti Güncelle</button>
-                </form>
-                {% endif %}
-                <div class="btn-group align-self-start">
-                    <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary">
-                        <i class="bi bi-file-earmark-pdf"></i> PDF Önizle
-                    </a>
-                    <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id, download=1) }}" class="btn btn-outline-secondary" title="PDF İndir">
-                        <i class="bi bi-download"></i>
-                    </a>
-                </div>
-                <form method="POST" action="{{ url_for('makbuzlar.send_makbuz', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti WhatsApp üzerinden gönderilsin mi?">
-                    <button type="submit" class="btn btn-success"><i class="bi bi-whatsapp"></i> {% if makbuz.status == 'draft' %}WhatsApp'tan gönder{% else %}Yeniden gönder{% endif %}</button>
-                </form>
-                <form method="POST" action="{{ url_for('makbuzlar.send_makbuz_email_route', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti PDF'i doktorun e-posta adresine gönderilsin mi?">
-                    <button type="submit" class="btn btn-outline-primary" {% if not party.email %}disabled title="Doktorun e-posta adresi kayıtlı değil"{% endif %}><i class="bi bi-envelope"></i> E-posta Gönder</button>
-                </form>
-
-                {% if makbuz.outstanding_amount > 0 %}
-                <a href="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Ödeme Kaydet</a>
-                {% elif makbuz.status == 'paid' %}
-                <form method="POST" action="{{ url_for('payments.unmark_paid', makbuz_id=makbuz.id) }}" data-confirm="Ödeme kaydı geri alınsın mı?">
-                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> Ödemeyi Geri Al</button>
-                </form>
-                {% endif %}
-                {% if not makbuz.payment_entries and makbuz.collected_amount <= 0 %}
-                <form method="POST" action="{{ url_for('makbuzlar.delete_makbuz', makbuz_id=makbuz.id) }}" data-confirm="Bu aylık hesap özeti kalıcı olarak silinecek. Gönderim geçmişi korunur. Emin misiniz?">
-                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
-                </form>
-                {% endif %}
-            </div>
-        </div>
-        {% else %}
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-            <p class="mb-0 text-muted">Bu dönem için henüz aylık hesap özeti oluşturulmadı. Bu belge yalnızca doktora bilgi vermek içindir; resmi fatura veya makbuz değildir.</p>
-            <form method="POST" action="{{ url_for('makbuzlar.generate_makbuz', party_id=party.id) }}" class="d-flex align-items-end gap-2">
-                <input type="hidden" name="year" value="{{ year }}">
-                <input type="hidden" name="month" value="{{ month }}">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" name="vat_applied" id="vat_applied_new" {% if party.applies_kdv %}checked{% endif %}>
-                    <label class="form-check-label" for="vat_applied_new">Bu doktora KDV uygula</label>
-                </div>
-                <div class="input-group input-group-sm" style="width:8rem;">
-                    <input type="hidden" name="vat_rate" value="10.00">
-                    <input type="text" class="form-control" value="%10" readonly aria-label="Sabit KDV oranı">
-                    <span class="input-group-text">%</span>
-                </div>
-                <button type="submit" class="btn btn-primary" {% if not work_orders %}disabled{% endif %}><i class="bi bi-file-text"></i> Aylık Özet Oluştur</button>
-            </form>
-        </div>
+    <div class="is-positive">
+        <span class="stat-label">Bu döneme tahsil edilen</span>
+        <strong>{{ makbuz.collected_amount|tl }}</strong>
+        {% if makbuz.grand_total > 0 %}
+        {% set pct = [((makbuz.collected_amount / makbuz.grand_total) * 100)|int, 100]|min %}
+        <div class="meter mt-2{% if pct >= 100 %} is-done{% endif %}" role="img" aria-label="Dönem toplamının yüzde {{ pct }}'i tahsil edildi"><span style="width: {{ pct }}%"></span></div>
+        <small class="stat-note mt-1">Dönem toplamı {{ makbuz.grand_total|tl }} · kalan {{ makbuz.outstanding_amount|tl }}</small>
         {% endif %}
     </div>
-</div>
-
-{% if makbuz and (makbuz.payment_entries or (statement and statement.previous_periods)) %}
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white"><h5 class="mb-0"><i class="bi bi-journal-text"></i> Bakiye Açıklaması</h5></div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead><tr><th>Kaynak</th><th>Açıklama</th><th class="text-end">Tutar</th></tr></thead>
-                <tbody>
-                    {% for period in statement.previous_periods %}
-                    <tr>
-                        <td><strong>{{ period.period_label }}</strong></td>
-                        <td>₺{{ "{:,.2f}".format(period.original_total) }} hesap özeti − ₺{{ "{:,.2f}".format(period.collected) }} tahsilat</td>
-                        <td class="text-end fw-bold text-danger">₺{{ "{:,.2f}".format(period.outstanding) }} kalan</td>
-                    </tr>
-                    {% endfor %}
-                    {% for entry in makbuz.payment_entries %}
-                    <tr>
-                        <td><strong>{{ entry.payment_date.strftime('%d.%m.%Y') }}</strong></td>
-                        <td>Bu dönem tahsilatı{% if entry.reference %} · {{ entry.reference }}{% endif %}{% if entry.notes %} · {{ entry.notes }}{% endif %}</td>
-                        <td class="text-end fw-bold text-success">−₺{{ "{:,.2f}".format(entry.amount) }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="{% if statement and statement.total_due > 0 %}is-balance{% else %}is-positive{% endif %}">
+        <span class="stat-label">Toplam açık bakiye</span>
+        <strong>{{ (statement.total_due if statement else makbuz.outstanding_amount)|tl }}</strong>
+        <small class="stat-note">{% if statement and statement.carried_over_balance > 0 %}Önceki dönemlerden devir {{ statement.carried_over_balance|tl }} dahil{% else %}Devreden borç yok{% endif %}</small>
     </div>
 </div>
+
+<section class="work-panel" aria-labelledby="statement-actions-title">
+    <div class="work-panel__header">
+        <div>
+            <h2 id="statement-actions-title">Gönderim ve tahsilat</h2>
+            <p>Bilgilendirme belgesidir; resmi fatura veya makbuz değildir.</p>
+        </div>
+        <div class="workspace-actions">
+            <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF önizle</a>
+            <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id, download=1) }}" class="btn btn-outline-secondary btn-sm" aria-label="PDF indir"><i class="bi bi-download" aria-hidden="true"></i></a>
+            <form method="POST" action="{{ url_for('makbuzlar.send_makbuz_email_route', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti PDF'i doktorun e-posta adresine gönderilsin mi?">
+                <button type="submit" class="btn btn-outline-secondary btn-sm" {% if not party.email %}disabled title="Doktorun e-posta adresi kayıtlı değil"{% endif %}><i class="bi bi-envelope" aria-hidden="true"></i>E-posta</button>
+            </form>
+            <form method="POST" action="{{ url_for('makbuzlar.send_makbuz', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti WhatsApp üzerinden gönderilsin mi?">
+                <button type="submit" class="btn btn-outline-secondary btn-sm" {% if not party.phone %}disabled title="Doktorun telefonu kayıtlı değil"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i>{% if makbuz.status == 'draft' %}WhatsApp'tan gönder{% else %}Yeniden gönder{% endif %}</button>
+            </form>
+            {% if makbuz.outstanding_amount > 0 %}
+            <a href="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat kaydet</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if makbuz.payment_entries or (statement and (statement.previous_periods or statement.party_previous_balance > 0)) %}
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <caption class="visually-hidden">Bakiye açıklaması</caption>
+            <thead><tr><th>Kaynak</th><th>Açıklama</th><th class="text-end">Tutar</th></tr></thead>
+            <tbody>
+                {% for period in statement.previous_periods %}
+                <tr>
+                    <td><a class="record-name" href="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id, year=period.makbuz.year, month=period.makbuz.month) }}">{{ period.period_label }}</a></td>
+                    <td>{{ period.original_total|tl }} hesap özeti − {{ period.collected|tl }} tahsilat</td>
+                    <td class="text-end num-cell is-overdue">{{ period.outstanding|tl }} kalan</td>
+                </tr>
+                {% endfor %}
+                {% if statement and statement.party_previous_balance > 0 %}
+                <tr>
+                    <td><span class="record-name">Açılış borcu</span></td>
+                    <td>Sisteme geçişte devreden borç</td>
+                    <td class="text-end num-cell is-overdue">{{ statement.party_previous_balance|tl }} kalan</td>
+                </tr>
+                {% endif %}
+                {% for entry in makbuz.payment_entries %}
+                <tr>
+                    <td><span class="record-name">{{ entry.payment_date.strftime('%d.%m.%Y') }}</span>{% if entry.receipt %}<a class="receipt-no record-meta" href="{{ url_for('payments.receipt_detail', receipt_id=entry.receipt.id) }}">{{ entry.receipt.receipt_no }}</a>{% endif %}</td>
+                    <td>Bu dönem tahsilatı{% if entry.reference %} · {{ entry.reference }}{% endif %}{% if entry.notes %} · {{ entry.notes }}{% endif %}</td>
+                    <td class="text-end num-cell is-credit">−{{ entry.amount|tl }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="statement-footer">
+        {% if not locked %}
+        <form method="POST" action="{{ url_for('makbuzlar.generate_makbuz', party_id=party.id) }}" class="statement-recalc">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" name="vat_applied" id="vat_applied" {% if makbuz.vat_applied %}checked{% endif %}>
+                <label class="form-check-label" for="vat_applied">Bu aya %10 KDV uygula</label>
+            </div>
+            <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Yeniden hesapla</button>
+        </form>
+        {% else %}
+        <span class="text-muted small"><i class="bi bi-lock" aria-hidden="true"></i> Tahsilat alınmış dönem kilitlidir; KDV ve tutarlar değiştirilemez.</span>
+        {% endif %}
+        <div class="ms-auto d-flex gap-2">
+            {% if makbuz.status == 'paid' and has_permission(current_user, 'billing.cancel_makbuz') %}
+            <form method="POST" action="{{ url_for('payments.unmark_paid', makbuz_id=makbuz.id) }}" data-confirm="Bu döneme dokunan tahsilat fişleri bütün parçalarıyla geri alınsın mı?">
+                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Tahsilatları geri al</button>
+            </form>
+            {% endif %}
+            {% if not locked and has_permission(current_user, 'billing.delete_makbuz') %}
+            <form method="POST" action="{{ url_for('makbuzlar.delete_makbuz', makbuz_id=makbuz.id) }}" data-confirm="Bu aylık hesap özeti kalıcı olarak silinecek. Gönderim geçmişi korunur. Emin misiniz?">
+                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash" aria-hidden="true"></i>Sil</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% else %}
+<section class="panel mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <p class="mb-0 text-muted">{{ period_label }} için henüz aylık hesap özeti yok. Özet doktora bilgi vermek içindir; resmi fatura veya makbuz değildir.</p>
+        <form method="POST" action="{{ url_for('makbuzlar.generate_makbuz', party_id=party.id) }}" class="statement-recalc">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" role="switch" name="vat_applied" id="vat_applied_new" {% if party.applies_kdv %}checked{% endif %}>
+                <label class="form-check-label" for="vat_applied_new">%10 KDV uygula</label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" {% if not work_orders %}disabled{% endif %}><i class="bi bi-file-text" aria-hidden="true"></i>Aylık özet oluştur</button>
+        </form>
+    </div>
+</section>
 {% endif %}
 
-<!-- Work Orders Table -->
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white">
-        <h5 class="mb-0"><i class="bi bi-list-ul"></i> {{ months[month - 1][1] }} {{ year }} - İş Emirleri</h5>
+<section class="work-panel" aria-labelledby="statement-orders-title">
+    <div class="work-panel__header">
+        <div><h2 id="statement-orders-title">İş emirleri</h2><p>{{ period_label }} · {{ work_orders|length }} kayıt · aparey ve ekstra işlemler kalem kalem</p></div>
+        <a class="text-link" href="{{ url_for('parties.add_work_order', party_id=party.id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>
     </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Tarih</th>
-                        <th>Hasta</th>
-                        <th>Aparat Tipi</th>
-                        <th>Ekstra</th>
-                        <th class="text-end">Aparat (₺)</th>
-                        <th class="text-end">Ekstra (₺)</th>
-                        <th class="text-end">Toplam (₺)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for wo in work_orders %}
-                    <tr>
-                        <td>{{ wo.work_date.strftime('%d.%m.%Y') }}</td>
-                        <td><strong>{{ wo.patient_name }}</strong></td>
-                        <td>
-                            {% set items = wo.apparatus_type|fromjson %}
-                            {% if items is iterable and items is not string and items|length > 0 %}
-                                {% for item in items %}
-                                    <span class="badge bg-primary">{{ item.name if item is mapping else item }} ({{ (item.currency if item is mapping else 'TL')|currency_symbol }}{{ "{:,.2f}".format(item.price|float if item is mapping else 0) }})</span>
-                                {% endfor %}
-                            {% else %}
-                                {{ wo.apparatus_type }}
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% set extra_value = wo.extra_addons|clean_optional %}
-                            {% set extras = extra_value|fromjson %}
-                            {% if extras is iterable and extras is not string and extras|length > 0 %}
-                                {% for ex in extras %}
-                                    <span class="badge bg-info text-dark">{{ ex.name if ex is mapping else ex }} ({{ (ex.currency if ex is mapping else 'TL')|currency_symbol }}{{ "{:,.2f}".format(ex.price|float if ex is mapping else 0) }})</span>
-                                {% endfor %}
-                            {% else %}
-                                {{ extra_value or '-' }}
-                            {% endif %}
-                        </td>
-                        <td class="text-end">₺{{ "{:,.2f}".format(wo.apparatus_price) }}</td>
-                        <td class="text-end">₺{{ "{:,.2f}".format(wo.extra_price) }}</td>
-                        <td class="text-end fw-bold">₺{{ "{:,.2f}".format(wo.total_price) }}</td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="7" class="empty-state text-muted">
-                            <i class="bi bi-receipt"></i>
-                            Bu ay için iş emri bulunmamaktadır.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                {% if work_orders %}
-                <tfoot class="table-light">
-                    <tr>
-                        <td colspan="4" class="fw-bold">TOPLAM ({{ work_orders|length }} iş emri)</td>
-                        <td class="text-end fw-bold">₺{{ "{:,.2f}".format(total_apparatus) }}</td>
-                        <td class="text-end fw-bold">₺{{ "{:,.2f}".format(total_extra) }}</td>
-                        <td class="text-end fw-bold fs-5">₺{{ "{:,.2f}".format(total_price) }}</td>
-                    </tr>
-                </tfoot>
-                {% endif %}
-            </table>
-        </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Tarih</th><th>Hasta</th><th>İşlem</th><th class="text-end">Tutar</th><th class="text-end">İş toplamı</th></tr>
+            </thead>
+            <tbody>
+                {% for wo in work_orders %}
+                {% set lines = line_items(wo) %}
+                <tr>
+                    <td class="workorder-date">{{ wo.work_date.strftime('%d.%m.%Y') }}</td>
+                    <td><span class="record-name">{{ wo.patient_name }}</span>{% if wo.is_remake %}<small class="record-meta">Tamir / garanti</small>{% endif %}</td>
+                    <td>{% for line in lines %}<div class="item-line{% if line.is_adjustment %} is-adjustment{% endif %}">{{ line.name }}</div>{% endfor %}</td>
+                    <td class="text-end num-cell">{% for line in lines %}<div class="item-line{% if line.is_adjustment %} is-adjustment{% endif %}">{{ line.amount|tl }}</div>{% endfor %}</td>
+                    <td class="text-end num-cell fw-semibold">{{ wo.total_price|tl }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5"><div class="empty-state-card"><i class="bi bi-clipboard2" aria-hidden="true"></i><h5>Bu ay iş emri yok</h5><p>Başka bir dönem seçin veya iş emri ekleyin.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+            {% if work_orders %}
+            <tfoot>
+                <tr>
+                    <td colspan="4">Toplam · {{ work_orders|length }} iş emri</td>
+                    <td class="text-end">{{ total_price|tl }}</td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
     </div>
-</div>
+</section>
 {% endblock %}

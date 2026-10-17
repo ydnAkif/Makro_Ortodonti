@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "6.0.0"
+__version__ = "6.1.0"
 
 
 logger = logging.getLogger(__name__)
@@ -96,6 +96,10 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["has_permission"] = has_permission
 
+    from .services.work_order_items import line_items
+
+    app.jinja_env.globals["line_items"] = line_items
+
     from .services.validation_service import normalize_optional_text
 
     app.jinja_env.filters["clean_optional"] = normalize_optional_text
@@ -144,7 +148,6 @@ def create_app(config_class=Config) -> Flask:
     from .routes.auth import auth_bp
     from .routes.dashboard import dashboard_bp
     from .routes.parties import parties_bp
-    from .routes.patients import patients_bp
     from .routes.treatments import treatments_bp
     from .routes.makbuzlar import makbuzlar_bp
     from .routes.payments import payments_bp
@@ -159,7 +162,6 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(parties_bp, url_prefix="/parties")
-    app.register_blueprint(patients_bp, url_prefix="/patients")
     app.register_blueprint(treatments_bp, url_prefix="/treatments")
     app.register_blueprint(makbuzlar_bp, url_prefix="/makbuzlar")
     app.register_blueprint(payments_bp, url_prefix="/payments")
@@ -263,9 +265,5 @@ def create_app(config_class=Config) -> Flask:
     from .services.bulk_message_queue import BulkMessageQueue
 
     BulkMessageQueue.init_app(app)
-
-    from .services.pdf_queue import PdfQueue
-
-    PdfQueue.init_app(app)
 
     return app

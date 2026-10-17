@@ -40,7 +40,7 @@ def _add_work_order(app, party_id, work_date=None, price=Decimal("500.00")):
             apparatus_price=price,
             extra_price=Decimal("0.00"),
         )
-        wo.recalculate_total()
+        wo.total_price = wo.apparatus_price + wo.extra_price
         db.session.add(wo)
         db.session.commit()
         return wo.id
@@ -478,21 +478,6 @@ class TestSettingsCacheInvalidation:
         )
         assert response.status_code == 200
 
-    def test_reset_defaults_invalidates_cache(self, client, app):
-        from app import invalidate_settings_cache
-
-        login(client, "admin", "admin-pass")
-        invalidate_settings_cache()
-
-        response = client.post(
-            "/settings/reset-defaults",
-            follow_redirects=True,
-        )
-        assert response.status_code == 200
-
-
-# ── Security service fail-hard ─────────────────────────────────────────
-
 
 class TestSecurityServiceFailHard:
     def test_encrypt_without_encryption_key(self, app):
@@ -575,28 +560,6 @@ class TestMakbuzlarEdgeCases:
         p = _make_doctor(app, name="Dr. No Draft Send", phone="+905551110061")
         response = client.post(
             "/makbuzlar/bulk-send", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False
-        )
-        assert response.status_code == 302
-
-    def test_bulk_delete_no_party_ids(self, client, app):
-        login(client, "admin", "admin-pass")
-        response = client.post(
-            "/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False
-        )
-        assert response.status_code == 302
-
-    def test_bulk_delete_no_makbuzlar(self, client, app):
-        login(client, "admin", "admin-pass")
-        p = _make_doctor(app, name="Dr. No Delete", phone="+905551110062")
-        response = client.post(
-            "/makbuzlar/bulk-delete", data={"year": 2026, "month": 6, "party_ids": [str(p)]}, follow_redirects=False
-        )
-        assert response.status_code == 302
-
-    def test_bulk_generate_no_party_ids(self, client, app):
-        login(client, "admin", "admin-pass")
-        response = client.post(
-            "/makbuzlar/bulk-generate", data={"year": 2026, "month": 6, "party_ids": []}, follow_redirects=False
         )
         assert response.status_code == 302
 

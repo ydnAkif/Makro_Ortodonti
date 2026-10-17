@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 
 from fpdf.enums import XPos, YPos
@@ -27,7 +28,7 @@ class ReportPDF(BasePDF):
         )
 
     def footer(self):
-        self.draw_footer_bar(footer_text="Bu belge elektronik ortamda oluşturulmuştur.")
+        self.draw_footer_bar(footer_text="Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.")
 
     def _section_title(self, title: str):
         self.set_font(self.default_font, "B", 9)
@@ -39,7 +40,15 @@ class ReportPDF(BasePDF):
         self.set_text_color(*self.MUTED if not bold else self.INK)
         self.cell(55, 6, label)
         self.set_text_color(*self.INK)
-        self.cell(40, 6, value, align="R")
+        self.cell(38, 6, value, align="R")
+
+    def label_value_grid(self, rows: list[tuple[str, str]]):
+        """Etiket/değer çiftlerini iki sütunda, satır satır yazar."""
+        for index, (label, value) in enumerate(rows):
+            self.set_x(12 if index % 2 == 0 else 105)
+            self._label_value_row(label, value)
+            if index % 2 == 1 or index == len(rows) - 1:
+                self.ln(6)
 
     def add_report_title(self, title: str, subtitle: str):
         self.set_font(self.default_font, "B", 14)
@@ -54,6 +63,14 @@ class ReportPDF(BasePDF):
 # ---------------------------------------------------------------------------
 # Doctor summary PDF
 # ---------------------------------------------------------------------------
+
+
+def _items_text(wo) -> str:
+    """Aparey ve ekstra işlemler tek listede (düzeltme satırları hariç)."""
+    from app.services.work_order_items import line_items
+
+    names = [line.name for line in line_items(wo) if not line.is_adjustment]
+    return ", ".join(names) or "-"
 
 
 def generate_doctor_report_pdf(
@@ -102,51 +119,42 @@ def generate_doctor_report_pdf(
     pdf.cell(35, 5, "Rapor tarihi")
     pdf.set_font(pdf.default_font, "B", 7)
     pdf.set_text_color(*pdf.INK)
-    pdf.cell(33, 5, subtitle[:20], align="R")
+    pdf.cell(33, 5, date.today().strftime("%d.%m.%Y"), align="R")
     pdf.set_y(y + 24)
 
     # Özet satırları
     if summary_rows:
         pdf._section_title("ÖZET")
-        for label, value in summary_rows:
-            pdf._label_value_row(label, value)
+        pdf.label_value_grid(summary_rows)
         pdf.ln(3)
 
     # İş emirleri tablosu
     if work_orders:
         pdf._section_title("İŞ EMİRLERİ")
-        widths: tuple[int, ...] = (20, 35, 60, 22, 22, 22)
-        labels: tuple[str, ...] = ("Tarih", "Hasta", "İşlem", "Aparey (₺)", "Ekstra (₺)", "Toplam (₺)")
-        pdf.set_fill_color(*pdf.INK)
-        pdf.set_text_color(*pdf.WHITE)
-        pdf.set_font(pdf.default_font, "B", 6.5)
-        for w, lbl in zip(widths, labels):
-            align = "R" if "(₺)" in lbl else ("C" if lbl == "Adet" else "L")
-            pdf.cell(w, 7, lbl, border=0, fill=True, align=align)
-        pdf.ln()
+        widths: tuple[int, ...] = (20, 38, 98, 30)
+        labels: tuple[str, ...] = ("Tarih", "Hasta", "İşlem", "Toplam (₺)")
 
+        def _head() -> None:
+            pdf.set_fill_color(*pdf.INK)
+            pdf.set_text_color(*pdf.WHITE)
+            pdf.set_font(pdf.default_font, "B", 6.5)
+            for w, lbl in zip(widths, labels):
+                pdf.cell(w, 7, lbl, border=0, fill=True, align="R" if "(₺)" in lbl else "L")
+            pdf.ln()
+
+        _head()
         for i, item in enumerate(work_orders):
             wo = item.get("work_order", item)
             if pdf.get_y() > 262:
                 pdf.add_page()
-                pdf.set_fill_color(*pdf.INK)
-                pdf.set_text_color(*pdf.WHITE)
-                pdf.set_font(pdf.default_font, "B", 6.5)
-                for w, lbl in zip(widths, labels):
-                    align = "R" if "(₺)" in lbl else ("C" if lbl == "Adet" else "L")
-                    pdf.cell(w, 7, lbl, border=0, fill=True, align=align)
-                pdf.ln()
-
+                _head()
             pdf.set_fill_color(*(pdf.SURFACE if i % 2 == 0 else pdf.WHITE))
             pdf.set_text_color(*pdf.INK)
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, wo.work_date.strftime("%d.%m.%Y"), border="B", fill=True)
-            pdf.cell(widths[1], 6, (wo.patient_name or "")[:22], border="B", fill=True)
-            detail = (wo.apparatus_type or "")[:40]
-            pdf.cell(widths[2], 6, detail, border="B", fill=True)
-            pdf.cell(widths[3], 6, f"{wo.apparatus_price:,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[4], 6, f"{wo.extra_price:,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[5], 6, f"{wo.total_price:,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[1], 6, pdf.fit_text(wo.patient_name or "", widths[1] - 2), border="B", fill=True)
+            pdf.cell(widths[2], 6, pdf.fit_text(_items_text(wo), widths[2] - 2), border="B", fill=True)
+            pdf.cell(widths[3], 6, f"{wo.total_price:,.2f}", border="B", fill=True, align="R")
             pdf.ln()
         pdf.ln(2)
 
@@ -244,8 +252,7 @@ def generate_period_report_pdf(
     # Özet
     if summary_rows:
         pdf._section_title("DÖNEM ÖZETİ")
-        for label, value in summary_rows:
-            pdf._label_value_row(label, value)
+        pdf.label_value_grid(summary_rows)
         pdf.ln(3)
 
     # Doktor bazlı tablo
@@ -331,8 +338,6 @@ def generate_work_orders_pdf(
     period_total: Decimal,
 ) -> bytes:
     """İş emirleri defteri / listesi PDF çıktısı üret."""
-    from app.services.reports_service import _parse_wo_items
-
     pdf = ReportPDF(clinic_name=clinic_name, clinic_phone=clinic_phone, clinic_email=clinic_email)
     pdf.alias_nb_pages()
     pdf.add_page()
@@ -341,19 +346,14 @@ def generate_work_orders_pdf(
         f"Dönem: {period_label}  |  {len(work_orders)} İş Emri  |  {doctor_count} Doktor  |  Toplam: ₺{period_total:,.2f}",
     )
 
-    widths = (20, 42, 42, 44, 19, 19)
-    labels = ("Tarih", "Doktor", "Hasta", "Aparey / İşlem", "Ekstra", "Toplam (TL)")
+    widths = (20, 40, 36, 64, 26)
+    labels = ("Tarih", "Doktor", "Hasta", "İşlem", "Toplam (TL)")
 
     pdf.set_fill_color(*pdf.AQUA_DARK)
     pdf.set_text_color(*pdf.WHITE)
     pdf.set_font(pdf.default_font, "B", 7)
-
-    pdf.cell(widths[0], 7, labels[0], fill=True)
-    pdf.cell(widths[1], 7, labels[1], fill=True)
-    pdf.cell(widths[2], 7, labels[2], fill=True)
-    pdf.cell(widths[3], 7, labels[3], fill=True)
-    pdf.cell(widths[4], 7, labels[4], align="R", fill=True)
-    pdf.cell(widths[5], 7, labels[5], align="R", fill=True)
+    for w, lbl in zip(widths, labels):
+        pdf.cell(w, 7, lbl, align="R" if lbl.startswith("Toplam") else "L", fill=True)
     pdf.ln()
 
     pdf.set_font(pdf.default_font, "", 6.5)
@@ -362,30 +362,20 @@ def generate_work_orders_pdf(
 
     for wo in work_orders:
         pdf.set_fill_color(*(pdf.SURFACE if fill else (255, 255, 255)))
-        doctor_name = (wo.party.display_name if wo.party else "-")[:24]
-        patient_name = (wo.patient_name or "-")[:24]
-
-        items = _parse_wo_items(wo.apparatus_type)
-        if items:
-            apparatus_text = ", ".join(str(i.get("name", i) if isinstance(i, dict) else i) for i in items)[:30]
-        else:
-            apparatus_text = (wo.apparatus_type or "-")[:30]
-
+        doctor_name = wo.party.display_name if wo.party else "-"
         pdf.cell(widths[0], 6, wo.work_date.strftime("%d.%m.%Y"), border="B", fill=True)
-        pdf.cell(widths[1], 6, doctor_name, border="B", fill=True)
-        pdf.cell(widths[2], 6, patient_name, border="B", fill=True)
-        pdf.cell(widths[3], 6, apparatus_text, border="B", fill=True)
-        pdf.cell(widths[4], 6, f"{wo.extra_price:,.2f}", border="B", align="R", fill=True)
-        pdf.cell(widths[5], 6, f"{wo.total_price:,.2f}", border="B", align="R", fill=True)
+        pdf.cell(widths[1], 6, pdf.fit_text(doctor_name, widths[1] - 2), border="B", fill=True)
+        pdf.cell(widths[2], 6, pdf.fit_text(wo.patient_name or "-", widths[2] - 2), border="B", fill=True)
+        pdf.cell(widths[3], 6, pdf.fit_text(_items_text(wo), widths[3] - 2), border="B", fill=True)
+        pdf.cell(widths[4], 6, f"{wo.total_price:,.2f}", border="B", align="R", fill=True)
         pdf.ln()
         fill = not fill
 
     pdf.ln(2)
     pdf.set_font(pdf.default_font, "B", 7.5)
     pdf.set_fill_color(*pdf.SURFACE)
-    pdf.cell(widths[0] + widths[1] + widths[2] + widths[3], 7, f"GENEL TOPLAM ({len(work_orders)} İş Emri)", fill=True)
-    pdf.cell(widths[4], 7, "", fill=True)
-    pdf.cell(widths[5], 7, f"{period_total:,.2f} TL", align="R", fill=True)
+    pdf.cell(sum(widths[:4]), 7, f"GENEL TOPLAM ({len(work_orders)} İş Emri)", fill=True)
+    pdf.cell(widths[4], 7, f"{period_total:,.2f} TL", align="R", fill=True)
 
     output = pdf.output()
     return bytes(output) if isinstance(output, (bytes, bytearray)) else str(output).encode("latin-1", errors="ignore")

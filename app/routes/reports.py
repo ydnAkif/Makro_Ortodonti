@@ -437,7 +437,7 @@ def period_pdf():
 
     period_lbl = _period_label(start_date, end_date)
     summary_rows = [
-        ("Toplam faturalanan (₺)", f"{overview.issued_try:,.2f}"),
+        ("Toplam iş tutarı (₺)", f"{overview.issued_try:,.2f}"),
         ("Toplam tahsil (₺)", f"{overview.collected_try:,.2f}"),
         ("Açık bakiye (₺)", f"{overview.outstanding_try:,.2f}"),
         ("Tahsilat oranı", f"%{overview.collection_ratio}"),

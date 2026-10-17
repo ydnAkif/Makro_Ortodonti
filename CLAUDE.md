@@ -47,6 +47,7 @@ run.py           Application entry point
 | `app/services/ledger_service.py` | Doctor cari ekstre: dated debit/credit lines (work orders, monthly KDV, receipts) with running balance; closing balance equals `party_balance` |
 | `app/services/cashflow_service.py` | Cash-flow board: monthly collections, target, receivables aging and 30-day forecast from the lab's own historical collection rates |
 | `app/services/document_pdf_service.py` | Receipt (tahsilat fişi) and ledger PDFs |
+| `app/services/work_order_items.py` | `line_items(wo)`: apparatus + extras as one itemised TL list (catalogue price × stored rate; rounding goes to the last item, larger gaps become a visible "Fiyat düzeltmesi" line). Used by every doctor-facing PDF and the statement page — never show separate Aparey/Ekstra columns to doctors |
 | `app/services/http_utils.py` | `content_disposition` / `pdf_response` — RFC 5987 filenames; **never write a raw Turkish filename into a header** (latin-1 only) |
 | `app/services/makbuz_send_queue.py` / `bulk_message_queue.py` | Background WhatsApp batch sending (inter-doctor delay) |
 | `app/services/whatsapp_service.py` | Neonize integration, QR connect flow, message formatting |
@@ -57,7 +58,7 @@ run.py           Application entry point
 | `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
 | `app/static/css/v6.css` | **Design system** — the only stylesheet; all tokens live in its `:root` / `[data-bs-theme="dark"]` |
 
-Routes: `parties.py` (dentist CRUD, work orders, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (read-only JSON), `health.py`.
+Routes: `parties.py` (dentist CRUD, work orders, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (only `/api/v1/search` for the ⌘K palette; session-only), `health.py`. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
 
 ---
 

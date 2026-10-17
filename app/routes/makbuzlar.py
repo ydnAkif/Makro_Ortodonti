@@ -6,55 +6,21 @@ from decimal import Decimal
 from app.extensions import db
 from app.services.validation_service import month_arg, year_arg
 from app.services.http_utils import content_disposition
-from app.models.models import WorkOrder, Party, Makbuz, MakbuzSendLog
+from app.models.models import Party, Makbuz, MakbuzSendLog
 from app.authz import permissions_required
-from sqlalchemy import extract
 from app.services.validation_service import parse_date
 
 makbuzlar_bp = Blueprint("makbuzlar", __name__)
 
 from app.constants import MONTHS, VAT_RATE
-from app.services.makbuz_service import resolve_makbuzlar_query
-
-STATUS_LABELS = {
-    Makbuz.STATUS_DRAFT: "Açık Bakiye",
-    Makbuz.STATUS_SENT: "Tahsilat Bekliyor",
-    Makbuz.STATUS_PAID: "Ödendi",
-}
-
-
-def _work_orders_for_period(party_id: int, year: int, month: int) -> list[WorkOrder]:
-    return list(
-        db.session.execute(
-            db.select(WorkOrder)
-            .where(
-                WorkOrder.party_id == party_id,
-                extract("year", WorkOrder.work_date) == year,
-                extract("month", WorkOrder.work_date) == month,
-            )
-            .order_by(WorkOrder.work_date.desc())
-        )
-        .scalars()
-        .all()
-    )
+from app.services.makbuz_send_queue import send_makbuz_via_whatsapp
+from app.services.makbuz_service import STATUS_LABELS, get_work_orders_for_period, resolve_makbuzlar_query
+from app.services.makbuz_service import generate_makbuz as generate_makbuz_service
 
 
 def _parse_vat_form(prefix: str = "") -> tuple[bool, Decimal]:
     vat_applied = request.form.get(f"{prefix}vat_applied") in ("on", "true", "1")
     return vat_applied, VAT_RATE if vat_applied else Decimal("0.00")
-
-
-def _generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat_rate: Decimal) -> Makbuz:
-    """Geriye dönük uyumluluk için delegate — gerçek mantık makbuz_service.generate_makbuz'da."""
-    from app.services.makbuz_service import generate_makbuz
-
-    return generate_makbuz(party_id, year, month, vat_applied=vat_applied, vat_rate=vat_rate)
-
-
-def _send_makbuz(makbuz: Makbuz) -> tuple[bool, str]:
-    from app.services.makbuz_send_queue import send_makbuz_via_whatsapp
-
-    return send_makbuz_via_whatsapp(makbuz.id)
 
 
 @makbuzlar_bp.route("/", strict_slashes=False)
@@ -165,7 +131,7 @@ def detail_makbuz(party_id):
     year = request.args.get("year", date.today().year, type=year_arg)
     month = request.args.get("month", date.today().month, type=month_arg)
 
-    work_orders = _work_orders_for_period(party_id, year, month)
+    work_orders = get_work_orders_for_period(party_id, year, month)
 
     total_apparatus = sum((wo.apparatus_price for wo in work_orders), Decimal("0.00"))
     total_extra = sum((wo.extra_price for wo in work_orders), Decimal("0.00"))
@@ -206,7 +172,7 @@ def generate_makbuz(party_id):
 
     try:
         db.get_or_404(Party, party_id)
-        makbuz = _generate_makbuz(party_id, year, month, vat_applied, vat_rate)
+        makbuz = generate_makbuz_service(party_id, year, month, vat_applied=vat_applied, vat_rate=vat_rate)
         db.session.commit()
         flash(f"Aylık hesap özeti güncellendi: ₺{makbuz.grand_total:,.2f}", "success")
     except ValueError as exc:
@@ -224,7 +190,7 @@ def pdf_makbuz(makbuz_id):
     from app.services.makbuz_pdf_service import generate_makbuz_pdf
 
     makbuz = db.get_or_404(Makbuz, makbuz_id)
-    work_orders = _work_orders_for_period(makbuz.party_id, makbuz.year, makbuz.month)
+    work_orders = get_work_orders_for_period(makbuz.party_id, makbuz.year, makbuz.month)
     pdf_bytes = generate_makbuz_pdf(makbuz, work_orders)
 
     filename = f"aylik_hesap_ozeti_{makbuz.year}_{makbuz.month:02d}_{makbuz.party_id}.pdf"
@@ -240,7 +206,7 @@ def pdf_makbuz(makbuz_id):
 @permissions_required("billing.edit")
 def send_makbuz(makbuz_id):
     makbuz = db.get_or_404(Makbuz, makbuz_id)
-    success, message = _send_makbuz(makbuz)
+    success, message = send_makbuz_via_whatsapp(makbuz.id)
     flash(message, "success" if success else "danger")
     if request.form.get("return_to") == "list":
         return redirect(
@@ -316,78 +282,6 @@ def send_status():
     from app.services.makbuz_send_queue import MakbuzSendQueue
 
     return jsonify({"send_job": MakbuzSendQueue.current_job()})
-
-
-@makbuzlar_bp.route("/bulk-generate", methods=["POST"])
-@login_required
-@permissions_required("billing.edit")
-def bulk_generate_drafts():
-    year = request.form.get("year", date.today().year, type=year_arg)
-    month = request.form.get("month", date.today().month, type=month_arg)
-    party_ids = request.form.getlist("party_ids", type=int)
-
-    if not party_ids:
-        flash("Taslak oluşturulacak doktor seçilmedi.", "danger")
-        return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
-
-    generated, failed = 0, 0
-    for pid in party_ids:
-        vat_applied, vat_rate = _parse_vat_form(prefix=f"vat_{pid}_")
-        try:
-            _generate_makbuz(pid, year, month, vat_applied, vat_rate)
-            db.session.commit()
-            generated += 1
-        except ValueError:
-            db.session.rollback()
-            failed += 1
-
-    message = f"{generated} aylık hesap özeti oluşturuldu veya güncellendi."
-    if failed:
-        message += f" {failed} tahsilat hareketi bulunan özet değiştirilemedi."
-    flash(message, "success" if not failed else "warning")
-    return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
-
-
-@makbuzlar_bp.route("/bulk-delete", methods=["POST"])
-@login_required
-@permissions_required("billing.delete_makbuz")
-def bulk_delete_makbuzlar():
-    """Tahsilat hareketi bulunmayan seçili aylık hesap özetlerini siler."""
-    year = request.form.get("year", date.today().year, type=year_arg)
-    month = request.form.get("month", date.today().month, type=month_arg)
-    party_ids = request.form.getlist("party_ids", type=int)
-
-    if not party_ids:
-        flash("Silinecek doktor seçilmedi.", "danger")
-        return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
-
-    makbuzlar = (
-        db.session.execute(
-            db.select(Makbuz).where(
-                Makbuz.party_id.in_(party_ids),
-                Makbuz.year == year,
-                Makbuz.month == month,
-            )
-        )
-        .scalars()
-        .all()
-    )
-
-    if not makbuzlar:
-        flash("Seçilen doktorlar için silinecek aylık özet bulunamadı.", "warning")
-        return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
-
-    deletable = [m for m in makbuzlar if not m.payment_entries and m.collected_amount <= 0]
-    protected_count = len(makbuzlar) - len(deletable)
-    for m in deletable:
-        db.session.execute(db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == m.id).values(makbuz_id=None))
-        db.session.delete(m)
-    db.session.commit()
-    if deletable:
-        flash(f"{len(deletable)} aylık hesap özeti silindi.", "success")
-    if protected_count:
-        flash(f"{protected_count} özette tahsilat hareketi bulunduğu için silinmedi.", "warning")
-    return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
 
 
 @makbuzlar_bp.route("/<int:makbuz_id>/delete", methods=["POST"])

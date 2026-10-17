@@ -6,7 +6,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 import io
 import json
-from urllib.parse import urlsplit
 
 import pytest
 
@@ -117,14 +116,6 @@ def test_dashboard_loads(client, app):
 # ==================== PATIENTS CRUD ====================
 
 
-def test_patient_list(client, app):
-    """Hasta listesi redirect olmali."""
-    login(client, "admin", "admin-pass")
-    response = client.get("/patients/", follow_redirects=False)
-    assert response.status_code == 302
-    assert urlsplit(response.location).path == "/parties/"
-
-
 def test_patient_add(client, app):
     """Dis hekimi ekleme + otomatik Party olusturma."""
     login(client, "admin", "admin-pass")
@@ -145,20 +136,6 @@ def test_patient_add(client, app):
         party = db.session.execute(db.select(Party).where(Party.name == "Dr. Zeynep Kaya")).scalar_one()
         assert party.phone == "5559998877"
         assert party.party_type == PartyType.DENTIST
-
-
-def test_patient_detail(client, app):
-    """Hasta detay sayfasi redirect olmali."""
-    login(client, "admin", "admin-pass")
-
-    with app.app_context():
-        patient_id = (
-            db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST).limit(1)).scalar_one().id
-        )
-
-    response = client.get(f"/patients/{patient_id}", follow_redirects=False)
-    assert response.status_code == 302
-    assert urlsplit(response.location).path == "/parties/"
 
 
 def test_patient_edit(client, app):
@@ -202,36 +179,6 @@ def test_patient_delete(client, app):
     with app.app_context():
         party = db.session.get(Party, patient_id)
         assert party.is_active is False
-
-
-def test_patient_nested_legacy_paths_redirect_to_party_list(client, app):
-    """Eski /patients/<id>/... yer imleri hekim listesine yonlendirilmeli; yazma istekleri kabul edilmemeli."""
-    login(client, "admin", "admin-pass")
-
-    with app.app_context():
-        patient_id = _first_dentist_id()
-
-    response = client.get(f"/patients/{patient_id}/add-treatment", follow_redirects=False)
-    assert response.status_code == 302
-    assert urlsplit(response.location).path == "/parties/"
-
-    response = client.post(
-        f"/patients/{patient_id}/add-treatment",
-        data={"treatment_id": 1, "treatment_date": date.today().isoformat(), "notes": "Test tedavi"},
-        follow_redirects=False,
-    )
-    assert response.status_code == 405
-
-
-def test_patient_paths_require_login(client, app):
-    """Giris yapilmamis kullanici /patients/... adreslerinden /login'e yonlendirilmeli."""
-    for path in ("/patients/", "/patients/1", "/patients/1/add-treatment"):
-        response = client.get(path, follow_redirects=False)
-        assert response.status_code == 302
-        assert urlsplit(response.location).path == "/login"
-
-
-# ==================== TREATMENTS CRUD ====================
 
 
 def test_treatment_list(client, app):
@@ -1133,9 +1080,8 @@ def test_api_v1_search_and_parties_query(client, app):
     assert any("Dr. Arama Testi" in item["name"] for item in data["items"])
     assert any("Hasta Arama" in item["name"] for item in data["items"])
 
-    resp_p = client.get("/api/v1/parties?q=Arama")
-    assert resp_p.status_code == 200
-    assert len(resp_p.get_json()) == 1
+    # Arama dışındaki JSON uç noktaları v6.1'de kaldırıldı.
+    assert client.get("/api/v1/parties?q=Arama").status_code == 404
 
 
 def test_party_reactivation_and_status_filter(client, app):
