@@ -10,6 +10,8 @@ It is not a generic clinic or hospital system. There are no appointment slots, n
 - **Ortodonti hastası (orthodontic patient)** — `patient_name` text field on `WorkOrder`; the dentist's patient, not the lab's direct customer
 - **Admin / Staff** — internal users operating the system
 
+> **Deployment & go-live.** Production runs on a **Windows PC in the lab** (development happens on macOS). The lab starts using the system on **1 January 2027**: opening debts and existing work orders are imported from the owner's Excel, daily work orders are entered, statements go out via WhatsApp on the 1st of each month, then doctors' e-mail / TCKN / VKN / tax office are completed and official invoices are issued through an e-Fatura integrator. Anything platform-specific (paths, locks, schedulers, servers, fonts) must work on Windows.
+
 > **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); official e-fatura is planned through an external provider API selected by the owner, and is not connected yet. The owner's API request means consuming that provider API, not offering this application as an API service or issuing access tokens. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history).
 
 ---
@@ -121,7 +123,7 @@ Party (DENTIST)
 | Sunday 03:00 | Purge old `LoginAttempt` rows |
 | 1st of month 03:30 | Purge `AuditLog` older than `AUDIT_RETENTION_DAYS` |
 
-`SCHEDULER_ENABLED=false` disables all jobs — use it whenever the app runs against a demo/copy database, otherwise catch-up backups of that database land in the real `data/backups/` and push real backups out of the 30-file window. The launchd agent (`bash scripts/install_backup_schedule.sh`) still guarantees a nightly backup while the app is closed.
+`SCHEDULER_ENABLED=false` disables all jobs — use it whenever the app runs against a demo/copy database, otherwise catch-up backups of that database land in the real `data/backups/` and push real backups out of the 30-file window. On macOS the launchd agent (`bash scripts/install_backup_schedule.sh`) guarantees a nightly backup while the app is closed; **the Windows equivalent (Task Scheduler job for `db-tools backup` + start the app at login) is still to be built** — the lab PC needs it before go-live.
 
 ## Design system (v6 "Kontur")
 
@@ -167,7 +169,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - **fpdf2** for Turkish PDF output
 - **OpenPyXL** for Excel import of treatment catalogue and doctors
 - **Neonize** for WhatsApp Web protocol (no paid API)
-- **Gunicorn** production server — **must run with `--workers 1`** (WhatsApp session + APScheduler are in-process)
+- **Single process only** — WhatsApp session and APScheduler are in-process. Gunicorn (`--workers 1`) works on Linux/macOS but **not on Windows**; the lab PC needs a Windows-capable WSGI server (e.g. Waitress, one process) — not yet added. Neonize/WhatsApp and PDF fonts have not been verified on Windows yet.
 - **Pytest + branch coverage ≥ 90 %**, **ruff** (lint + format) and **mypy** are CI gates, Playwright Chromium e2e
 
 ---
@@ -190,7 +192,13 @@ Admin-only: deleting parties and monthly statements (`billing.delete_makbuz`), v
 2. TRY statements with correct KDV/carried-over maths; EUR/USD catalogue pricing with live rates
 3. KVKK compliance: audit log on all mutations, data export per person, anonymisation with open-balance guard
 4. Operate reliably for a small team on SQLite; preserve doctor debt entry, partial collection, and the existing card interactions
-5. Integrate e-fatura through the owner-selected external provider API once its documentation is supplied. Internal `/api/v1` calls require a browser session; no public token service.
+5. Integrate e-fatura through an owner-selected integrator (özel entegratör; the app never talks to GİB directly). Internal `/api/v1` calls require a browser session; no public token service.
+
+**e-Fatura decisions so far (2026-10-17):**
+- Official invoices only for doctors with `Party.applies_kdv`; others keep receiving the informational statement.
+- Integrator not chosen yet; it **must work from a dynamic IP** (API key/token auth, no static-IP whitelist). Turkcell e-Şirket was recommended (public REST + OpenAPI, self-service test key); Paraşüt is the alternative if the accountant already uses it.
+- Architecture: a provider-neutral core (UBL-TR document, numbering, ETTN/status storage, e-Fatura vs e-Arşiv decision via mükellef query, which doctors/months to invoice) plus one thin adapter per integrator. **Never ship an adapter that has not issued a real invoice in that integrator's test environment** (v5 removed an unverified Luca adapter for this reason). Reuse the `makbuzlar.luca_*` columns as neutral `einvoice_*` fields via migration.
+- Open with the owner's accountant: monthly batch invoicing vs the 7-day invoicing rule, and the correct KDV rate (app uses 10 %).
 
 **Non-goals:**
 - Multi-clinic / multi-tenant
@@ -224,7 +232,7 @@ mypy app
 pytest -m "not e2e" --cov=app --cov-fail-under=90
 pytest -m e2e --browser chromium
 
-# Production
+# Production (Linux/macOS; Windows server setup still to be added)
 gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 ```
 
@@ -249,3 +257,11 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 - **`data/` holds real doctor names and phone numbers. It is git-ignored and must never be committed or pushed.** Backups in `data/backups/` are equally sensitive.
 - **No real customer data in source, ever.** `app/models/seeds.py` and all tests must use fictional data only: phone numbers in the fictional `+90 555` range, invented names. This applies to the whole git history — a value that was committed once is leaked permanently and only removable by rewriting history.
 - `pre-commit` enforces this. `scripts/check_no_pii.py` rejects a commit containing a Turkish mobile number outside `+90 555`, a bcrypt hash, or a SQLite file. Run `pre-commit install` once per clone. Tests and fixtures put real-looking numbers in files; that is the rule being enforced.
+
+---
+
+## Working with the owner
+
+- The owner uses the app daily and gives feedback in Turkish as short requests ("şurası şöyle olsun"). Treat each as a concrete change: reproduce or locate it, fix it, verify it (tests + a look in the browser/PDF), and say plainly what changed and what was not verified. Reply in Turkish.
+- Visual or data checks never run against `data/makroortodonti.db`: use a scratch demo DB (`DATABASE_URL=...`, `SCHEDULER_ENABLED=false`, fictional seed data). Try migrations on a `.backup` copy of the real DB and compare balances before/after. The owner runs `db-tools backup` + `db upgrade` on the real DB themselves.
+- Commit or push only when asked; there is a single branch, `main`.

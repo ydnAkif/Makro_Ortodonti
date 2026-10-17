@@ -1,4 +1,4 @@
-# Yapılacaklar · V6
+# Yapılacaklar · V6.1
 
 Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 
@@ -19,10 +19,26 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Doktor/dönem raporu PDF'lerinde taşan özet, yanlış rapor tarihi ve eksik "resmi fatura değildir" uyarısı düzeltildi.
 - [x] Ulaşılamayan kod kaldırıldı: 10 JSON uç noktası + PDF kuyruğu, eski /patients yönlendirmeleri, toplu özet oluştur/sil, ayar sıfırlama ve tüm veriyi silme rotaları, kullanılmayan yardımcılar, `users.api_token_hash` sütunu (migration 20261018_02).
 
-## Sonraki işler
+## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
-- [ ] Seçilen e-Fatura sağlayıcısının resmi API belgeleriyle bağlantıyı kur; test ortamında doğrula.
+- [ ] **Excel aktarımı:** sahibin Excel'indeki açılış borçlarını ve mevcut işleri doktorlara kaydeden içe aktarıcı (sütun düzeni dosya gelince belirlenecek); önizleme, hata raporu ve yedekle birlikte.
+- [ ] **Doktor bilgileri:** e-posta, TCKN/VKN, vergi dairesi ve fatura ünvanını Excel ile toplu güncelleme; "fatura bilgisi eksik doktorlar" listesi.
+- [ ] **Geçiş temizliği:** gerçek veritabanındaki deneme iş emri ve özetin yedek alınarak temizlenmesi.
+- [ ] **Windows kurulumu:** Windows'ta çalışan tek işlemli sunucu (ör. Waitress), oturum açılınca otomatik başlama, Görev Zamanlayıcı ile gece yedeği; WhatsApp (Neonize) ve PDF Türkçe yazı tiplerinin Windows'ta denenmesi.
+- [ ] **Aylık gönderim:** otomatik WhatsApp gönderimini açıp Şubat 2027'nin ilk günlerinde ilk gerçek gönderimi izlemek.
+
+## e-Fatura
+
+- [x] Kapsam: resmi fatura yalnızca KDV uygulanan doktorlara.
+- [ ] Entegratör seçimi (sahip): **dinamik IP ile çalışmalı** (IP kısıtlaması olmadan API anahtarı/token). Öneri Turkcell e-Şirket; alternatif Paraşüt.
+- [ ] Mali müşavire sorulacak: aylık toplu faturanın 7 gün kuralıyla uyumu, doğru KDV oranı (uygulama %10 kullanıyor).
+- [ ] Entegratörden bağımsız çekirdek: UBL-TR belge, numara/ETTN/durum kaydı, mükellef sorgusuyla e-Fatura / e-Arşiv ayrımı.
+- [ ] Seçilen entegratör için bağlantı katmanı; test ortamında gerçek fatura kesilip doğrulanmadan canlıya alınmaz.
+
+## Diğer
+
 - [ ] Tutarları Türkçe biçimde (`₺1.234,56`) göster. Bugün ekranlarda `₺1,234.56` kullanılıyor, PDF'ler zaten Türkçe biçimde. Değişiklik testlerdeki metin karşılaştırmalarını da etkiler, bu yüzden ayrı bir iş olarak yapılmalı.
+- [ ] Raporlarda kur kaydı olmayan günlerdeki iş emirleri EUR'ya 1:1 kurla çevriliyor; EUR göstergelerini düzelt veya kaldır.
 - [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 
 Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. %90 CI kapsam eşiği korunur.
