@@ -11,7 +11,7 @@ Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve apar
 ## 🧹 v3.1.2 Teknik Borç Temizliği: Legacy Modeller & Katalog Tek Kaynağı
 
 - **🗑️ Legacy EUR fatura modelleri kaldırıldı**: `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ile `invoice_service.py`/`pdf_service.py` silindi; aktif akış yalnızca **WorkOrder → Makbuz → MakbuzPayment/PartyPayment**. Legacy tablolar `20261016_02` migration'ı ile düşürülür (tablo boş değilse işlem durur — sessiz veri kaybı yok). Hasta kayıtları artık `Party` modelinde `party_type = PATIENT` ile tutulur; `/patients/*` yalnızca `/parties/`'e yönlendirir.
-- **📚 Tedavi kataloğu tek kaynakta**: `ANA_ISLEMLER` / `EKSTRA_ISLEMLER` / `TREATMENT_CATALOG` artık yalnızca `app/constants.py`'da tanımlı; hem `seeds.py` hem de `20260720_02` migration'ı buradan beslenir. `Z Zemberek` fiyatı ve ekstra işlem para birimleri üretim verisiyle hizalandı; migration **idempotent** hâle getirildi (katalog zaten güncelse silme/ekleme yapmaz).
+- **📚 Tedavi kataloğu tek kaynakta**: `ANA_ISLEMLER` / `EKSTRA_ISLEMLER` / `TREATMENT_CATALOG` artık yalnızca `app/constants.py`'da tanımlı; hem `seeds.py` hem de `20260720_02` migration'ı buradan beslenir. `Z Zemberek` fiyatı ve ekstra işlem para birimleri üretim verisiyle hizalandı; migration **idempotent ve yıkıcı olmayan** hâle getirildi — hiçbir tedavi satırı silinmez, kliniğin eklediği özel tedaviler ve mevcut satır kimlikleri korunur.
 
 ---
 
