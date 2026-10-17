@@ -18,10 +18,10 @@ STAFF_PERMISSIONS = frozenset(
     }
 )
 # Deliberately admin-only, not part of STAFF_PERMISSIONS above: reversing a
-# makbuz's paid status (billing.cancel_makbuz) and deleting an individual
-# collection entry (payments.delete_payment) both destroy financial history
-# that a receptionist/bookkeeper role shouldn't be able to erase alone —
-# see TODO.md's v2.0 "staff role restrictions" item.
+# makbuz's paid status (billing.cancel_makbuz), voiding a collection receipt
+# (billing.delete_payment) and deleting a monthly statement
+# (billing.delete_makbuz) all destroy financial history that a
+# receptionist/bookkeeper role shouldn't be able to erase alone.
 
 ROLE_PERMISSIONS = {
     "admin": ADMIN_PERMISSIONS,

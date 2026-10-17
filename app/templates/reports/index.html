@@ -73,7 +73,7 @@
             <div class="report-trend-row">
                 <span class="report-trend-label">{{ row.label }}</span>
                 <div class="report-trend-bars">
-                    <div title="Fatura: ₺{{ '{:,.0f}'.format(row.issued) }}"><span class="issued" style="width: {{ (row.issued / max_trend * 100)|round(1) }}%"></span></div>
+                    <div title="İş tutarı: ₺{{ '{:,.0f}'.format(row.issued) }}"><span class="issued" style="width: {{ (row.issued / max_trend * 100)|round(1) }}%"></span></div>
                     <div title="Tahsilat: ₺{{ '{:,.0f}'.format(row.collected) }}"><span class="collected" style="width: {{ (row.collected / max_trend * 100)|round(1) }}%"></span></div>
                 </div>
                 <span class="report-trend-value">₺{{ "{:,.0f}".format(row.collected) }}</span>
@@ -265,9 +265,14 @@
     var labels = {{ trend_rows|map(attribute='label')|list|tojson }};
     var issued = {{ trend_rows|map(attribute='issued')|map('float')|list|tojson }};
     var collected = {{ trend_rows|map(attribute='collected')|map('float')|list|tojson }};
-    var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
-    var gridColor = isDark ? 'rgba(255,255,255,.08)' : 'rgba(16,46,58,.08)';
-    var tickColor = isDark ? '#8da3ac' : '#58717b';
+    var css = getComputedStyle(document.documentElement);
+    function token(name) { return css.getPropertyValue(name).trim(); }
+    function soft(color) { return 'color-mix(in srgb, ' + color + ' 14%, transparent)'; }
+    var gridColor = token('--line');
+    var tickColor = token('--muted');
+    var issuedColor = token('--chart-1');
+    var collectedColor = token('--chart-2');
+    Chart.defaults.font.family = token('--font-sans');
 
     new Chart(canvas.getContext('2d'), {
         type: 'line',
@@ -275,10 +280,10 @@
             labels: labels,
             datasets: [
                 {
-                    label: 'Fatura',
+                    label: 'İş tutarı',
                     data: issued,
-                    borderColor: '#e27c67',
-                    backgroundColor: 'rgba(226,124,103,.12)',
+                    borderColor: issuedColor,
+                    backgroundColor: soft(issuedColor),
                     tension: .3,
                     fill: true,
                     pointRadius: 3,
@@ -286,8 +291,8 @@
                 {
                     label: 'Tahsilat',
                     data: collected,
-                    borderColor: '#278468',
-                    backgroundColor: 'rgba(39,132,104,.12)',
+                    borderColor: collectedColor,
+                    backgroundColor: soft(collectedColor),
                     tension: .3,
                     fill: true,
                     pointRadius: 3,

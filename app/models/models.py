@@ -327,6 +327,34 @@ class WorkOrder(Base, TimestampMixin):
             pass
         return [part.strip() for part in self.extra_addons.replace("\n", ",").split(",") if part.strip()]
 
+    @staticmethod
+    def _item_names(raw: str | None) -> list[str]:
+        """Katalog seçimi JSON'u ({"name": ...}) veya düz metinden yalnızca adlar."""
+        if not raw:
+            return []
+        import json
+
+        try:
+            val = json.loads(raw)
+        except (ValueError, TypeError):
+            val = None
+        if isinstance(val, list):
+            names = []
+            for item in val:
+                name = item.get("name", "") if isinstance(item, dict) else item
+                if str(name).strip():
+                    names.append(str(name).strip())
+            return names
+        return [part.strip() for part in raw.replace("\n", ",").split(",") if part.strip()]
+
+    @property
+    def apparatus_names(self) -> list[str]:
+        return self._item_names(self.apparatus_type)
+
+    @property
+    def extra_names(self) -> list[str]:
+        return self._item_names(self.extra_addons)
+
     def __repr__(self) -> str:
         return f"<WorkOrder {self.patient_name} ({self.apparatus_type}) ₺{self.total_price:.2f}>"
 
@@ -417,6 +445,35 @@ class Makbuz(Base, TimestampMixin):
         return f"<Makbuz {self.party_id} {self.year}-{self.month:02d} ₺{self.grand_total:.2f} ({self.status})>"
 
 
+class Receipt(Base, TimestampMixin):
+    """Tahsilat fişi: kasaya giren tek bir ödeme.
+
+    Bir ödeme güncel döneme, eski açık dönemlere ve açılış borcuna
+    bölünebilir; bölünen her parça (MakbuzPayment / PartyPayment) aynı fişe
+    bağlanır. Geri alma işlemi fişin tamamını kaldırır, böylece kasada yetim
+    parça kalmaz.
+    """
+
+    __tablename__ = "receipts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    receipt_no: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
+    party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"), nullable=False, index=True)
+    payment_date: Mapped[date] = mapped_column(nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    method: Mapped[str] = mapped_column(String(30), nullable=False, default=PaymentMethod.CASH.value)
+    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    party: Mapped["Party"] = relationship(lazy="selectin")
+    makbuz_entries: Mapped[list["MakbuzPayment"]] = relationship(back_populates="receipt", lazy="selectin")
+    party_entries: Mapped[list["PartyPayment"]] = relationship(back_populates="receipt", lazy="selectin")
+
+    def __repr__(self) -> str:
+        return f"<Receipt {self.receipt_no} ₺{self.amount:.2f}>"
+
+
 class MakbuzPayment(Base, TimestampMixin):
     """A single collection movement allocated to a monthly doctor receipt."""
 
@@ -424,6 +481,7 @@ class MakbuzPayment(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     makbuz_id: Mapped[int] = mapped_column(ForeignKey("makbuzlar.id"), nullable=False, index=True)
+    receipt_id: Mapped[int | None] = mapped_column(ForeignKey("receipts.id"), nullable=True, index=True)
     payment_date: Mapped[date] = mapped_column(nullable=False, index=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     method: Mapped[str] = mapped_column(String(30), nullable=False, default=PaymentMethod.CASH.value)
@@ -431,6 +489,7 @@ class MakbuzPayment(Base, TimestampMixin):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     makbuz: Mapped["Makbuz"] = relationship(back_populates="payment_entries", lazy="selectin")
+    receipt: Mapped["Receipt | None"] = relationship(back_populates="makbuz_entries", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<MakbuzPayment {self.makbuz_id} ₺{self.amount:.2f} {self.payment_date}>"
@@ -443,6 +502,7 @@ class PartyPayment(Base, TimestampMixin):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"), nullable=False, index=True)
+    receipt_id: Mapped[int | None] = mapped_column(ForeignKey("receipts.id"), nullable=True, index=True)
     payment_date: Mapped[date] = mapped_column(nullable=False, index=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     method: Mapped[str] = mapped_column(String(30), nullable=False, default=PaymentMethod.CASH.value)
@@ -450,6 +510,7 @@ class PartyPayment(Base, TimestampMixin):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     party: Mapped["Party"] = relationship(back_populates="previous_balance_payments", lazy="selectin")
+    receipt: Mapped["Receipt | None"] = relationship(back_populates="party_entries", lazy="selectin")
 
     def __repr__(self) -> str:
         return f"<PartyPayment {self.party_id} ₺{self.amount:.2f} {self.payment_date}>"

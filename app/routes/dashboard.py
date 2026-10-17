@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for
 from flask_login import login_required, current_user
-from datetime import date
+from datetime import date, datetime
 
 from app.extensions import db
 from app.models.models import Party, PartyType, ExchangeRate, WorkOrder, Makbuz, User, money
@@ -155,8 +155,44 @@ def index():
         doctor_balances.append({"party": doctor, "balance": balance, "collection_url": collection_url})
     doctor_balances.sort(key=lambda row: row["balance"], reverse=True)
 
+    from app.services.backup_service import latest_backup_time
+    from app.services.cashflow_service import build_cashflow
+    from app.models.models import Receipt
+
+    cashflow = build_cashflow(today)
+    prev_year, prev_month = (current_year - 1, 12) if current_month == 1 else (current_year, current_month - 1)
+    pending_send_count = (
+        db.session.scalar(
+            db.select(db.func.count(Makbuz.id))
+            .join(Party, Makbuz.party_id == Party.id)
+            .where(
+                Makbuz.year == prev_year,
+                Makbuz.month == prev_month,
+                Makbuz.status == Makbuz.STATUS_DRAFT,
+                Makbuz.grand_total > 0,
+                Party.is_active.is_(True),
+            )
+        )
+        or 0
+    )
+    overdue_count = sum(1 for debtor in cashflow.debtors if (debtor.oldest_days or 0) > 60)
+    recent_receipts = (
+        db.session.execute(db.select(Receipt).order_by(Receipt.payment_date.desc(), Receipt.id.desc()).limit(6))
+        .scalars()
+        .all()
+    )
+    hour = datetime.now().hour
+    greeting = "Günaydın" if hour < 12 else ("İyi akşamlar" if hour >= 18 else "İyi günler")
+
     return render_template(
         "dashboard/index.html",
+        cf=cashflow,
+        greeting=greeting,
+        pending_send_count=pending_send_count,
+        prev_period=(prev_year, prev_month),
+        overdue_count=overdue_count,
+        last_backup=latest_backup_time(),
+        recent_receipts=recent_receipts,
         today=today,
         current_year=current_year,
         current_month=current_month,

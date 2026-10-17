@@ -205,3 +205,19 @@ def neutralize_formula_prefix(value: object) -> object:
     if isinstance(value, str) and value.startswith("="):
         return "'" + value
     return value
+
+
+def year_arg(value: object) -> int:
+    """`request.args.get(..., type=year_arg)`: 2000–2100 dışı değerde varsayılana düşer."""
+    year = int(str(value))
+    if not 2000 <= year <= 2100:
+        raise ValueError("year out of range")
+    return year
+
+
+def month_arg(value: object) -> int:
+    """`request.args.get(..., type=month_arg)`: 1–12 dışı değerde varsayılana düşer."""
+    month = int(str(value))
+    if not 1 <= month <= 12:
+        raise ValueError("month out of range")
+    return month

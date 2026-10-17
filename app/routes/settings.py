@@ -56,6 +56,7 @@ def update_settings():
         "smtp_password",
         "whatsapp_auto_send_makbuz",
         "portal_enabled",
+        "backup_mirror_dir",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]
@@ -65,6 +66,15 @@ def update_settings():
 
     for key in submitted_keys:
         value = request.form.get(key, "").strip()
+
+        if key == "backup_mirror_dir" and value:
+            from pathlib import Path
+
+            mirror = Path(value).expanduser()
+            if not mirror.is_absolute() or not mirror.is_dir():
+                flash("İkinci yedek klasörü bulunamadı. Mevcut bir klasörün tam yolunu girin.", "danger")
+                return redirect(url_for("settings.index"))
+            value = str(mirror)
 
         if key == "smtp_password":
             if not value:

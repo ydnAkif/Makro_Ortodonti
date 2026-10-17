@@ -7,7 +7,7 @@ from sqlalchemy import extract
 from app.constants import MONTHS, VAT_RATE
 from app.extensions import db
 from app.models.models import WorkOrder, Party, Makbuz, money
-from app.services.validation_service import parse_date
+from app.services.validation_service import month_arg, parse_date, year_arg
 
 STATUS_LABELS = {
     Makbuz.STATUS_DRAFT: "Açık Bakiye",
@@ -62,6 +62,16 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
 
     subtotal = money(sum((wo.total_price for wo in work_orders), Decimal("0.00")))
 
+    if existing and existing.payment_entries:
+        raw_collected = money(sum((entry.amount for entry in existing.payment_entries), Decimal("0.00")))
+        rate = VAT_RATE if vat_applied else Decimal("0.00")
+        new_total = money(subtotal + money(subtotal * rate / Decimal("100")))
+        if new_total < raw_collected:
+            raise ValueError(
+                f"{year}-{month:02d} dönemine ₺{raw_collected:,.2f} tahsilat kaydedilmiş; dönem toplamı "
+                f"₺{new_total:,.2f} tutarına düşürülemez. Önce ilgili tahsilat fişini geri alın."
+            )
+
     makbuz = existing or Makbuz(party_id=party_id, year=year, month=month)
     makbuz.work_order_count = len(work_orders)
     makbuz.subtotal = subtotal
@@ -88,32 +98,6 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     return makbuz
 
 
-def sync_all_missing_makbuzlar() -> None:
-    """Tüm aktif doktorların iş emirlerinin bulunduğu tüm dönemler için Makbuz kayıtlarının varlığını ve KDV durumunu garanti eder."""
-    results = db.session.execute(
-        db.select(
-            WorkOrder.party_id,
-            extract("year", WorkOrder.work_date).label("year"),
-            extract("month", WorkOrder.work_date).label("month"),
-        )
-        .join(Party, WorkOrder.party_id == Party.id)
-        .where(Party.is_active.is_(True))
-        .group_by(WorkOrder.party_id, extract("year", WorkOrder.work_date), extract("month", WorkOrder.work_date))
-    ).all()
-
-    for pid, yr, mo in results:
-        party = db.session.get(Party, pid)
-        if party:
-            generate_makbuz(
-                pid,
-                int(yr),
-                int(mo),
-                vat_applied=bool(party.applies_kdv),
-                vat_rate=VAT_RATE if party.applies_kdv else Decimal("0.00"),
-            )
-    db.session.commit()
-
-
 def resolve_makbuzlar_query(request_args: dict) -> dict:
     """Helper to parse makbuzlar list filters and return period data & aggregated doctor status."""
     today = date.today()
@@ -122,12 +106,12 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         view = "month"
 
     try:
-        year = int(request_args.get("year", today.year))
+        year = year_arg(request_args.get("year", today.year))
     except (ValueError, TypeError):
         year = today.year
 
     try:
-        month = int(request_args.get("month", today.month))
+        month = month_arg(request_args.get("month", today.month))
     except (ValueError, TypeError):
         month = today.month
 
@@ -188,6 +172,10 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         d["total_price"] += wo.total_price
 
     for pid, makbuz in makbuz_by_party.items():
+        # Günlük görünüm yalnızca o gün işi olan doktorları listeler; özet
+        # kaydı ayın tamamını kapsadığı için burada eklenmez.
+        if view == "day":
+            continue
         if pid not in doctor_data and makbuz.party and makbuz.party.is_active:
             doctor_data[pid] = {
                 "party": makbuz.party,
@@ -219,18 +207,23 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         pid = d["party_id"]
         party = d["party"]
 
-        # 1. Period Work Order Net & KDV
+        # 1. Dönem işleri ve KDV
+        party_m_list = makbuzlar_by_party_all.get(pid, [])
         d["subtotal"] = money(d["total_price"])
         period_makbuz = d.get("makbuz")
         makbuz_kdv = period_makbuz.vat_applied if period_makbuz else party.applies_kdv
-        if makbuz_kdv:
+        if view in ("year", "all"):
+            # Yıllık/tüm dönem KDV'si dönem özetlerinin toplamıdır; toplam
+            # matrah üzerinden yeniden hesaplamak yuvarlama farkı üretir.
+            period_scope = [m for m in party_m_list if view == "all" or m.year == year]
+            d["vat_amount"] = money(sum((m.vat_amount for m in period_scope), Decimal("0.00")))
+        elif makbuz_kdv:
             d["vat_amount"] = money(d["subtotal"] * VAT_RATE / Decimal("100"))
         else:
             d["vat_amount"] = Decimal("0.00")
         d["grand_total"] = money(d["subtotal"] + d["vat_amount"])
 
-        # 2. Collected Amount in Selected Period
-        party_m_list = makbuzlar_by_party_all.get(pid, [])
+        # 2. Seçili dönemin tahsilatı
         if view == "month":
             period_makbuzlar = [m for m in party_m_list if m.year == year and m.month == month]
             prior_makbuzlar = [m for m in party_m_list if (m.year * 100 + m.month) < (year * 100 + month)]
@@ -250,21 +243,28 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
 
         d["collected_amount"] = money(sum((m.collected_amount for m in period_makbuzlar), Decimal("0.00")))
 
-        # 3. Carried Over Balance (Unpaid prior periods + opening debt)
+        # 3. Devreden (önceki açık dönemler + açılış borcu)
         prior_unpaid = money(sum((m.outstanding_amount for m in prior_makbuzlar), Decimal("0.00")))
         d["carried_over_balance"] = money(prior_unpaid + party.previous_balance_outstanding)
 
-        # 4. Total Remaining Debt (Total Due)
-        raw_due = (d["grand_total"] + d["carried_over_balance"]) - d["collected_amount"]
-        d["total_due"] = money(max(raw_due, Decimal("0.00")))
-
-        # 5. Remaining Debt Breakdown (Kalan Net & Kalan KDV)
-        if makbuz_kdv and d["total_due"] > 0:
-            d["kalan_net"] = money(d["total_due"] / (Decimal("1.00") + (VAT_RATE / Decimal("100"))))
-            d["kalan_kdv"] = money(d["total_due"] - d["kalan_net"])
+        # 4. Toplam borç. Günlük görünümde gösterilen tutar yalnızca o günün
+        # işidir, ama tahsilat ay geneline kaydedilir; bakiye bu yüzden ayın
+        # özet toplamı üzerinden hesaplanır.
+        if view == "day" and period_makbuzlar:
+            balance_base = money(sum((m.grand_total for m in period_makbuzlar), Decimal("0.00")))
         else:
-            d["kalan_net"] = d["total_due"]
+            balance_base = d["grand_total"]
+        current_outstanding = money(max(balance_base - d["collected_amount"], Decimal("0.00")))
+        d["total_due"] = money(current_outstanding + d["carried_over_balance"])
+
+        # 5. Kalan net/KDV: KDV payı yalnızca bu dönemin açık tutarından
+        # ayrılır; devreden borca KDV eklenmez (CLAUDE.md KDV kuralı).
+        if makbuz_kdv and current_outstanding > 0 and view in ("day", "month"):
+            current_net = money(current_outstanding / (Decimal("1.00") + (VAT_RATE / Decimal("100"))))
+            d["kalan_kdv"] = money(current_outstanding - current_net)
+        else:
             d["kalan_kdv"] = Decimal("0.00")
+        d["kalan_net"] = money(d["total_due"] - d["kalan_kdv"])
 
         # Set reference makbuz for detail route if available
         if period_makbuzlar:

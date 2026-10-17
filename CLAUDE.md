@@ -43,7 +43,11 @@ run.py           Application entry point
 | `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, `MAKBUZ_STATUS_LABELS`, `TREATMENT_CATALOG` (single source for the treatment catalogue) |
 | `app/authz.py` | Central permission matrix (`admin = *`; `staff` limited) |
 | `app/services/makbuz_service.py` | Generates/syncs a monthly `Makbuz` from work orders |
-| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment`, excess allocation |
+| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment` / `record_opening_balance_payment` (each creates one numbered `Receipt`), `void_receipt`, `party_balance` |
+| `app/services/ledger_service.py` | Doctor cari ekstre: dated debit/credit lines (work orders, monthly KDV, receipts) with running balance; closing balance equals `party_balance` |
+| `app/services/cashflow_service.py` | Cash-flow board: monthly collections, target, receivables aging and 30-day forecast from the lab's own historical collection rates |
+| `app/services/document_pdf_service.py` | Receipt (tahsilat fişi) and ledger PDFs |
+| `app/services/http_utils.py` | `content_disposition` / `pdf_response` — RFC 5987 filenames; **never write a raw Turkish filename into a header** (latin-1 only) |
 | `app/services/makbuz_send_queue.py` / `bulk_message_queue.py` | Background WhatsApp batch sending (inter-doctor delay) |
 | `app/services/whatsapp_service.py` | Neonize integration, QR connect flow, message formatting |
 | `app/services/reports_service.py` / `reports_pdf_service.py` | Period receivables, aging, KDV doctors report |
@@ -51,9 +55,9 @@ run.py           Application entry point
 | `app/services/backup_service.py` | Verified SQLite backups into `data/backups/` (keeps 30) |
 | `app/services/exchange_service.py` | Frankfurter/ECB + TCMB fallback rate fetch |
 | `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
-| `app/static/css/style.css` | **Design system** — all CSS custom properties live here |
+| `app/static/css/v6.css` | **Design system** — the only stylesheet; all tokens live in its `:root` / `[data-bs-theme="dark"]` |
 
-Routes: `parties.py` (dentist CRUD, work orders, live search), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (read-only JSON), `health.py`.
+Routes: `parties.py` (dentist CRUD, work orders, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (read-only JSON), `health.py`.
 
 ---
 
@@ -64,16 +68,20 @@ Routes: `parties.py` (dentist CRUD, work orders, live search), `makbuzlar.py` (g
 ```
 Party (DENTIST)
   ├─ previous_balance            opening debt ("devreden borç" seed)
-  ├─ PartyPayment                collection applied directly to opening debt
+  ├─ PartyPayment                part of a collection applied to opening debt
+  ├─ Receipt (TF-YYYY-NNNNN)     one row per money-in event; its MakbuzPayment /
+  │                              PartyPayment parts share receipt_id and are voided together
   └─► WorkOrder                  appliance built for a patient; price in TRY
         └─► Makbuz               monthly statement per dentist (unique party+year+month)
-              ├─ MakbuzPayment   each collection movement (cash/transfer/…)
+              ├─ MakbuzPayment   the part of a collection applied to this month
               └─ MakbuzSendLog   each WhatsApp delivery attempt
 ```
 
 - Money is **TRY-primary** in the active flow: `WorkOrder.total_price`, `Makbuz.subtotal/vat_amount/grand_total`. `exchange_rate_applied` records the rate used when pricing from the EUR/USD catalogue. Rates (`ExchangeRate`) come from Frankfurter/ECB with TCMB fallback.
 - **KDV rule (critical):** KDV (`VAT_RATE`, 10 %) applies **only to the current month's `subtotal`**. Carried-over balance and opening debt never get KDV added again. `Party.applies_kdv` marks doctors for whom KDV is applied (used by the KDV doctors report).
 - Statement breakdown shown everywhere (UI, PDF, WhatsApp): this month's work → this month's KDV → this month's total → carried-over debt → total payable.
+- **Receipts (v6):** a payment is allocated current month → older open months (oldest first) → opening debt, and every part points at one `Receipt`. Undo is always per receipt (`void_receipt`); never delete a single part. Rows created before v6 were linked by migration `20261018_01` (v5 split rows grouped by doctor/date/method/created_at).
+- **Paid periods are locked:** `generate_makbuz` refuses to lower a period's total below what was collected, and changing `Party.applies_kdv` only re-prices periods without collections. Otherwise the capped `collected_amount` silently drops money.
 - No draft/approval step: work orders hit the balance immediately. `Makbuz.STATUS_DRAFT` still exists as the initial value; `sent` = delivered via WhatsApp (does **not** lock editing); `paid` = fully collected. A statement with `MakbuzPayment` rows cannot be deleted until those movements are removed.
 
 ### Legacy EUR invoice design (removed)
@@ -95,7 +103,7 @@ Party (DENTIST)
 
 ### `Settings` keys of note
 
-`clinic_*`, `tax_id`, `whatsapp_session_id`, `whatsapp_phone_number`, `whatsapp_auto_send_makbuz` (monthly auto-send toggle), `whatsapp_payment_reminders` (daily overdue reminders toggle), `makbuz_auto_run_date` / `makbuz_auto_send_run_date` (once-per-day claim guards).
+`clinic_*`, `tax_id`, `whatsapp_session_id`, `whatsapp_phone_number`, `whatsapp_auto_send_makbuz` (monthly auto-send toggle), `whatsapp_payment_reminders` (daily overdue reminders toggle), `makbuz_auto_run_date` / `makbuz_auto_send_run_date` (once-per-**month** claim guards, value `YYYY-MM`), `payment_reminder_run_date` (daily), `monthly_collection_target` (cash-flow target, TL), `backup_mirror_dir` (second backup folder, e.g. iCloud Drive), `portal_enabled`.
 
 ---
 
@@ -103,61 +111,51 @@ Party (DENTIST)
 
 | When | Job |
 |---|---|
-| 1st of month 06:00 | Generate previous month's statements for active doctors with work orders |
-| 1st of month 09:30 | Auto-send via WhatsApp (only if toggle on and WhatsApp connected) |
-| Daily 10:00 | Payment reminders (toggle; statements `sent` ≥ 15 days, 7-day cooldown) |
-| Daily 02:00 | `scheduled_backup` → `data/backups/` |
+| 1st of month 06:00 (+ catch-up) | Generate previous month's statements, once per month |
+| 1st of month 09:30 (+ catch-up until day 7) | Auto-send via WhatsApp (toggle on and WhatsApp connected), once per month |
+| Daily 10:00 (+ catch-up after 10:00) | Payment reminders (toggle; statements `sent` ≥ 15 days, 7-day cooldown), once per day |
+| Daily 02:00 (+ catch-up when newest backup > 26 h) | `scheduled_backup` → `data/backups/`, then copied to `backup_mirror_dir` if set |
+| Every 15 min, first run 90 s after start | `_catch_up`: re-runs the guarded jobs above so a closed desktop app does not miss them |
+| Daily 08:30 | Exchange-rate refresh |
 | Sunday 03:00 | Purge old `LoginAttempt` rows |
 | 1st of month 03:30 | Purge `AuditLog` older than `AUDIT_RETENTION_DAYS` |
 
-The scheduler only runs while the app process is up. For guaranteed backups also schedule `flask --app run:app db-tools backup` via cron/launchd. On macOS, `bash scripts/install_backup_schedule.sh` installs a LaunchAgent that runs it daily at 02:15 even when the app is closed (`--uninstall` removes it).
+`SCHEDULER_ENABLED=false` disables all jobs — use it whenever the app runs against a demo/copy database, otherwise catch-up backups of that database land in the real `data/backups/` and push real backups out of the 30-file window. The launchd agent (`bash scripts/install_backup_schedule.sh`) still guarantees a nightly backup while the app is closed.
 
----
+## Design system (v6 "Kontur")
 
-## Design system
+The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
 
-All tokens live in `app/static/css/style.css` `:root`.
-
-**Colours**
+**Colour tokens (light)**
 | Token | Hex | Usage |
 |---|---|---|
-| `--ink-950` | `#102e3a` | Primary text, headings |
-| `--ink-800` | `#244653` | Secondary text |
-| `--ink-600` / `--ink-400` | `#58717b` | Muted / label text |
-| `--canvas` | `#f4f7f7` | Page background |
-| `--surface` | `#ffffff` | Cards, topbar |
-| `--line` | `#dce8e9` | Borders |
-| `--aqua-700` | `#0b6f70` | Primary action, active nav, icons |
-| `--aqua-600` | `#20a6a2` | Hover |
-| `--aqua-500` | `#39bfb3` | Focus ring fill, gradient |
-| `--aqua-100` | `#def5f1` | Tint backgrounds |
-| `--sky-500` | `#35afd0` | Exchange-rate strip, secondary accent |
-| `--coral-500` | `#e27c67` | Aging bar, destructive |
-| `--amber-500` | `#d8a03b` | Warnings |
-| `--success-500` | `#176a4a` | Success states |
-| `--danger-500` | `#cf5b62` | Error states |
-| `--report-invoice` | `#39758c` | Report bar — issued |
-| `--report-collected` | `#278468` | Report bar — collected |
+| `--bg` / `--bg-sidebar` | `#f4f3ef` / `#ecebe5` | Warm stone page and sidebar |
+| `--surface` / `--surface-sunken` | `#ffffff` / `#f8f7f3` | Cards / table heads, inset areas |
+| `--line` / `--line-strong` | `#e3e1d9` / `#cfccc2` | Borders |
+| `--ink` / `--ink-2` / `--muted` / `--faint` | `#18191e` / `#41434c` / `#6d6f78` / `#9b9da5` | Text scale |
+| `--accent` (+ `-hover`, `-soft`, `-ink`) | `#4b3fdc` | The single brand accent: primary actions, active nav, focus |
+| `--pos` / `--pos-soft` | `#0f7a57` | Money in (tahsilat, alacak), healthy states |
+| `--neg` / `--neg-soft` | `#bf3a2b` | Open balance, overdue, destructive |
+| `--warn` / `--warn-soft` | `#a8640a` | Attention chips |
+| `--chart-1..4`, `--chart-track` | | Charts (bars, Chart.js reads them via `getComputedStyle`) |
 
-**Layout**
-- `--sidebar-width: 224px` (fixed left, desktop)
-- `--topbar-height: 64px` (fixed top)
-- `--radius-sm: 8px` / `--radius-md: 12px` / `--radius-lg: 18px`
-- `--shadow-sm` / `--shadow-md`
+PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute names are kept for compatibility; their values are the accent).
 
-**Typography**
-- Body: `Manrope` (variable, 200–800), self-hosted at `vendor/fonts/manrope-variable.ttf`
-- Display / headings / brand: `Familjen Grotesk` (variable, 400–700), self-hosted
-- Bootstrap primary overridden to `--aqua-700`
+**Type & layout**
+- System font stack (`-apple-system` / SF Pro on macOS); no web fonts are downloaded. All money uses tabular numerals.
+- Fixed left sidebar `--sidebar-width: 252px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
+- Radii `--radius-xs/sm/md/lg` = 5/8/11/16 px; shadows `--shadow-xs/sm/md`.
 
 **Component patterns**
-- `.metric-card` — KPI tiles with decorative circle `::after`, `.metric-icon`, `.metric-label`, `.metric-value`
-- `.rate-strip` — exchange-rate context strip with `.rate-strip-icon`
-- `.page-eyebrow` — uppercased aqua section label above page titles
-- `.report-trend-row` — 3-column grid: label / bar / value
-- `.aging-row` — receivables aging rows with coral progress bar
-
----
+- `.page-head` (+ `.page-eyebrow`, `.page-title`, `.page-lede`, `.page-actions`) — page header
+- `.stat-strip` — KPI row; cell modifiers `.is-positive`, `.is-balance`, `.is-accent`; `.summary-line` is the older equivalent
+- `.panel`, `.work-panel` (+ `__header`) — surfaces; `.toolbar-panel` for filter bars
+- `.segmented` / `.list-tabs` / `.period-switch` — segmented controls
+- `.today-chip` (`.is-warn`, `.is-ok`) — dashboard agenda
+- `.bar-chart`, `.meter`, `.bucket-row` — CSS charts (cash flow)
+- `.ledger-table` — cari ekstre rows by kind (`.is-work`, `.is-vat`, `.is-payment`, `.is-opening`)
+- `.party-card-item` with `.party-card-balance-band` — doctor cards (hover lift −3 px is asserted by e2e)
+- Jinja filter `|tl` formats money as `₺1,234.56`; `has_permission(user, perm)` is available in templates
 
 ## Technology stack
 
@@ -180,7 +178,7 @@ Defined in `app/authz.py`. Two roles:
 - `admin` — full access (`*`)
 - `staff` — `clinical.view/edit`, `billing.view/edit`, `reports.view`, `messaging.use`
 
-Admin-only: deleting parties, makbuz and individual payment entries, un-marking paid (`billing.cancel_makbuz`), all settings, KVKK export/anonymise, `settings.manage`.
+Admin-only: deleting parties and monthly statements (`billing.delete_makbuz`), voiding receipts / payment parts (`billing.delete_payment`), un-marking paid (`billing.cancel_makbuz`), all settings incl. the cash-flow target, KVKK export/anonymise, `settings.manage`. Templates hide these controls with `has_permission`; routes enforce them.
 
 ---
 

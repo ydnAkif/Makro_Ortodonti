@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Cari ekstre · {{ party.display_name }} - {{ clinic_name }}{% endblock %}
+{% block content %}
+<nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span>Cari ekstre</span></nav>
+{% set query = {'preset': preset} if preset != 'custom' else {'start': ledger.start.isoformat(), 'end': ledger.end.isoformat()} %}
+<header class="page-head">
+  <div>
+    <span class="page-eyebrow">Cari ekstre</span>
+    <h1 class="page-title">{{ party.display_name }}</h1>
+    <p class="page-lede">{{ ledger.start.strftime('%d.%m.%Y') }} – {{ ledger.end.strftime('%d.%m.%Y') }} · {{ ledger.lines|length }} hareket</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger_pdf', party_id=party.id, **query) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i>Yazdır</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger_pdf', party_id=party.id, download=1, **query) }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a>
+    {% if has_permission(current_user, 'messaging.use') %}
+    <form method="POST" action="{{ url_for('parties.send_party_ledger', party_id=party.id, **query) }}" data-confirm="Cari ekstre {{ party.display_name }} adlı doktora WhatsApp ile gönderilsin mi?">
+      <button class="btn btn-primary btn-sm" type="submit" {% if not party.phone %}disabled title="Telefon kayıtlı değil"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp ile gönder</button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+
+<div class="toolbar-panel">
+  <nav class="segmented" aria-label="Dönem">
+    {% for key, label in presets.items() %}
+      <a href="{{ url_for('parties.party_ledger', party_id=party.id, preset=key) }}" class="{% if preset == key %}active{% endif %}"{% if preset == key %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form class="ledger-range ms-auto" method="GET" action="{{ url_for('parties.party_ledger', party_id=party.id) }}">
+    <label class="visually-hidden" for="ledger-start">Başlangıç</label>
+    <input id="ledger-start" type="date" class="form-control form-control-sm" name="start" value="{{ ledger.start.isoformat() }}">
+    <span class="text-muted">–</span>
+    <label class="visually-hidden" for="ledger-end">Bitiş</label>
+    <input id="ledger-end" type="date" class="form-control form-control-sm" name="end" value="{{ ledger.end.isoformat() }}">
+    <button class="btn btn-outline-secondary btn-sm" type="submit">Uygula</button>
+  </form>
+</div>
+
+<div class="stat-strip">
+  <div><span class="stat-label">Açılış bakiyesi</span><strong>{{ ledger.opening_balance|tl }}</strong><small class="stat-note">{{ ledger.start.strftime('%d.%m.%Y') }} öncesi</small></div>
+  <div><span class="stat-label">Borç</span><strong>{{ ledger.total_debit|tl }}</strong><small class="stat-note">İş emirleri ve KDV</small></div>
+  <div class="is-positive"><span class="stat-label">Alacak</span><strong>{{ ledger.total_credit|tl }}</strong><small class="stat-note">Tahsilat fişleri</small></div>
+  <div class="{% if ledger.closing_balance > 0 %}is-balance{% else %}is-positive{% endif %}"><span class="stat-label">Kapanış bakiyesi</span><strong>{{ ledger.closing_balance|tl }}</strong><small class="stat-note">{{ ledger.end.strftime('%d.%m.%Y') }} itibarıyla</small></div>
+</div>
+
+<section class="work-panel">
+  <div class="table-responsive">
+    <table class="table ledger-table">
+      <thead><tr><th>Tarih</th><th>Açıklama</th><th class="text-end">Borç</th><th class="text-end">Alacak</th><th class="text-end">Bakiye</th></tr></thead>
+      <tbody>
+        <tr class="is-opening"><td class="ledger-date">{{ ledger.start.strftime('%d.%m.%Y') }}</td><td>Açılış bakiyesi</td><td class="debit"></td><td class="credit"></td><td class="balance">{{ ledger.opening_balance|tl }}</td></tr>
+        {% for line in ledger.lines %}
+        <tr class="is-{{ line.kind }}">
+          <td class="ledger-date">{{ line.date.strftime('%d.%m.%Y') }}</td>
+          <td><span class="ledger-kind" aria-hidden="true"><i class="bi bi-{{ {'work': 'clipboard2-check', 'vat': 'percent', 'payment': 'cash-coin'}[line.kind] }}"></i></span>{% if line.receipt_id %}<a href="{{ url_for('payments.receipt_detail', receipt_id=line.receipt_id) }}">{{ line.description }}</a>{% else %}{{ line.description }}{% endif %}</td>
+          <td class="debit">{% if line.debit %}{{ line.debit|tl }}{% endif %}</td>
+          <td class="credit">{% if line.credit %}{{ line.credit|tl }}{% endif %}</td>
+          <td class="balance">{{ line.balance|tl }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state-card"><i class="bi bi-journal" aria-hidden="true"></i><h5>Bu dönemde hareket yok</h5><p>Başka bir dönem seçin.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="2">Dönem toplamı</td><td class="text-end">{{ ledger.total_debit|tl }}</td><td class="text-end" style="color: var(--pos)">{{ ledger.total_credit|tl }}</td><td class="text-end">{{ ledger.closing_balance|tl }}</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+<p class="doc-disclaimer">Cari ekstre bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.</p>
+{% endblock %}

@@ -7,6 +7,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from app.extensions import db
+from app.services.validation_service import month_arg, year_arg
+from app.services.http_utils import content_disposition
 from app.models.models import Party, PartyType, WorkOrder, Treatment, TreatmentCategory, ExchangeRate, Makbuz, money
 from app.authz import permissions_required
 from app.services.party_service import PartyService
@@ -234,8 +236,8 @@ def _resolve_work_order_query(request_args):
     page = max(request_args.get("page", 1, type=int), 1)
     per_page = 50
 
-    year = request_args.get("year", today.year, type=int)
-    month = request_args.get("month", today.month, type=int)
+    year = request_args.get("year", today.year, type=year_arg)
+    month = request_args.get("month", today.month, type=month_arg)
     date_str = request_args.get("date", "").strip()
     selected_date = parse_date(date_str) or today
 
@@ -430,7 +432,7 @@ def export_work_orders_pdf():
     return Response(
         pdf_bytes,
         mimetype="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition(filename)},
     )
 
 
@@ -443,8 +445,8 @@ def export_party_summary_pdf(party_id):
     today = date.today()
 
     view = request.args.get("view", "month")
-    year = request.args.get("year", today.year, type=int)
-    month = request.args.get("month", today.month, type=int)
+    year = request.args.get("year", today.year, type=year_arg)
+    month = request.args.get("month", today.month, type=month_arg)
 
     if view == "year":
         period_start = date(year, 1, 1)
@@ -492,7 +494,7 @@ def export_party_summary_pdf(party_id):
     return Response(
         pdf_bytes,
         mimetype="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition(filename)},
     )
 
 
@@ -625,7 +627,7 @@ def detail_party(party_id):
 
     today = date.today()
     view = request.args.get("view", "month")
-    year = request.args.get("year", today.year, type=int)
+    year = request.args.get("year", today.year, type=year_arg)
 
     if view == "all":
         month = None
@@ -657,7 +659,7 @@ def detail_party(party_id):
         )
     else:
         view = "month"
-        month = request.args.get("month", today.month, type=int)
+        month = request.args.get("month", today.month, type=month_arg)
         try:
             period_start = date(year, month, 1)
         except ValueError:
@@ -1176,3 +1178,75 @@ def delete_work_order(party_id, wo_id):
             )
         )
     return redirect(url_for("parties.detail_party", party_id=party_id))
+
+
+def _ledger_from_request(party: Party):
+    from app.services.ledger_service import build_ledger, resolve_range
+
+    start, end, preset = resolve_range(
+        request.values.get("preset"),
+        parse_date(request.values.get("start", "")),
+        parse_date(request.values.get("end", "")),
+        date.today(),
+    )
+    return build_ledger(party, start, end), preset
+
+
+@parties_bp.route("/<int:party_id>/ledger")
+@login_required
+@permissions_required("billing.view")
+def party_ledger(party_id):
+    """Doktor cari ekstresi: borç/alacak hareketleri ve yürüyen bakiye."""
+    from app.services.ledger_service import PRESETS
+
+    party = db.get_or_404(Party, party_id)
+    ledger, preset = _ledger_from_request(party)
+    return render_template("parties/ledger.html", party=party, ledger=ledger, preset=preset, presets=PRESETS)
+
+
+@parties_bp.route("/<int:party_id>/ledger.pdf")
+@login_required
+@permissions_required("billing.view")
+def party_ledger_pdf(party_id):
+    from app.services.document_pdf_service import generate_ledger_pdf
+    from app.services.http_utils import pdf_response
+
+    party = db.get_or_404(Party, party_id)
+    ledger, _preset = _ledger_from_request(party)
+    filename = f"cari_ekstre_{party.name}_{ledger.start:%Y%m%d}_{ledger.end:%Y%m%d}.pdf"
+    return pdf_response(generate_ledger_pdf(ledger), filename, download=bool(request.args.get("download")))
+
+
+@parties_bp.route("/<int:party_id>/ledger/send", methods=["POST"])
+@login_required
+@permissions_required("messaging.use")
+def send_party_ledger(party_id):
+    from app.services.document_pdf_service import generate_ledger_pdf
+    from app.services.http_utils import ascii_filename
+    from app.services.ledger_service import ledger_caption
+    from app.services.whatsapp_service import WhatsAppService
+
+    party = db.get_or_404(Party, party_id)
+    ledger, preset = _ledger_from_request(party)
+    back = url_for(
+        "parties.party_ledger",
+        party_id=party.id,
+        preset=preset if preset != "custom" else None,
+        start=ledger.start.isoformat() if preset == "custom" else None,
+        end=ledger.end.isoformat() if preset == "custom" else None,
+    )
+    if not party.phone:
+        flash("Doktorun telefon numarası kayıtlı değil.", "danger")
+        return redirect(back)
+
+    result = WhatsAppService.send_document(
+        party.phone,
+        generate_ledger_pdf(ledger),
+        ascii_filename(f"cari_ekstre_{party.name}_{ledger.end:%Y%m%d}.pdf"),
+        caption=ledger_caption(ledger),
+    )
+    flash(
+        "Cari ekstre WhatsApp ile gönderildi." if result["success"] else result["message"],
+        "success" if result["success"] else "danger",
+    )
+    return redirect(back)

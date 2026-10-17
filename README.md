@@ -1,8 +1,8 @@
-# Makro Ortodonti · V5
+# Makro Ortodonti · V6
 
 Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat takibi. Flask, SQLAlchemy ve SQLite kullanır. Tutarlar TL olarak saklanır; işlem kataloğu EUR, USD ve TL fiyatlarını destekler.
 
-V5, masaüstünde günlük kullanıma odaklanır: sade genel bakış, korunmuş doktor kartları, geniş iş listesi ve doğrudan tahsilat erişimi. [V5 ekranları ve kullanım notları](docs/V5.md).
+V6 yeni bir görsel dil ("Kontur": sıcak taş zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/V6.md).
 
 ## Kullanım
 
@@ -10,6 +10,9 @@ V5, masaüstünde günlük kullanıma odaklanır: sade genel bakış, korunmuş 
 - **Doktorlar:** varsayılan kart görünümü ve isteğe bağlı aranabilir tablo; aktif/pasif kayıtlar, aylık toplamlar ve tüm dönemlerin açık bakiyesi. Doktor detayından iş emri eklenir, devreden borç düzenlenir ve tahsilat kaydedilir.
 - **İş emirleri:** günlük, aylık, yıllık ve tüm dönem kayıtları; ayrı formdan ekleme/düzenleme ve PDF çıktısı.
 - **Hesap özeti:** dönem toplamı, KDV, devreden borç, tahsilat ve açık bakiye; PDF/Excel çıktısı ve seçilen ay için WhatsApp gönderimi.
+- **Tahsilat fişi:** her ödeme `TF-2026-00001` biçiminde numaralı tek bir fiştir. Ödeme birden fazla döneme ve açılış borcuna dağılsa da tek fiştir; yazdırılır, PDF alınır ve gerekirse bütün parçalarıyla tek seferde geri alınır (yönetici).
+- **Cari ekstre:** doktor detayından açılır; tarih sıralı borç (iş, aylık KDV) ve alacak (fiş) hareketleri ile yürüyen bakiye. Bu ay / son 3 ay / bu yıl / tümü veya özel tarih aralığı; PDF ve WhatsApp ile gönderim.
+- **Nakit akışı:** son 12 ayın tahsilatı, aylık hedef (yönetici belirler), alacak yaşlandırması ve önümüzdeki 30 günün beklenen tahsilatı. Tahmin, laboratuvarın kendi geçmiş tahsilat oranlarından hesaplanır; geçmiş yetersizse varsayılan oran kullanıldığı ekranda yazar.
 - **Tahsilatlar:** dönem ödemeleri, kısmi tahsilat ve açılış borcu tahsilatı. Doktor ekleme/düzenleme formunda **Önceden devreden borç** girilir. Doktor detayındaki **Tahsilat kaydet** ile tam veya kısmi ödeme alınır; hesap özetinin gönderilmiş olması gerekmez.
 - **Raporlar ve işlem kataloğu:** dönem raporları, KDV raporu, fiyatlar ve Excel içe aktarımı.
 - **Ayarlar:** Genel, Gönderim, Kullanıcılar ve Yedekleme bölümleri; kurum bilgileri, SMTP, kur ve isteğe bağlı doktor portalı.
@@ -48,7 +51,7 @@ FLASK_DEBUG=true python run.py
 
 Seed yalnızca kurgusal örnek kayıtlar oluşturur; ilk admin şifresini ilk çalıştırmada gösterir. Uygulama [127.0.0.1:5001](http://127.0.0.1:5001) adresinde açılır.
 
-Mevcut veritabanını güncellerken önce yedek alın, sonra migration uygulayın. `seed` çalıştırmak gerekmez. Bu arayüz temizliği yeni migration gerektirmez.
+Mevcut veritabanını güncellerken önce yedek alın, sonra migration uygulayın. `seed` çalıştırmak gerekmez. V6, `20261018_01` migration'ı ile tahsilat fişi tablosunu ekler ve mevcut tahsilat satırlarını silmeden fişlere bağlar (v5'te bölünmüş ödemeler tek fişte birleşir).
 
 ```bash
 flask --app run:app db-tools backup
@@ -73,13 +76,15 @@ flask --app run:app db upgrade
 gunicorn --workers 1 --bind 0.0.0.0:8000 'run:app'
 ```
 
-Uygulama açıkken gece 02:00'de yedek alınır. Uygulama kapalıyken de macOS yedeği almak için:
+Uygulama açıkken gece 02:00'de yedek alınır; o saatte kapalıysa uygulama açıldığında son yedek 26 saatten eskiyse telafi yedeği alınır. Uygulama kapalıyken de macOS yedeği almak için:
 
 ```bash
 bash scripts/install_backup_schedule.sh
 ```
 
-Doğrulanmış yedekler `data/backups/` içine yazılır, son 30 yedek saklanır. Harici yedek kopyalarını ayrıca yönetin. Aylık otomatik WhatsApp gönderimi varsayılan olarak kapalıdır; ayarlardan açıldığında her ayın 1'inde 09:30'da önceki ayın özetlerini gönderir.
+Doğrulanmış yedekler `data/backups/` içine yazılır, son 30 yedek saklanır. **Ayarlar → Yedekleme → İkinci yedek klasörü** alanına iCloud Drive veya harici disk yolunu yazarsanız her yedek oraya da doğrulanarak kopyalanır; disk takılı değilse kopya atlanır. Aylık otomatik WhatsApp gönderimi varsayılan olarak kapalıdır; açıldığında ayın 1'inde 09:30'da, uygulama o an kapalıysa ayın ilk 7 günü içinde açıldığında bir kez gönderir.
+
+Uygulamayı demo veya kopya bir veritabanıyla çalıştırırken `SCHEDULER_ENABLED=false` kullanın; aksi halde telafi yedekleri gerçek `data/backups/` klasörüne yazılır.
 
 ## Doğrulama
 

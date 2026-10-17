@@ -5,29 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>{% block title %}{{ clinic_name }}{% endblock %}</title>
-    <script>try { var theme = localStorage.getItem('makro-theme'); if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-bs-theme', theme); } catch (error) {}</script>
-    <meta name="theme-color" content="#123b48" />
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/brand-mark.svg') }}" />
-    <link
-      href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}"
-      rel="stylesheet"
-    />
-    <link
-      href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}"
-      rel="stylesheet"
-    />
-    <link
-      href="{{ url_for('static', filename='css/style.css') }}"
-      rel="stylesheet"
-    />
-    <link href="{{ url_for('static', filename='css/workspace.css') }}" rel="stylesheet" />
+    <script>try { var theme = localStorage.getItem('makro-theme'); if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-bs-theme', theme); } catch (error) {}</script>
+    <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon-v6.svg') }}" />
+    <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ app_version }}" rel="stylesheet" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
     {% include 'components/navbar.html' %}
 
     {% if current_user.is_authenticated %}
-      <aside class="desktop-sidebar" aria-label="Ana menü">
+      <aside class="desktop-sidebar offcanvas-lg offcanvas-start" id="mobileSidebar" tabindex="-1" aria-label="Ana menü">
         {% include 'components/sidebar.html' %}
       </aside>
     {% endif %}

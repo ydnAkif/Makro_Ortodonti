@@ -4,47 +4,48 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <meta name="theme-color" content="#123b48" />
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/brand-mark.svg') }}" />
+    <script>try { var theme = localStorage.getItem('makro-theme'); if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-bs-theme', theme); } catch (error) {}</script>
+    <meta name="theme-color" content="#f4f3ef" />
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon-v6.svg') }}" />
     <title>Giriş - {{ clinic_name }}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet" />
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
-    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ app_version }}" rel="stylesheet" />
   </head>
   <body class="login-page">
     <main class="login-shell">
-      <section class="login-story" aria-label="Makro Ortodonti">
+      <section class="login-story" aria-label="{{ clinic_name }}">
         <div class="login-brand"><span class="brand-mark" aria-hidden="true"></span><span>{{ clinic_name }}</span></div>
         <div class="login-copy">
-          <small>Klinik operasyon konsolu</small>
-          <h1>Her vaka.<br>Tek ritim.</h1>
-          <p>Hasta iletişiminden tedavi akışına, faturadan tahsilata kadar kliniğinizin günlük temposunu sakin ve güvenli bir çalışma alanında yönetin.</p>
+          <small>Ortodonti laboratuvarı · {{ app_version }}</small>
+          <h1>İş emrinden<br>tahsilata,<br>tek defter.</h1>
+          <p>Her doktorun işi, aylık hesap özeti, tahsilat fişi ve cari ekstresi aynı yerde; bakiyeler her zaman kuruşu kuruşuna tutar.</p>
         </div>
-        <div class="login-foot">Hasta verileri için güvenli, yetkilendirilmiş erişim</div>
+        <div class="login-foot">Doktor ve hasta bilgileri yalnızca yetkili kullanıcılara açıktır.</div>
       </section>
 
       <section class="login-panel">
         <div class="login-form">
-          <span class="page-eyebrow">Tekrar hoş geldiniz</span>
-          <h2>Çalışma alanınıza girin</h2>
-          <p>Devam etmek için kullanıcı bilgilerinizi kullanın.</p>
+          <span class="page-eyebrow">Hoş geldiniz</span>
+          <h2>Oturum açın</h2>
+          <p>Kullanıcı adınız ve şifrenizle devam edin.</p>
 
           {% with messages = get_flashed_messages(with_categories=true) %}
           {% if messages %}{% for category, message in messages %}
           <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Bildirimi kapat"></button></div>
           {% endfor %}{% endif %}{% endwith %}
 
-          <form method="POST" action="{{ url_for('auth.login') }}">
+          <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <div class="mb-3">
               <label for="username" class="form-label">Kullanıcı adı</label>
-              <div class="input-group"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><input type="text" class="form-control" id="username" name="username" autocomplete="username" required autofocus /></div>
+              <input type="text" class="form-control" id="username" name="username" autocomplete="username" required autofocus />
             </div>
-            <div class="mb-3">
+            <div class="mb-4">
               <label for="password" class="form-label">Şifre</label>
-              <div class="input-group"><span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span><input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required /></div>
+              <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required />
             </div>
-            <button type="submit" class="btn btn-primary w-100">Güvenli giriş yap<i class="bi bi-arrow-right"></i></button>
+            <button type="submit" class="btn btn-primary">Giriş yap<i class="bi bi-arrow-right" aria-hidden="true"></i></button>
           </form>
         </div>
       </section>

@@ -10,7 +10,8 @@
   </div></div>
   <div class="workspace-actions">
     <a href="{{ url_for('parties.edit_party', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm" aria-label="Diş hekimi bilgilerini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i>Düzenle</a>
-    {% if collection_url %}<a href="{{ collection_url }}" class="btn btn-outline-primary btn-sm">Tahsilat kaydet</a>{% endif %}
+    <a href="{{ url_for('parties.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
+    {% if collection_url %}<a href="{{ collection_url }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat kaydet</a>{% endif %}
     {% if party.is_active %}<a href="{{ url_for('parties.add_work_order', party_id=party.id) }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
   </div>
 </header>
@@ -57,14 +58,21 @@
 {% endblock %}
 {% block scripts %}<script>
 document.querySelectorAll('.wo-row').forEach(function(row) {
+  var button = row.querySelector('.wo-toggle');
   function toggle() {
     var detail = document.getElementById('wo-detail-' + row.dataset.woId);
     var opening = detail.classList.contains('d-none');
     document.querySelectorAll('.wo-detail').forEach(function(item) { item.classList.add('d-none'); });
-    document.querySelectorAll('.wo-row').forEach(function(item) { item.setAttribute('aria-expanded', 'false'); });
-    detail.classList.toggle('d-none', !opening); row.setAttribute('aria-expanded', String(opening));
+    document.querySelectorAll('.wo-row').forEach(function(item) { item.classList.remove('is-open'); });
+    document.querySelectorAll('.wo-toggle').forEach(function(item) { item.setAttribute('aria-expanded', 'false'); });
+    detail.classList.toggle('d-none', !opening);
+    row.classList.toggle('is-open', opening);
+    if (button) button.setAttribute('aria-expanded', String(opening));
   }
-  row.addEventListener('click', toggle);
-  row.addEventListener('keydown', function(event) { if (event.target === row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(); } });
+  // Satırın herhangi bir yerine tıklamak açar; düzenle/sil düğmeleri ve bağlantılar kendi işini yapar.
+  row.addEventListener('click', function(event) {
+    if (event.target.closest('a, form, .btn:not(.wo-toggle)')) return;
+    toggle();
+  });
 });
 </script>{% endblock %}

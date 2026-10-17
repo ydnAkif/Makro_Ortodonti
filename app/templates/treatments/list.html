@@ -50,7 +50,7 @@
                     <tr data-id="{{ treatment.id }}">
                         <td class="fw-bold editable" data-field="name" contenteditable="true">{{ treatment.name }}</td>
                         <td>
-                            <select class="form-select form-select-sm editable-select catalog-category-control" data-field="category">
+                            <select class="form-select form-select-sm editable-select catalog-category-control" data-field="category" aria-label="{{ treatment.name }} kategorisi">
                                 {% for cat in categories %}
                                 <option value="{{ cat }}" {% if treatment.category == cat %}selected{% endif %}>{{ category_labels.get(cat, cat) }}</option>
                                 {% endfor %}
@@ -58,8 +58,8 @@
                         </td>
                         <td class="text-end">
                             <div class="d-flex align-items-center justify-content-end gap-1 catalog-price-group">
-                                <input type="number" step="0.01" min="0" class="form-control form-control-sm text-end editable-input catalog-price-control" data-field="price_eur" value="{{ treatment.price_eur }}">
-                                <select class="form-select form-select-sm editable-select catalog-currency-control" data-field="currency">
+                                <input type="number" step="0.01" min="0" class="form-control form-control-sm text-end editable-input catalog-price-control" data-field="price_eur" aria-label="{{ treatment.name }} fiyatı" value="{{ treatment.price_eur }}">
+                                <select class="form-select form-select-sm editable-select catalog-currency-control" data-field="currency" aria-label="{{ treatment.name }} para birimi">
                                     <option value="TL" {% if treatment.currency == 'TL' %}selected{% endif %}>₺</option>
                                     <option value="EUR" {% if treatment.currency == 'EUR' %}selected{% endif %}>€</option>
                                     <option value="USD" {% if treatment.currency == 'USD' %}selected{% endif %}>$</option>

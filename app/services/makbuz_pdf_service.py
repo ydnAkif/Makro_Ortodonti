@@ -50,7 +50,7 @@ class MakbuzPDF(BasePDF):
 
     def header(self):
         contacts = [value for value in (self.clinic_phone, self.clinic_email) if value]
-        contacts_text = "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri"
+        contacts_text = "  |  ".join(contacts) or "Ortodonti laboratuvarı"
         self.draw_header_banner(
             clinic_name=self.clinic_name,
             contacts_text=contacts_text,

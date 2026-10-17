@@ -147,6 +147,10 @@ class PartyService:
             from app.services.makbuz_service import generate_makbuz
 
             for m in makbuzlar:
+                # Tahsilat alınmış dönemler kilitlidir: geçmiş belgenin KDV'si
+                # sonradan değişirse alınan ödeme toplamı aşar ve fark kaybolur.
+                if m.payment_entries:
+                    continue
                 generate_makbuz(
                     party.id,
                     m.year,

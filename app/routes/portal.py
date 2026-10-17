@@ -2,12 +2,14 @@ from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import current_user, login_required, logout_user
 from sqlalchemy import extract
 
 from app import _get_cached_setting
 from app.constants import MONTHS
 from app.extensions import db
+from app.services.validation_service import month_arg, year_arg
+from app.services.http_utils import content_disposition
 from app.models.models import Makbuz, Party, PartyPayment, User, WorkOrder, money
 from app.services.makbuz_account_service import account_statement
 
@@ -20,6 +22,10 @@ def _require_portal_enabled():
         flash("Hekim self-servis portalı şu anda pasif durumdadır. Ayarlar menüsünden aktif edebilirsiniz.", "warning")
         if current_user.is_authenticated and getattr(current_user, "role", None) != User.ROLE_DENTIST:
             return redirect(url_for("dashboard.index"))
+        # Açık bir doktor oturumu kapatılmazsa /login onu tekrar portala
+        # gönderir ve tarayıcı sonsuz yönlendirmeye girer.
+        if current_user.is_authenticated:
+            logout_user()
         return redirect(url_for("auth.login"))
 
 
@@ -64,8 +70,8 @@ def index():
     """Diş Hekimi Self-Servis Portalı: Doktor yalnızca kendi işlerini, ekstrelerini ve bakiyesini görür."""
     party = _resolve_portal_party()
     today = date.today()
-    year = request.args.get("year", today.year, type=int)
-    month = request.args.get("month", today.month, type=int)
+    year = request.args.get("year", today.year, type=year_arg)
+    month = request.args.get("month", today.month, type=month_arg)
 
     work_orders = list(
         db.session.execute(
@@ -140,5 +146,5 @@ def pdf_makbuz(makbuz_id: int):
     disposition = "attachment" if request.args.get("download") else "inline"
     response = make_response(pdf_bytes)
     response.headers["Content-Type"] = "application/pdf"
-    response.headers["Content-Disposition"] = f'{disposition}; filename="{filename}"'
+    response.headers["Content-Disposition"] = content_disposition(filename, download=disposition == "attachment")
     return response

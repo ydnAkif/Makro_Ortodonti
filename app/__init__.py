@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "5.0.0"
+__version__ = "6.0.0"
 
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,10 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.filters["fromjson"] = _fromjson
 
+    from .authz import has_permission
+
+    app.jinja_env.globals["has_permission"] = has_permission
+
     from .services.validation_service import normalize_optional_text
 
     app.jinja_env.filters["clean_optional"] = normalize_optional_text
@@ -100,6 +104,13 @@ def create_app(config_class=Config) -> Flask:
         return {"TL": "₺", "EUR": "€", "USD": "$"}.get(currency, "₺")
 
     app.jinja_env.filters["currency_symbol"] = _currency_symbol
+
+    def _tl(value) -> str:
+        from decimal import Decimal
+
+        return "₺{:,.2f}".format(value if value is not None else Decimal("0"))
+
+    app.jinja_env.filters["tl"] = _tl
 
     from .services.validation_service import format_tr_phone, format_whatsapp_url
 

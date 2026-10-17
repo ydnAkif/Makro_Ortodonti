@@ -5,11 +5,12 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from flask import Blueprint, render_template, request, send_file
+from flask import Blueprint, flash, redirect, render_template, request, send_file, url_for
 from flask_login import login_required
 from io import BytesIO
 
 from app.authz import permissions_required
+from app.extensions import db
 from app.models.models import CATEGORY_LABELS
 from app.services.reports_service import (
     MONTH_NAMES,
@@ -534,3 +535,41 @@ def kdv_doctors_pdf():
         as_attachment=True,
         download_name=filename,
     )
+
+
+@reports_bp.route("/cashflow")
+@login_required
+@permissions_required("reports.view")
+def cashflow():
+    """Nakit akışı ve tahsilat tahmini panosu."""
+    from app.services.cashflow_service import build_cashflow
+
+    data = build_cashflow()
+    peak = max((point.collected for point in data.months), default=Decimal("0.00"))
+    return render_template("reports/cashflow.html", cf=data, peak=peak)
+
+
+@reports_bp.route("/cashflow/target", methods=["POST"])
+@login_required
+@permissions_required("settings.manage")
+def set_collection_target():
+    from app import invalidate_settings_cache
+    from app.models.models import Settings
+    from app.services.cashflow_service import TARGET_KEY
+    from app.services.validation_service import parse_decimal
+
+    raw = request.form.get("target", "").strip()
+    value = parse_decimal(raw) if raw else None
+    if raw and (value is None or value < 0):
+        flash("Geçerli bir aylık hedef girin.", "danger")
+        return redirect(url_for("reports.cashflow"))
+
+    row = db.session.execute(db.select(Settings).where(Settings.key == TARGET_KEY)).scalar_one_or_none()
+    if row is None:
+        row = Settings(key=TARGET_KEY, description="Aylık tahsilat hedefi (TL)")
+        db.session.add(row)
+    row.value = str(value) if value else ""
+    db.session.commit()
+    invalidate_settings_cache(TARGET_KEY)
+    flash("Aylık tahsilat hedefi güncellendi." if value else "Aylık tahsilat hedefi kaldırıldı.", "success")
+    return redirect(url_for("reports.cashflow"))

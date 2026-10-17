@@ -1,9 +1,14 @@
-"""Ayın 1'inde çalışan makbuz arkaplan görevleri.
+"""Arka plan görevleri.
 
-06:00 — bir önceki ayın makbuz taslaklarını oluşturur (KDV gerektiren
-doktorlar makbuzlar ekranında elle işaretlenir; bu görev göndermez).
-09:30 — "Otomatik gönderim" ayarı açıksa ve WhatsApp bağlıysa, önceki aya
-ait iş emirlerinden güncellenen makbuzları WhatsApp gönderim kuyruğuna verir.
+Aylık işler belirli bir dakikaya değil "bu ay yapıldı mı?" kaydına bağlıdır:
+uygulama ayın 1'inde kapalı olsa bile açıldığında telafi görevi (15 dakikada
+bir) eksik kalanları tamamlar.
+
+- Önceki ayın hesap özeti taslakları: ay içinde bir kez.
+- Otomatik WhatsApp gönderimi (ayar açık + bağlı): ayın ilk
+  AUTO_SEND_WINDOW_DAYS günü içinde bir kez; daha geç toplu gönderim yapılmaz.
+- Ödeme hatırlatıcı (ayar açık + bağlı): her gün 10:00'dan sonra bir kez.
+- Yedek: son yedek YEDEK_MAX_AGE_HOURS saatten eskiyse.
 """
 
 import logging
@@ -34,6 +39,10 @@ def _rowcount(result: Any) -> int:
 SETTINGS_KEY = "makbuz_auto_run_date"
 AUTO_SEND_RUN_KEY = "makbuz_auto_send_run_date"
 AUTO_SEND_TOGGLE_KEY = "whatsapp_auto_send_makbuz"
+REMINDER_RUN_KEY = "payment_reminder_run_date"
+AUTO_SEND_WINDOW_DAYS = 7
+BACKUP_MAX_AGE_HOURS = 26
+CATCH_UP_INTERVAL_MINUTES = 15
 PAYMENT_REMINDER_TOGGLE_KEY = "whatsapp_payment_reminders"
 REMINDER_THRESHOLD_DAYS = 15  # makbuz "sent" bu kadar gündür ödenmemişse hatırlatılır
 REMINDER_COOLDOWN_DAYS = 7  # aynı makbuz için en erken bu kadar gün sonra tekrar hatırlat
@@ -45,12 +54,16 @@ def _previous_month(today: date) -> tuple[int, int]:
     return last_day_of_prev_month.year, last_day_of_prev_month.month
 
 
-def _claim_todays_run(key: str = SETTINGS_KEY, description: str | None = None) -> bool:
-    """Atomically mark today as run so only one process/worker executes the job."""
+def _claim_todays_run(key: str = SETTINGS_KEY, description: str | None = None, token: str | None = None) -> bool:
+    """Atomically mark this period (default: today) as run so the job executes once.
+
+    `token` dönem anahtarıdır: günlük işler için "YYYY-MM-DD", aylık işler
+    için "YYYY-MM".
+    """
     from app.extensions import db
     from app.models.models import Settings
 
-    today_str = date.today().isoformat()
+    today_str = token or date.today().isoformat()
 
     row = db.session.execute(db.select(Settings).where(Settings.key == key)).scalar_one_or_none()
     if row is None:
@@ -95,9 +108,7 @@ def payment_reminders_enabled() -> bool:
 def _generate_monthly_drafts(app) -> None:
     with app.app_context():
         today = date.today()
-        if today.day != 1:
-            return
-        if not _claim_todays_run():
+        if not _claim_todays_run(token=today.strftime("%Y-%m")):
             return
 
         from app.extensions import db
@@ -156,7 +167,7 @@ def _auto_send_monthly_makbuzlar(app) -> None:
     """Ayın 1'inde yalnızca önceki aya ait iş emirlerinin makbuzlarını gönderir."""
     with app.app_context():
         today = date.today()
-        if today.day != 1:
+        if today.day > AUTO_SEND_WINDOW_DAYS:
             return
         if not auto_send_enabled():
             return
@@ -204,7 +215,8 @@ def _auto_send_monthly_makbuzlar(app) -> None:
 
         if not _claim_todays_run(
             AUTO_SEND_RUN_KEY,
-            "Otomatik makbuz gönderiminin en son çalıştığı gün (YYYY-MM-DD)",
+            "Otomatik makbuz gönderiminin en son çalıştığı ay (YYYY-MM)",
+            token=today.strftime("%Y-%m"),
         ):
             return
 
@@ -244,6 +256,8 @@ def _send_payment_reminders(app) -> None:
 
         if not WhatsAppService.get_status()["connected"]:
             logger.info("Ödeme hatırlatıcı atlandı: WhatsApp bağlı değil.")
+            return
+        if not _claim_todays_run(REMINDER_RUN_KEY, "Ödeme hatırlatıcısının en son çalıştığı gün (YYYY-MM-DD)"):
             return
 
         import time as time_module
@@ -369,12 +383,36 @@ def _refresh_daily_exchange_rate(app) -> None:
             logger.warning("Günlük döviz kuru güncellemesi başarısız: %s", exc)
 
 
+def _catch_up(app) -> None:
+    """Uygulama kapalıyken kaçırılan görevleri tamamlar (her görev kendini korur)."""
+    for job in (_generate_monthly_drafts, _auto_send_monthly_makbuzlar):
+        try:
+            job(app)
+        except Exception:
+            logger.exception("Telafi görevi başarısız: %s", job.__name__)
+    if datetime.now().hour >= 10:
+        try:
+            _send_payment_reminders(app)
+        except Exception:
+            logger.exception("Telafi görevi başarısız: ödeme hatırlatıcı")
+    with app.app_context():
+        from app.services.backup_service import create_backup, latest_backup_time
+
+        last = latest_backup_time()
+        if last is None or datetime.now() - last > timedelta(hours=BACKUP_MAX_AGE_HOURS):
+            try:
+                create_backup()
+                logger.info("Kaçırılan gece yedeği telafi edildi.")
+            except Exception:
+                logger.exception("Telafi yedeği alınamadı")
+
+
 def init_scheduler(app) -> None:
     """Start the background scheduler once per running process."""
     global _scheduler
     if _scheduler is not None:
         return
-    if app.testing:
+    if app.testing or not app.config.get("SCHEDULER_ENABLED", True):
         return
     # Werkzeug'un debug reloader'ı ana süreci bir kez, alt süreci bir kez başlatır;
     # yalnızca gerçekten sunum yapan (child) süreçte başlat.
@@ -456,6 +494,19 @@ def init_scheduler(app) -> None:
         args=[app],
         id="monthly_audit_log_purge",
         replace_existing=True,
+    )
+
+    # WhatsApp oturumunun açılmasına zaman tanımak için ilk telafi 90 sn sonra.
+    scheduler.add_job(
+        _catch_up,
+        trigger="interval",
+        minutes=CATCH_UP_INTERVAL_MINUTES,
+        next_run_time=datetime.now() + timedelta(seconds=90),
+        args=[app],
+        id="catch_up_missed_jobs",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
     )
 
     scheduler.start()

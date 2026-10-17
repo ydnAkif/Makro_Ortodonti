@@ -5,19 +5,22 @@ from fpdf import FPDF
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "fonts")
 FONT_PATH = os.path.join(FONT_DIR, "DejaVuSans.ttf")
 FONT_PATH_BOLD = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
-LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "images", "brand-mark.svg")
+LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "images", "favicon-v6.svg")
 
 
 class BasePDF(FPDF):
-    INK = (16, 46, 58)
-    MUTED = (88, 113, 123)
-    AQUA = (32, 166, 162)
-    AQUA_DARK = (24, 140, 138)
-    AQUA_PALE = (230, 247, 245)
-    SKY_PALE = (235, 247, 250)
-    LINE = (220, 232, 233)
-    SURFACE = (247, 250, 250)
-    DANGER = (207, 91, 98)
+    # V6 paleti (app/static/css/v6.css ile aynı tokenlar). Eski adlar
+    # (AQUA*) mevcut PDF kodu bozulmasın diye korunur; değerleri vurgu rengidir.
+    INK = (24, 25, 30)
+    MUTED = (109, 111, 120)
+    AQUA = (75, 63, 220)
+    AQUA_DARK = (61, 50, 194)
+    AQUA_PALE = (238, 236, 253)
+    SKY_PALE = (238, 236, 253)
+    LINE = (227, 225, 217)
+    SURFACE = (248, 247, 243)
+    DANGER = (191, 58, 43)
+    POSITIVE = (15, 122, 87)
     WHITE = (255, 255, 255)
 
     def __init__(self):
@@ -77,7 +80,7 @@ class BasePDF(FPDF):
         self.set_xy(35, 18)
         self.set_font(self.default_font, "", 7.5)
         self.set_text_color(*self.MUTED)
-        self.cell(104, 5, contacts_text or "Ortodonti ve klinik hizmetleri")
+        self.cell(104, 5, contacts_text or "Ortodonti laboratuvarı")
 
         if document_title:
             self.set_xy(140, 10)

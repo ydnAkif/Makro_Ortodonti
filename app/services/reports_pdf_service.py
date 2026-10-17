@@ -19,7 +19,7 @@ class ReportPDF(BasePDF):
 
     def header(self):
         contacts = [v for v in (self.clinic_phone, self.clinic_email) if v]
-        contacts_text = "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri"
+        contacts_text = "  |  ".join(contacts) or "Ortodonti laboratuvarı"
         self.draw_header_banner(
             clinic_name=self.clinic_name,
             contacts_text=contacts_text,

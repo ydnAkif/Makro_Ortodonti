@@ -59,3 +59,7 @@ class Config:
     MAX_PAGE_SIZE = int(os.environ.get("MAX_PAGE_SIZE", "100"))
     AUDIT_RETENTION_DAYS = int(os.environ.get("AUDIT_RETENTION_DAYS", "3650"))
     SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+    # false: arka plan görevleri (yedek, otomatik gönderim, telafi) başlatılmaz.
+    # Demo/ikinci kopya veritabanıyla çalışırken gerçek yedek klasörüne
+    # yazılmasını önlemek için kullanılır.
+    SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "true").lower() != "false"

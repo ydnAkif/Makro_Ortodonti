@@ -244,28 +244,24 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // ── Dark mode toggle ──────────────────────────────────────
-    var themeToggle = document.querySelector('.theme-toggle');
-    var storedTheme = localStorage.getItem('makro-theme');
-    if (storedTheme === 'light') document.documentElement.setAttribute('data-bs-theme', 'light');
-    if (storedTheme === 'dark') {
-        document.documentElement.setAttribute('data-bs-theme', 'dark');
-        if (themeToggle) themeToggle.querySelector('i').className = 'bi bi-sun';
-    }
-    if (themeToggle) {
-        themeToggle.addEventListener('click', function() {
-            var isDark = (document.documentElement.getAttribute('data-bs-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-            var icon = themeToggle.querySelector('i');
-            if (isDark) {
-                document.documentElement.setAttribute('data-bs-theme', 'light');
-                localStorage.setItem('makro-theme', 'light');
-                icon.className = 'bi bi-moon-stars';
-            } else {
-                document.documentElement.setAttribute('data-bs-theme', 'dark');
-                localStorage.setItem('makro-theme', 'dark');
-                icon.className = 'bi bi-sun';
-            }
+    // Tercih yoksa tema sistemi izler (head'deki satır içi betik ilk boyamada uygular).
+    var themeToggles = document.querySelectorAll('.theme-toggle');
+    function syncThemeIcons() {
+        var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        themeToggles.forEach(function(button) {
+            var icon = button.querySelector('i');
+            if (icon) icon.className = dark ? 'bi bi-sun' : 'bi bi-moon-stars';
         });
     }
+    themeToggles.forEach(function(button) {
+        button.addEventListener('click', function() {
+            var next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-bs-theme', next);
+            try { localStorage.setItem('makro-theme', next); } catch (err) {}
+            syncThemeIcons();
+        });
+    });
+    syncThemeIcons();
 
     // ── Confirm modal (replaces browser native confirm()) ─────
     var deleteModalEl = document.getElementById('confirmDeleteModal');

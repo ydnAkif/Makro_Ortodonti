@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.extensions import db
-from app.models.models import Makbuz, MakbuzPayment, money
+from app.models.models import Makbuz, MakbuzPayment, Party, PartyPayment, Receipt, money
 from app.constants import MONTH_NAMES
 
 
@@ -86,6 +86,44 @@ def account_statement(makbuz: Makbuz) -> AccountStatement:
     )
 
 
+def next_receipt_no(year: int) -> str:
+    """Yıl bazlı ardışık fiş numarası: TF-2026-00001."""
+    prefix = f"TF-{year}-"
+    last = db.session.execute(
+        db.select(Receipt.receipt_no)
+        .where(Receipt.receipt_no.like(f"{prefix}%"))
+        .order_by(Receipt.receipt_no.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    number = int(last.rsplit("-", 1)[1]) + 1 if last else 1
+    return f"{prefix}{number:05d}"
+
+
+def _new_receipt(
+    party_id: int,
+    *,
+    payment_date: date,
+    amount: Decimal,
+    method: str,
+    reference: str | None,
+    notes: str | None,
+    created_by_id: int | None,
+) -> Receipt:
+    receipt = Receipt(
+        receipt_no=next_receipt_no(payment_date.year),
+        party_id=party_id,
+        payment_date=payment_date,
+        amount=amount,
+        method=method,
+        reference=reference,
+        notes=notes,
+        created_by_id=created_by_id,
+    )
+    db.session.add(receipt)
+    db.session.flush()
+    return receipt
+
+
 def record_payment(
     makbuz: Makbuz,
     *,
@@ -94,74 +132,139 @@ def record_payment(
     method: str,
     reference: str | None = None,
     notes: str | None = None,
-) -> MakbuzPayment:
+    created_by_id: int | None = None,
+) -> Receipt:
+    """Bir tahsilatı fişe bağlayarak kaydet.
+
+    Tutar önce seçilen dönemin açık bakiyesine, artan kısım eskiden yeniye
+    açık dönemlere, en son açılış borcuna dağıtılır. Bütün parçalar aynı
+    fişe bağlanır.
+    """
     amount = money(amount)
     if amount <= 0:
         raise ValueError("Geçerli bir ödeme tutarı girin.")
 
     statement = account_statement(makbuz)
-    limit = statement.total_due if statement.total_due > 0 else makbuz.outstanding_amount
-
+    limit = statement.total_due
     if amount > limit:
         raise ValueError(f"Ödeme kalan ₺{limit:,.2f} bakiyeyi aşamaz.")
 
-    original_outstanding = makbuz.outstanding_amount
-    makbuz_payment_amount = min(amount, original_outstanding)
-    excess = amount - makbuz_payment_amount
-
-    # 1. Record payment entry for current makbuz
-    entry = MakbuzPayment(
-        makbuz=makbuz,
+    receipt = _new_receipt(
+        makbuz.party_id,
         payment_date=payment_date,
-        amount=makbuz_payment_amount,
+        amount=amount,
+        method=method,
+        reference=reference,
+        notes=notes,
+        created_by_id=created_by_id,
+    )
+
+    remaining = amount
+    targets = [makbuz] + [period.makbuz for period in statement.previous_periods]
+    for target in targets:
+        if remaining <= 0:
+            break
+        share = min(remaining, target.outstanding_amount)
+        if share <= 0:
+            continue
+        db.session.add(
+            MakbuzPayment(
+                makbuz=target,
+                receipt=receipt,
+                payment_date=payment_date,
+                amount=share,
+                method=method,
+                reference=reference,
+                notes=notes
+                if target is makbuz
+                else f"{receipt.receipt_no} · {makbuz.year}-{makbuz.month:02d} tahsilatından aktarım",
+            )
+        )
+        db.session.flush()
+        sync_makbuz_collection(target)
+        remaining -= share
+
+    if remaining > 0 and makbuz.party:
+        share = min(remaining, makbuz.party.previous_balance_outstanding)
+        if share > 0:
+            party_payment = PartyPayment(
+                party_id=makbuz.party.id,
+                receipt=receipt,
+                payment_date=payment_date,
+                amount=share,
+                method=method,
+                reference=reference,
+                notes=f"{receipt.receipt_no} · devreden borç",
+            )
+            db.session.add(party_payment)
+            makbuz.party.previous_balance_payments.append(party_payment)
+            db.session.flush()
+            remaining -= share
+
+    if remaining > 0:  # pragma: no cover - limit kontrolü bunu engeller
+        raise ValueError("Ödeme dağıtılamadı.")
+    return receipt
+
+
+def record_opening_balance_payment(
+    party: Party,
+    *,
+    payment_date: date,
+    amount: Decimal,
+    method: str,
+    reference: str | None = None,
+    notes: str | None = None,
+    created_by_id: int | None = None,
+) -> Receipt:
+    """Yalnızca açılış (devreden) borcuna uygulanan tahsilat."""
+    amount = money(amount)
+    if amount <= 0:
+        raise ValueError("Geçerli bir ödeme tutarı girin.")
+    outstanding = party.previous_balance_outstanding
+    if amount > outstanding:
+        raise ValueError(f"Ödeme ₺{outstanding:,.2f} devreden borcu aşamaz.")
+    receipt = _new_receipt(
+        party.id,
+        payment_date=payment_date,
+        amount=amount,
+        method=method,
+        reference=reference,
+        notes=notes,
+        created_by_id=created_by_id,
+    )
+    payment = PartyPayment(
+        party_id=party.id,
+        receipt=receipt,
+        payment_date=payment_date,
+        amount=amount,
         method=method,
         reference=reference,
         notes=notes,
     )
-    db.session.add(entry)
+    db.session.add(payment)
+    party.previous_balance_payments.append(payment)
     db.session.flush()
-    sync_makbuz_collection(makbuz)
+    return receipt
 
-    # 2. Allocate excess over current makbuz to older open periods or party.previous_balance
-    if excess > 0:
-        for prev_period in statement.previous_periods:
-            if excess <= 0:
-                break
-            prev_makbuz = prev_period.makbuz
-            apply_to_prev = min(excess, prev_makbuz.outstanding_amount)
-            if apply_to_prev > 0:
-                prev_entry = MakbuzPayment(
-                    makbuz=prev_makbuz,
-                    payment_date=payment_date,
-                    amount=apply_to_prev,
-                    method=method,
-                    reference=reference,
-                    notes=f"Aktarılan tahsilat ({makbuz.year}-{makbuz.month:02d})",
-                )
-                db.session.add(prev_entry)
-                db.session.flush()
-                sync_makbuz_collection(prev_makbuz)
-                excess -= apply_to_prev
 
-    if excess > 0 and makbuz.party and makbuz.party.previous_balance_outstanding:
-        prev_bal = makbuz.party.previous_balance_outstanding
-        deduct = min(excess, prev_bal)
-        from app.models.models import PartyPayment
-
-        party_payment = PartyPayment(
-            party_id=makbuz.party.id,
-            payment_date=payment_date,
-            amount=deduct,
-            method=method,
-            reference=reference,
-            notes=f"Devreden borç tahsilatı ({makbuz.year}-{makbuz.month:02d})",
-        )
-        db.session.add(party_payment)
-        makbuz.party.previous_balance_payments.append(party_payment)
-        db.session.flush()
-        excess -= deduct
-
-    return entry
+def void_receipt(receipt: Receipt) -> list[Makbuz]:
+    """Fişi bütün parçalarıyla birlikte geri al; etkilenen özetleri döndür."""
+    affected: list[Makbuz] = []
+    for entry in list(receipt.makbuz_entries):
+        makbuz = entry.makbuz
+        makbuz.payment_entries.remove(entry)
+        db.session.delete(entry)
+        if makbuz not in affected:
+            affected.append(makbuz)
+    for party_entry in list(receipt.party_entries):
+        party_entry.party.previous_balance_payments.remove(party_entry)
+        db.session.delete(party_entry)
+    db.session.flush()
+    for makbuz in affected:
+        sync_makbuz_collection(makbuz)
+    db.session.delete(receipt)
+    db.session.flush()
+    return affected
 
 
 def sync_makbuz_collection(makbuz: Makbuz) -> None:
@@ -178,4 +281,13 @@ def sync_makbuz_collection(makbuz: Makbuz) -> None:
         else Makbuz.STATUS_SENT
         if makbuz.sent_at
         else Makbuz.STATUS_DRAFT
+    )
+
+
+def party_balance(party: Party) -> Decimal:
+    """Doktorun bütün dönemlerdeki açık bakiyesi (özetler + açılış borcu)."""
+    makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id)).scalars().all()
+    return money(
+        sum((m.outstanding_amount for m in makbuzlar if m.affects_balance), Decimal("0.00"))
+        + party.previous_balance_outstanding
     )

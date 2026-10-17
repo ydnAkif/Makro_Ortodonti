@@ -6,6 +6,7 @@ from sqlalchemy import extract
 
 from app.authz import permissions_required
 from app.extensions import db
+from app.services.validation_service import month_arg, year_arg
 from app.models.models import Makbuz, MakbuzSendLog, Party, Settings, WorkOrder
 from app.constants import MONTHS, MAKBUZ_STATUS_LABELS
 
@@ -91,8 +92,8 @@ def index():
     status = WhatsAppService.get_status()
 
     today = date.today()
-    year = request.args.get("year", today.year, type=int)
-    month = request.args.get("month", today.month, type=int)
+    year = request.args.get("year", today.year, type=year_arg)
+    month = request.args.get("month", today.month, type=month_arg)
 
     candidates = _makbuz_candidates(year, month)
     missing_makbuz_count = _doctors_without_makbuz(year, month)
@@ -147,8 +148,8 @@ def index():
 def send_makbuz_batch():
     from app.services.makbuz_send_queue import MakbuzSendQueue
 
-    year = request.form.get("year", date.today().year, type=int)
-    month = request.form.get("month", date.today().month, type=int)
+    year = request.form.get("year", date.today().year, type=year_arg)
+    month = request.form.get("month", date.today().month, type=month_arg)
     makbuz_ids = request.form.getlist("makbuz_ids", type=int)
 
     started, message = MakbuzSendQueue.start_batch(makbuz_ids)

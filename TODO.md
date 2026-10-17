@@ -1,26 +1,20 @@
-# Yapılacaklar · V5
+# Yapılacaklar · V6
 
-Son güncelleme: 17 Ekim 2026. Masaüstü kullanımına odaklanılır. [Ekranlar ve kullanım](docs/V5.md).
+Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 
-## Tamamlandı
+## V6'da tamamlandı
 
-- [x] Genel bakışı son işler, tahsilat bekleyenler ve dört hesap göstergesiyle sadeleştir.
-- [x] Doktor kartlarını ve görünüm tercihini koru; hafif animasyonları geri getir.
-- [x] Doktor hesabında geniş iş listesi, tutarlı dönem filtreleri ve açılır ayrıntılar sun.
-- [x] Devreden borç düzenleme ve tam/kısmi tahsilatı doktor hesabından erişilebilir yap.
-- [x] Ayarları dört bölüme indir; gereksiz API token ve toplu veri sıfırlama panellerini kaldır.
-- [x] KVKK işlem düğmelerini doktor detayından kaldır; tekrarlanan sayfalamayı tek bileşende tut.
-- [x] Genel arama/sayfa açma, liste arama, yeni kayıt ve form kaydetme kısayollarını ekle.
-- [x] Aparey/ekstra seçimlerini klavyeyle kullanılabilir yap; form düğmelerini erişilebilir tut.
-- [x] İstenmeyen hızlı iş emri girişini ve doğrulanmamış Luca adaptörünü kaldır; Excel aktarımını sağlayıcıdan bağımsız tut.
-- [x] Dış API hizmeti/token üretimini kaldır; dış sağlayıcıya e-Fatura bağlantısının kapsamını açıkla.
-- [x] README ve V5 kullanım notlarını kurgusal masaüstü ekran görüntüleriyle güncelle.
-
-17 Ekim doğrulaması: masaüstü ekranları, klavye ve borç/tahsilat akışları kontrol edildi. Birim/entegrasyon ve tarayıcı kontrolleri geçti; toplam kapsam **%91,74**, mevcut %90 eşiği korundu. Ruff ve mypy temiz.
+- [x] Tahsilat fişi: numaralı fiş, bölünmüş ödemenin tek fişte izlenmesi, yazdırma/PDF, fiş düzeyinde geri alma; eski hareketler migration ile fişlere bağlandı.
+- [x] Doktor cari ekstresi: tarih sıralı borç/alacak ve yürüyen bakiye, dönem seçimi, PDF ve WhatsApp gönderimi.
+- [x] Nakit akışı: 12 aylık tahsilat, aylık hedef, alacak yaşlandırması, geçmiş tahsil oranlarından 30 günlük tahmin.
+- [x] Kaçan işleri telafi: aylık özet, otomatik gönderim (ilk 7 gün), günlük hatırlatıcı ve yedek; ikinci yedek klasörü.
+- [x] Yeni görsel dil (v6.css, tek stil dosyası), yeni kabuk ve genel bakış, koyu tema, PDF paleti.
+- [x] V5 incelemesindeki yedi hata: Türkçe dosya adlı PDF'ler, KDV değişiminde kaybolan tahsilat, yarım silinen ödemeler, personelin özet silmesi, portal yönlendirme döngüsü, günlük görünüm hesapları, aralık dışı parametreler.
 
 ## Sonraki işler
 
-- [ ] Kullanıcının geliştireceği e-Fatura modülü için seçilen sağlayıcının resmi API belgeleriyle bağlantıyı kur; test ortamında doğrula.
+- [ ] Seçilen e-Fatura sağlayıcısının resmi API belgeleriyle bağlantıyı kur; test ortamında doğrula.
+- [ ] Tutarları Türkçe biçimde (`₺1.234,56`) göster. Bugün ekranlarda `₺1,234.56` kullanılıyor, PDF'ler zaten Türkçe biçimde. Değişiklik testlerdeki metin karşılaştırmalarını da etkiler, bu yüzden ayrı bir iş olarak yapılmalı.
 - [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 
-Yeni ayar, gösterge veya hızlı giriş ekranı yalnızca somut kullanım ihtiyacıyla eklenir. Mevcut %90 CI kapsam eşiği korunur; V5 için yeni bir test yığını oluşturulmaz.
+Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. %90 CI kapsam eşiği korunur.

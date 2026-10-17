@@ -26,7 +26,7 @@
     <li class="nav-item" role="presentation">
         <button class="nav-link {% if active_tab == 'paid' %}active{% endif %} fw-bold py-2 px-3" id="paid-tab" data-bs-toggle="tab" data-bs-target="#paid-pane" type="button" role="tab" aria-selected="{{ 'true' if active_tab == 'paid' else 'false' }}">
             <i class="bi bi-check-circle me-1"></i> Tahsil edilenler
-            <span class="badge bg-success ms-1">{{ payment_entries|length + party_payment_entries|length }}</span>
+            <span class="badge bg-success ms-1">{{ receipts|length + payment_entries|length + party_payment_entries|length }}</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -120,41 +120,59 @@
     <div class="tab-pane fade {% if active_tab == 'paid' %}show active{% endif %}" id="paid-pane" role="tabpanel">
         <div class="work-panel">
             <div class="work-panel__header">
-                <div><h2>Tahsilat hareketleri</h2><p>Her ödemeyi tarih ve kaynak aylık özetiyle birlikte izleyin.</p></div>
+                <div><h2>Tahsilat fişleri</h2><p>Her ödeme tek fiştir; birden fazla döneme bölünse bile tek satırda görünür ve tek seferde geri alınır.</p></div>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead><tr><th>Doktor</th><th>Kaynak dönem</th><th>Ödeme tarihi</th><th>Yöntem</th><th>Referans / Not</th><th class="text-end">Tahsil edilen</th><th class="text-end">İşlem</th></tr></thead>
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Fiş</th><th>Doktor</th><th>Mahsup</th><th>Yöntem</th><th>Referans / not</th><th class="text-end">Tutar</th><th class="text-end">İşlem</th></tr></thead>
                     <tbody>
-                        {% if payment_entries or party_payment_entries %}
+                        {% if receipts or payment_entries or party_payment_entries %}
+                        {% for receipt in receipts %}
+                        <tr>
+                            <td><a class="receipt-no" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.receipt_no }}</a><small class="record-meta">{{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></td>
+                            <td><a class="record-name" href="{{ url_for('parties.detail_party', party_id=receipt.party_id) }}">{{ receipt.party.display_name }}</a></td>
+                            <td>{% for row in receipt_allocations[receipt.id] %}<small class="record-meta">{{ row.label }} · ₺{{ "{:,.2f}".format(row.amount) }}</small>{% endfor %}</td>
+                            <td>{{ method_labels.get(receipt.method, receipt.method) }}</td>
+                            <td>{{ receipt.reference or receipt.notes or '—' }}</td>
+                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(receipt.amount) }}</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener" aria-label="{{ receipt.receipt_no }} yazdır"><i class="bi bi-printer" aria-hidden="true"></i></a>
+                                {% if has_permission(current_user, 'billing.delete_payment') %}
+                                <form method="POST" action="{{ url_for('payments.void_receipt_route', receipt_id=receipt.id) }}" class="d-inline" data-confirm="{{ receipt.receipt_no }} numaralı fiş bütün parçalarıyla geri alınsın mı? Kalan borç yeniden hesaplanacaktır.">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ receipt.receipt_no }} geri al"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
                         {% for entry in payment_entries %}
                         {% set m = entry.makbuz %}
                         <tr>
-                            <td><strong>{{ m.party.display_name if m.party else '-' }}</strong></td>
-                            <td>{{ '%02d'|format(m.month) }}/{{ m.year }}</td>
-                            <td>{{ entry.payment_date.strftime('%d.%m.%Y') }}</td>
+                            <td><span class="receipt-no text-muted">Fişsiz</span><small class="record-meta">{{ entry.payment_date.strftime('%d.%m.%Y') }}</small></td>
+                            <td><span class="record-name">{{ m.party.display_name if m.party else '-' }}</span></td>
+                            <td><small class="record-meta">{{ '%02d'|format(m.month) }}/{{ m.year }} hesap özeti</small></td>
                             <td>{{ method_labels.get(entry.method, entry.method) }}</td>
                             <td>{{ entry.reference or entry.notes or '-' }}</td>
-                            <td class="text-end fw-bold text-success">₺{{ "{:,.2f}".format(entry.amount) }}</td>
+                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(entry.amount) }}</td>
                             <td class="text-end text-nowrap">
-                                <form method="POST" action="{{ url_for('payments.delete_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu tahsilat hareketi silinsin mi? Kalan borç yeniden hesaplanacaktır.">
+                                {% if has_permission(current_user, 'billing.delete_payment') %}<form method="POST" action="{{ url_for('payments.delete_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu tahsilat hareketi silinsin mi? Kalan borç yeniden hesaplanacaktır.">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
-                                </form>
+                                </form>{% endif %}
                             </td>
                         </tr>
                         {% endfor %}
                         {% for entry in party_payment_entries %}
                         <tr>
-                            <td><strong>{{ entry.party.display_name }}</strong></td>
-                            <td><span class="badge bg-warning-subtle text-dark border border-warning-subtle">Devreden borç</span></td>
-                            <td>{{ entry.payment_date.strftime('%d.%m.%Y') }}</td>
+                            <td><span class="receipt-no text-muted">Fişsiz</span><small class="record-meta">{{ entry.payment_date.strftime('%d.%m.%Y') }}</small></td>
+                            <td><span class="record-name">{{ entry.party.display_name }}</span></td>
+                            <td><small class="record-meta">Devreden (açılış) borcu</small></td>
                             <td>{{ method_labels.get(entry.method, entry.method) }}</td>
                             <td>{{ entry.reference or entry.notes or '-' }}</td>
-                            <td class="text-end fw-bold text-success">₺{{ "{:,.2f}".format(entry.amount) }}</td>
+                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(entry.amount) }}</td>
                             <td class="text-end text-nowrap">
-                                <form method="POST" action="{{ url_for('payments.delete_party_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu devreden borç tahsilatı silinsin mi? Borç yeniden açılacaktır.">
+                                {% if has_permission(current_user, 'billing.delete_payment') %}<form method="POST" action="{{ url_for('payments.delete_party_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu devreden borç tahsilatı silinsin mi? Borç yeniden açılacaktır.">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
-                                </form>
+                                </form>{% endif %}
                             </td>
                         </tr>
                         {% endfor %}

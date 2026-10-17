@@ -1,0 +1,150 @@
+"""Tahsilat fişi ve doktor cari ekstresi PDF çıktıları."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from decimal import Decimal
+
+from app.services.base_pdf import BasePDF
+from app.services.settings_service import get_clinic_identity
+
+DISCLAIMER = "Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir."
+
+
+def _tl(value: Decimal) -> str:
+    return f"₺{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+class DocumentPDF(BasePDF):
+    def __init__(self, title: str, subtitle: str = ""):
+        super().__init__()
+        clinic = get_clinic_identity()
+        self.clinic_name = clinic["clinic_name"]
+        self.contacts = "  |  ".join(v for v in (clinic["clinic_phone"], clinic["clinic_email"]) if v)
+        self.doc_title = title
+        self.doc_subtitle = subtitle
+
+    def header(self):
+        self.draw_header_banner(self.clinic_name, self.contacts, self.doc_title, self.doc_subtitle)
+
+    def footer(self):
+        self.draw_footer_bar(DISCLAIMER)
+
+    def facts(self, rows: Sequence[tuple[str, str]], columns: int = 2) -> None:
+        """Etiket/değer kutusu."""
+        top = self.get_y()
+        line_h = 6.5
+        per_col = (len(rows) + columns - 1) // columns
+        height = per_col * line_h + 8
+        self.set_fill_color(*self.SURFACE)
+        self.set_draw_color(*self.LINE)
+        self.rect(12, top, 186, height, style="DF")
+        col_w = 186 / columns
+        for index, (label, value) in enumerate(rows):
+            col, row = divmod(index, per_col)
+            x = 16 + col * col_w
+            y = top + 4 + row * line_h
+            self.set_xy(x, y)
+            self.set_font(self.default_font, "", 7.5)
+            self.set_text_color(*self.MUTED)
+            self.cell(col_w * 0.42, line_h, self._safe_text(label))
+            self.set_font(self.default_font, "B", 8)
+            self.set_text_color(*self.INK)
+            self.cell(col_w * 0.5, line_h, self._safe_text(value))
+        self.set_y(top + height + 6)
+
+    def data_table(
+        self, headers: Sequence[str], widths: Sequence[float], rows: Sequence[Sequence[str]], aligns: str
+    ) -> None:
+        def head() -> None:
+            self.set_fill_color(*self.INK)
+            self.set_text_color(255, 255, 255)
+            self.set_font(self.default_font, "B", 7.5)
+            for width, label, align in zip(widths, headers, aligns):
+                self.cell(width, 8, self._safe_text(label), fill=True, align=align)
+            self.ln()
+
+        head()
+        self.set_font(self.default_font, "", 7.5)
+        for index, row in enumerate(rows):
+            if self.get_y() > 262:
+                self.add_page()
+                head()
+                self.set_font(self.default_font, "", 7.5)
+            self.set_fill_color(*(self.SURFACE if index % 2 else self.WHITE))
+            self.set_text_color(*self.INK)
+            for width, value, align in zip(widths, row, aligns):
+                self.cell(width, 7, self._safe_text(value)[:70], fill=True, align=align)
+            self.ln()
+        self.ln(3)
+
+    def total_line(self, label: str, value: str, strong: bool = False) -> None:
+        self.set_x(110)
+        self.set_font(self.default_font, "B" if strong else "", 9 if strong else 8)
+        self.set_text_color(*(self.POSITIVE if strong and self.doc_title == "TAHSİLAT FİŞİ" else self.INK))
+        self.cell(52, 7, self._safe_text(label))
+        self.cell(36, 7, self._safe_text(value), align="R")
+        self.ln()
+
+    def bytes(self) -> bytes:
+        output = self.output()
+        return bytes(output) if isinstance(output, (bytes, bytearray)) else str(output).encode("latin-1", "ignore")
+
+
+def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[str, str]) -> bytes:
+    pdf = DocumentPDF("TAHSİLAT FİŞİ", receipt.receipt_no)
+    pdf.add_page()
+    pdf.facts(
+        [
+            ("Doktor", receipt.party.name if receipt.party else "-"),
+            ("Fiş no", receipt.receipt_no),
+            ("Tarih", receipt.payment_date.strftime("%d.%m.%Y")),
+            ("Yöntem", method_labels.get(receipt.method, receipt.method)),
+            ("Referans", receipt.reference or "-"),
+            ("Tutar", _tl(receipt.amount)),
+        ]
+    )
+    pdf.data_table(
+        ("Mahsup edilen hesap", "Tutar"),
+        (140, 46),
+        [(row["label"], _tl(row["amount"])) for row in allocations],
+        "LR",
+    )
+    pdf.total_line("Tahsil edilen", _tl(receipt.amount), strong=True)
+    if receipt.notes:
+        pdf.ln(4)
+        pdf.set_font(pdf.default_font, "", 8)
+        pdf.set_text_color(*pdf.MUTED)
+        pdf.multi_cell(186, 5, pdf._safe_text(f"Not: {receipt.notes}"))
+    return pdf.bytes()
+
+
+def generate_ledger_pdf(ledger) -> bytes:
+    """Doktor cari ekstresi (app.services.ledger_service.Ledger)."""
+    period = f"{ledger.start.strftime('%d.%m.%Y')} – {ledger.end.strftime('%d.%m.%Y')}"
+    pdf = DocumentPDF("CARİ EKSTRE", period)
+    pdf.add_page()
+    pdf.facts(
+        [
+            ("Doktor", ledger.party.name),
+            ("Dönem", period),
+            ("Açılış bakiyesi", _tl(ledger.opening_balance)),
+            ("Borç (iş + KDV)", _tl(ledger.total_debit)),
+            ("Alacak (tahsilat)", _tl(ledger.total_credit)),
+            ("Kapanış bakiyesi", _tl(ledger.closing_balance)),
+        ]
+    )
+    rows = [("", "Açılış bakiyesi", "", "", _tl(ledger.opening_balance))]
+    rows += [
+        (
+            line.date.strftime("%d.%m.%Y"),
+            line.description,
+            _tl(line.debit) if line.debit else "",
+            _tl(line.credit) if line.credit else "",
+            _tl(line.balance),
+        )
+        for line in ledger.lines
+    ]
+    pdf.data_table(("Tarih", "Açıklama", "Borç", "Alacak", "Bakiye"), (22, 92, 24, 24, 24), rows, "LLRRR")
+    pdf.total_line("Kapanış bakiyesi", _tl(ledger.closing_balance), strong=True)
+    return pdf.bytes()

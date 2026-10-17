@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Nakit akışı - {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="page-eyebrow">Analiz</span>
+    <h1 class="page-title">Nakit akışı</h1>
+    <p class="page-lede">Kasaya giren tahsilatlar, alacakların yaşı ve önümüzdeki 30 günün beklentisi.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('reports.index') }}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Dönem raporları</a>
+  </div>
+</header>
+
+{% set yoy = cf.this_month - cf.same_month_last_year %}
+<div class="stat-strip">
+  <div class="is-positive">
+    <span class="stat-label">Bu ay tahsil edilen</span>
+    <strong>{{ cf.this_month|tl }}</strong>
+    <small class="stat-note">{% if cf.same_month_last_year %}<span class="delta {{ 'up' if yoy > 0 else ('down' if yoy < 0 else 'flat') }}">{{ '+' if yoy > 0 else '' }}{{ yoy|tl }}</span> geçen yılın aynı ayına göre{% else %}Geçen yıl bu ay kayıt yok{% endif %}</small>
+  </div>
+  <div>
+    <span class="stat-label">Son 3 ay ortalaması</span>
+    <strong>{{ cf.run_rate|tl }}</strong>
+    <small class="stat-note">Tamamlanmış aylar</small>
+  </div>
+  <div class="is-balance">
+    <span class="stat-label">Açık alacak</span>
+    <strong>{{ cf.open_total|tl }}</strong>
+    <small class="stat-note">Aktif doktorlar · açılış borcu dahil</small>
+  </div>
+  <div class="is-accent">
+    <span class="stat-label">30 günde beklenen</span>
+    <strong>{{ cf.expected_30|tl }}</strong>
+    <small class="stat-note">{% if cf.rates_from_history %}Kendi tahsilat geçmişinizden{% else %}Varsayılan oranlarla · geçmiş henüz yetersiz{% endif %}</small>
+  </div>
+</div>
+
+<div class="overview-grid">
+  <section class="work-panel" aria-labelledby="cf-months">
+    <div class="work-panel__header">
+      <div><h2 id="cf-months">Aylık tahsilat</h2><p>Son 12 ay · fiş tarihine göre</p></div>
+      {% if cf.target %}<span class="text-muted small">Hedef {{ cf.target|tl }} / ay</span>{% endif %}
+    </div>
+    <div class="px-3 pb-3">
+      <div class="bar-chart" role="img" aria-label="Son 12 ayın aylık tahsilat grafiği">
+        {% for point in cf.months %}
+          {% set pct = ((point.collected / peak * 100) if peak > 0 else 0)|round(1) %}
+          <div class="bar-chart__col{% if loop.last %} is-current{% endif %}" tabindex="0">
+            <span class="bar-chart__tip">{{ point.collected|tl }}</span>
+            <div class="bar-chart__bar" style="height: {{ pct }}%"></div>
+            <span class="bar-chart__label">{{ point.label }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <table class="visually-hidden"><caption>Aylık tahsilat</caption><tbody>{% for point in cf.months %}<tr><th>{{ point.label }}</th><td>{{ point.collected|tl }}</td></tr>{% endfor %}</tbody></table>
+    </div>
+    {% if cf.target %}
+    <div class="px-4 pb-4">
+      <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Bu ayın hedefi</span><strong>%{{ cf.target_progress }}</strong></div>
+      <div class="meter{% if cf.target_progress >= 100 %} is-done{% endif %}"><span style="width: {{ [cf.target_progress, 100]|min }}%"></span></div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="work-panel" aria-labelledby="cf-aging">
+    <div class="work-panel__header"><div><h2 id="cf-aging">Alacak yaşı ve tahmin</h2><p>Ay sonundan itibaren geçen gün</p></div></div>
+    <div class="px-4 pb-3">
+      {% set max_bucket = (cf.buckets + [cf.opening_debt])|map(attribute='outstanding')|max %}
+      {% for b in cf.buckets + [cf.opening_debt] %}
+      <div class="bucket-row">
+        <div><span class="bucket-row__label">{{ b.label }}</span><small>{{ b.doctor_count }} doktor · %{{ (b.rate * 100)|round|int }} tahsil oranı</small></div>
+        <div class="aging-bar" style="--heat: {{ 20 + loop.index0 * 20 }}%"><span style="width: {{ ((b.outstanding / max_bucket * 100) if max_bucket > 0 else 0)|round(1) }}%"></span></div>
+        <strong>{{ b.outstanding|tl }}<small>≈ {{ b.expected|tl }}</small></strong>
+      </div>
+      {% endfor %}
+      <p class="list-note mt-3 mb-0">Tahmin: her dilimdeki açık tutar × o dilimin sonraki 30 günde tahsil edilme oranı. {% if cf.rates_from_history %}Oranlar kapanmış dönemlerinizin gerçek tahsilatından hesaplandı.{% else %}Yeterli geçmiş oluşana kadar varsayılan oranlar kullanılır.{% endif %}</p>
+    </div>
+  </section>
+</div>
+
+<div class="overview-grid">
+  <section class="work-panel" id="debtors" aria-labelledby="cf-debtors">
+    <div class="work-panel__header"><div><h2 id="cf-debtors">En yüksek bakiyeler</h2><p>İlk 10 doktor</p></div></div>
+    <div class="table-responsive"><table class="table align-middle">
+      <thead><tr><th>Doktor</th><th class="text-end">En eski açık dönem</th><th class="text-end">Bakiye</th><th></th></tr></thead>
+      <tbody>
+      {% for d in cf.debtors %}
+        <tr>
+          <td><a class="record-name" href="{{ url_for('parties.detail_party', party_id=d.party.id) }}">{{ d.party.display_name }}</a></td>
+          <td class="text-end">{% if d.oldest_days is not none %}<span class="{% if d.oldest_days > 60 %}is-overdue fw-semibold{% endif %}">{{ d.oldest_days }} gün</span>{% else %}<span class="text-muted">Açılış borcu</span>{% endif %}</td>
+          <td class="text-end num-cell">{{ d.balance|tl }}</td>
+          <td class="text-end"><a class="collection-link" href="{{ url_for('parties.party_ledger', party_id=d.party.id) }}">Ekstre <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4"><div class="empty-state-card"><i class="bi bi-check2-circle" aria-hidden="true"></i><h5>Açık bakiye yok</h5></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="work-panel" aria-labelledby="cf-target">
+    <div class="work-panel__header"><div><h2 id="cf-target">Aylık hedef</h2><p>Genel bakış ve bu panoda ilerleme çubuğu olarak görünür</p></div></div>
+    <div class="px-4 pb-4">
+      {% if has_permission(current_user, 'settings.manage') %}
+      <form method="POST" action="{{ url_for('reports.set_collection_target') }}" class="d-flex gap-2 align-items-end">
+        <div class="flex-grow-1"><label class="form-label" for="cf-target-input">Aylık tahsilat hedefi (₺)</label><input id="cf-target-input" class="form-control" name="target" inputmode="decimal" value="{{ '%.2f'|format(cf.target) if cf.target else '' }}" placeholder="Örn. 60000"></div>
+        <button class="btn btn-outline-secondary" type="submit">Kaydet</button>
+      </form>
+      <p class="form-text mb-0">Boş bırakıp kaydederseniz hedef kaldırılır.</p>
+      {% else %}
+      <p class="mb-0">{% if cf.target %}Bu ayın hedefi {{ cf.target|tl }}.{% else %}Hedef tanımlanmamış.{% endif %} Hedefi yönetici belirler.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

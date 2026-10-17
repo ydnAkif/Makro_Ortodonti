@@ -274,7 +274,7 @@ def test_send_and_mark_paid_flow(client, app):
         follow_redirects=False,
     )
     assert response.status_code == 302
-    assert "tab=paid" in response.location
+    assert "/payments/receipts/" in response.location
 
     with app.app_context():
         makbuz = db.session.get(Makbuz, makbuz_id)
@@ -320,7 +320,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
         follow_redirects=True,
     )
     html = response.get_data(as_text=True)
-    assert "Kısmi ödeme kaydedildi" in html
+    assert "kısmi ödeme kaydedildi" in html
     assert "141.52" in html
 
     with app.app_context():
@@ -365,7 +365,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
         },
         follow_redirects=False,
     )
-    assert "tab=paid" in response.location
+    assert "/payments/receipts/" in response.location
     with app.app_context():
         june = db.session.get(Makbuz, june_id)
         assert june.status == Makbuz.STATUS_PAID
@@ -559,10 +559,11 @@ def test_scheduler_generates_previous_month_drafts_once(app):
         sched.date = original_date
 
 
-def test_scheduler_noop_when_not_first_of_month(app):
+def test_scheduler_catches_up_once_per_month_when_app_was_closed_on_the_first(app):
+    """V6: ayın 1'i kaçırılırsa taslaklar ayın ilerleyen günlerinde bir kez üretilir."""
     from app.services.scheduler_service import _generate_monthly_drafts
 
-    party_id = _make_doctor(app, name="Dr. Scheduler NoOp")
+    party_id = _make_doctor(app, name="Dr. Scheduler Catch Up")
     _add_work_order(app, party_id, date(2026, 6, 12), 900)
 
     import app.services.scheduler_service as sched
@@ -572,15 +573,26 @@ def test_scheduler_noop_when_not_first_of_month(app):
         def today(cls):
             return date(2026, 7, 15)
 
+    def count():
+        with app.app_context():
+            return db.session.execute(
+                db.select(db.func.count(Makbuz.id)).where(Makbuz.party_id == party_id)
+            ).scalar_one()
+
     original_date = sched.date
     sched.date = FixedDate
     try:
-        _generate_monthly_drafts(app)
         with app.app_context():
-            count = db.session.execute(
-                db.select(db.func.count(Makbuz.id)).where(Makbuz.party_id == party_id)
-            ).scalar_one()
-            assert count == 0
+            db.session.execute(db.delete(Makbuz).where(Makbuz.party_id == party_id))
+            db.session.commit()
+        _generate_monthly_drafts(app)
+        assert count() == 1
+
+        with app.app_context():
+            db.session.execute(db.delete(Makbuz).where(Makbuz.party_id == party_id))
+            db.session.commit()
+        _generate_monthly_drafts(app)  # aynı ay: ikinci kez çalışmaz
+        assert count() == 0
     finally:
         sched.date = original_date
 
@@ -998,7 +1010,7 @@ def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app)
         follow_redirects=True,
     )
     assert response.status_code == 200
-    assert "Devreden borç tamamen kapatıldı" in response.get_data(as_text=True)
+    assert "devreden borç tamamen kapatıldı" in response.get_data(as_text=True)
 
     with app.app_context():
         party = db.session.get(Party, party_id)

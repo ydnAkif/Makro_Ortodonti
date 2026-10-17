@@ -21,6 +21,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from app.authz import api_permissions_required
 from app.extensions import db
+from app.services.validation_service import month_arg, year_arg
 from app.models.models import (
     Makbuz,
     Party,
@@ -197,8 +198,8 @@ def get_party(party_id):
     if not p:
         return jsonify({"error": "Doktor bulunamadı"}), 404
 
-    year = request.args.get("year", date.today().year, type=int)
-    month = request.args.get("month", date.today().month, type=int)
+    year = request.args.get("year", date.today().year, type=year_arg)
+    month = request.args.get("month", date.today().month, type=month_arg)
 
     work_orders = (
         db.session.execute(
@@ -236,8 +237,8 @@ def get_party(party_id):
 @api_bp.route("/work-orders")
 @api_permissions_required("clinical.view")
 def list_work_orders():
-    year = request.args.get("year", date.today().year, type=int)
-    month = request.args.get("month", date.today().month, type=int)
+    year = request.args.get("year", date.today().year, type=year_arg)
+    month = request.args.get("month", date.today().month, type=month_arg)
 
     work_orders = (
         db.session.execute(
@@ -272,8 +273,8 @@ def list_work_orders():
 @api_bp.route("/makbuzlar")
 @api_permissions_required("billing.view")
 def list_makbuzlar():
-    year = request.args.get("year", date.today().year, type=int)
-    month = request.args.get("month", date.today().month, type=int)
+    year = request.args.get("year", date.today().year, type=year_arg)
+    month = request.args.get("month", date.today().month, type=month_arg)
 
     makbuzlar = (
         db.session.execute(

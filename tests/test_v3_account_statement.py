@@ -181,8 +181,10 @@ def test_v3_record_payment_validations_and_excess_allocation(app):
             record_payment(july_m, payment_date=date(2026, 7, 15), amount=Decimal("99999.00"), method="cash")
 
         # Pay July (1000) + June (1000) + Previous Balance (500) = 2500 TL total excess payment on July makbuz
-        entry = record_payment(july_m, payment_date=date(2026, 7, 15), amount=Decimal("2500.00"), method="transfer")
-        assert entry.amount == Decimal("1000.00")
+        receipt = record_payment(july_m, payment_date=date(2026, 7, 15), amount=Decimal("2500.00"), method="transfer")
+        assert receipt.amount == Decimal("2500.00")
+        assert sorted(e.amount for e in receipt.makbuz_entries) == [Decimal("1000.00"), Decimal("1000.00")]
+        assert [e.amount for e in receipt.party_entries] == [Decimal("500.00")]
         assert july_m.outstanding_amount == Decimal("0.00")
         assert june_m.outstanding_amount == Decimal("0.00")
         assert doctor.previous_balance_outstanding == Decimal("0.00")

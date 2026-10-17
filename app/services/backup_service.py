@@ -95,7 +95,73 @@ def create_backup() -> Path:
 
     logger.info("Veritabanı yedeği alındı: %s", dest.name)
     _prune_old_backups()
+    mirror_backup(dest)
     return dest
+
+
+MIRROR_SETTING_KEY = "backup_mirror_dir"
+
+
+def mirror_dir() -> Path | None:
+    """Ayarlarda tanımlı ikinci yedek klasörü (iCloud Drive, harici disk…)."""
+    try:
+        from app.extensions import db
+        from app.models.models import Settings
+
+        raw = db.session.execute(
+            db.select(Settings.value).where(Settings.key == MIRROR_SETTING_KEY)
+        ).scalar_one_or_none()
+    except Exception:
+        return None
+    if not raw or not raw.strip():
+        return None
+    return Path(raw.strip()).expanduser()
+
+
+def mirror_backup(path: Path) -> Path | None:
+    """Yedeği ikinci konuma kopyalar; hata ana yedeği etkilemez.
+
+    Klasör yoksa oluşturulmaz: takılı olmayan bir harici disk yolunda
+    yerel bir klasör açılıp yedekler yanlış diske yazılmasın.
+    """
+    import shutil
+
+    target_dir = mirror_dir()
+    if target_dir is None:
+        return None
+    if not target_dir.is_dir():
+        logger.warning("İkinci yedek klasörü bulunamadı, kopya atlandı: %s", target_dir)
+        return None
+    try:
+        target = target_dir / path.name
+        shutil.copy2(path, target)
+        if not verify_backup(target):
+            target.unlink(missing_ok=True)
+            logger.error("İkinci yedek kopyası doğrulanamadı: %s", target)
+            return None
+        files = sorted(
+            (f for f in target_dir.iterdir() if _SAFE_FILENAME_RE.match(f.name)),
+            key=lambda f: f.name,
+            reverse=True,
+        )
+        for old in files[BACKUP_KEEP:]:
+            old.unlink(missing_ok=True)
+        logger.info("Yedek ikinci konuma kopyalandı: %s", target)
+        return target
+    except OSError:
+        logger.exception("İkinci yedek kopyası alınamadı: %s", target_dir)
+        return None
+
+
+def latest_backup_time() -> datetime | None:
+    files = [f for f in _backup_dir().iterdir() if _SAFE_FILENAME_RE.match(f.name)]
+    if not files:
+        return None
+    newest = max(files, key=lambda f: f.name)
+    try:
+        return datetime.strptime(newest.name[len("makroortodonti_") : -len(".db")], "%Y%m%d_%H%M%S")
+    except ValueError:
+        return None
 
 
 def list_backups() -> list[dict]:

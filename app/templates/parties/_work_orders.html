@@ -133,10 +133,9 @@
               <tr
                 class="wo-row"
                 data-wo-id="{{ wo.id }}"
-                tabindex="0" aria-expanded="false" aria-controls="wo-detail-{{ wo.id }}"
               >
                 <td class="text-nowrap">
-                  {{ wo.work_date.strftime('%d.%m.%Y') }}
+                  <button type="button" class="wo-toggle" aria-expanded="false" aria-controls="wo-detail-{{ wo.id }}" aria-label="{{ wo.work_date.strftime('%d.%m.%Y') }} {{ wo.patient_name }} ayrıntıları">{{ wo.work_date.strftime('%d.%m.%Y') }}</button>
                 </td>
                 <td class="fw-semibold">{{ wo.patient_name }}</td>
                 <td>

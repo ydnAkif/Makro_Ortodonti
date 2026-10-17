@@ -38,7 +38,7 @@
         <form method="GET" action="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id) }}" class="row g-3 align-items-end">
             <div class="col-md-3">
                 <label class="form-label">Yıl</label>
-                <select name="year" class="form-select" onchange="this.form.submit()">
+                <select name="year" class="form-select" aria-label="Yıl" onchange="this.form.submit()">
                     {% for y in range(2024, 2031) %}
                     <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
                     {% endfor %}
@@ -46,7 +46,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Ay</label>
-                <select name="month" class="form-select" onchange="this.form.submit()">
+                <select name="month" class="form-select" aria-label="Ay" onchange="this.form.submit()">
                     {% for m_num, m_name in months %}
                     <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>
                     {% endfor %}

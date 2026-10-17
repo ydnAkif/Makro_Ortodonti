@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Tahsilat fişi {{ receipt.receipt_no }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <p class="page-eyebrow">Tahsilat fişi</p>
+        <h1 class="page-title">{{ receipt.receipt_no }}</h1>
+        <p class="page-lede"><a href="{{ url_for('parties.detail_party', party_id=receipt.party_id) }}">{{ receipt.party.name }}</a> · {{ receipt.payment_date.strftime('%d.%m.%Y') }}</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id, download=1) }}"><i class="bi bi-download" aria-hidden="true"></i> PDF</a>
+        <a class="btn btn-primary" href="{{ url_for('parties.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
+    </div>
+</div>
+
+<div class="receipt-grid">
+    <section class="panel receipt-amount">
+        <p class="stat-label">Tahsil edilen</p>
+        <p class="stat-value stat-value-xl">₺{{ "{:,.2f}".format(receipt.amount) }}</p>
+        <dl class="fact-list">
+            <div><dt>Yöntem</dt><dd>{{ method_labels.get(receipt.method, receipt.method) }}</dd></div>
+            <div><dt>Referans</dt><dd>{{ receipt.reference or '—' }}</dd></div>
+            <div><dt>Doktorun güncel bakiyesi</dt><dd>₺{{ "{:,.2f}".format(balance_after) }}</dd></div>
+            {% if receipt.notes %}<div><dt>Not</dt><dd>{{ receipt.notes }}</dd></div>{% endif %}
+        </dl>
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">Mahsup edilen hesaplar</h2>
+        <table class="table data-table mb-0">
+            <thead><tr><th>Hesap</th><th class="text-end">Tutar</th></tr></thead>
+            <tbody>
+            {% for row in allocations %}
+                <tr><td>{{ row.label }}</td><td class="text-end num-cell">₺{{ "{:,.2f}".format(row.amount) }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if has_permission(current_user, 'billing.delete_payment') %}
+        <form method="POST" action="{{ url_for('payments.void_receipt_route', receipt_id=receipt.id) }}" class="mt-4" data-confirm="{{ receipt.receipt_no }} numaralı fiş bütün parçalarıyla geri alınacak. Emin misiniz?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Fişi geri al</button>
+        </form>
+        {% endif %}
+    </section>
+</div>
+<p class="doc-disclaimer">Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.</p>
+{% endblock %}

@@ -7,28 +7,22 @@ import pytest
 AXE_SOURCE = Path(__file__).parents[2] / "app/static/vendor/axe.min.js"
 
 
-def test_turkish_font_families_are_loaded(page, live_server_url):
+def test_v6_uses_system_font_stack_without_web_font_downloads(page, live_server_url):
+    """V6 tasarımı sistem yazı tipini kullanır: indirilecek web fontu yoktur,
+    Türkçe karakterler işletim sisteminin yazı tipiyle çizilir."""
+    font_requests = []
+    page.on("request", lambda request: font_requests.append(request.url) if request.resource_type == "font" else None)
     page.goto(f"{live_server_url}/login")
     page.wait_for_function("document.fonts.status === 'loaded'")
 
-    result = page.evaluate("""() => {
-        const heading = document.querySelector('.login-form h2');
-        const body = document.querySelector('.login-form > p');
-        const loadedFamilies = [...document.fonts]
-            .filter(face => face.status === 'loaded')
-            .map(face => face.family.replaceAll('"', ''));
-        return {
-            headingFamily: getComputedStyle(heading).fontFamily,
-            bodyFamily: getComputedStyle(body).fontFamily,
-            familjenLoaded: loadedFamilies.includes('Familjen Grotesk'),
-            manropeLoaded: loadedFamilies.includes('Manrope'),
-        };
-    }""")
+    result = page.evaluate("""() => ({
+        heading: getComputedStyle(document.querySelector('.login-form h2')).fontFamily,
+        body: getComputedStyle(document.querySelector('.login-form > p')).fontFamily,
+    })""")
 
-    assert result["headingFamily"].startswith('"Familjen Grotesk"')
-    assert result["bodyFamily"].startswith("Manrope") or result["bodyFamily"].startswith('"Manrope"')
-    assert result["familjenLoaded"] is True
-    assert result["manropeLoaded"] is True
+    assert result["heading"].startswith("-apple-system")
+    assert result["body"].startswith("-apple-system")
+    assert [url for url in font_requests if "bootstrap-icons" not in url] == []
 
 
 @pytest.mark.parametrize("viewport", [{"width": 400, "height": 765}, {"width": 1280, "height": 900}])
@@ -82,8 +76,10 @@ def test_dentist_work_order_and_makbuz_payment_critical_flow(authenticated_page,
 
     page.goto(f"{live_server_url}/payments/{makbuz_id}/mark-paid")
     page.get_by_role("button", name="Kaydet").click()
-    page.wait_for_url(f"{live_server_url}/payments/?tab=paid")
+    # V6: tahsilat numaralı fişe yönlendirir.
+    page.wait_for_url(f"{live_server_url}/payments/receipts/*")
     assert page.get_by_text("₺100.00").first.is_visible()
+    assert page.get_by_text("TF-", exact=False).first.is_visible()
 
 
 def test_turkish_search_in_browser_filters(authenticated_page, live_server_url):
@@ -150,7 +146,7 @@ def test_minimal_lists_remain_usable_on_mobile_and_dark_mode(authenticated_page,
     page = authenticated_page
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{live_server_url}{path}")
-    page.locator(".theme-toggle").click()
+    page.locator(".theme-toggle:visible").click()
     page.evaluate(
         "async () => await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))"
     )
@@ -224,7 +220,7 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     assert "/previous-balance" in page.url
     page.locator('input[name="paid_amount"]').fill("1500")
     page.get_by_role("button", name="Kaydet").click()
-    page.wait_for_url(f"{live_server_url}/payments/*")
+    page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
     page.goto(f"{live_server_url}/parties/{party_id}/work-orders/add")
     page.locator("#patient_name").fill("Borç Takibi Örnek Hasta")
@@ -235,7 +231,7 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     assert "/mark-paid" in page.url
     page.locator('input[name="paid_amount"]').fill("400")
     page.get_by_role("button", name="Kaydet").click()
-    page.wait_for_url(f"{live_server_url}/payments/*")
+    page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
     page.goto(f"{live_server_url}/parties/?search=borc+takibi")
     assert page.locator("#partiesGridView").get_by_text("₺3,100.00", exact=False).is_visible()

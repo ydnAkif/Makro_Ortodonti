@@ -50,7 +50,7 @@
                         <label class="form-label" for="auto-send">Aylık otomatik gönderim</label>
                         <select id="auto-send" class="form-select" name="whatsapp_auto_send_makbuz">
                             <option value="false" {% if settings.get('whatsapp_auto_send_makbuz') != 'true' %}selected{% endif %}>Kapalı · elle gönder</option>
-                            <option value="true" {% if settings.get('whatsapp_auto_send_makbuz') == 'true' %}selected{% endif %}>Açık · ayın 1'inde 09:30</option>
+                            <option value="true" {% if settings.get('whatsapp_auto_send_makbuz') == 'true' %}selected{% endif %}>Açık · ayın 1'i 09:30 (kaçarsa ilk 7 gün)</option>
                         </select>
                         <div class="form-text">Önceki ayın hesap özetlerini WhatsApp üzerinden gönderir.</div>
                     </div>
@@ -100,14 +100,24 @@
         <div class="disclosure-content">
             <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                 <p class="text-muted mb-0 small">
-                    Uygulama açıkken her gece 02:00'de yedek alınır. Son 30 yedek saklanır.
+                    Her gece 02:00'de yedek alınır; uygulama o saatte kapalıysa açıldığında telafi edilir. Son 30 yedek saklanır.
                 </p>
                 <form method="POST" action="{{ url_for('settings.create_backup') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-sm btn-primary">
                         <i class="bi bi-download" aria-hidden="true"></i> Şimdi yedekle
                     </button>
                 </form>
             </div>
+            <form method="POST" action="{{ url_for('settings.update_settings') }}" class="mirror-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="form-label" for="backup-mirror-dir">İkinci yedek klasörü</label>
+                <div class="input-group">
+                    <input id="backup-mirror-dir" class="form-control" name="backup_mirror_dir" value="{{ settings.get('backup_mirror_dir', '') }}" placeholder="~/Library/Mobile Documents/com~apple~CloudDocs/Makro Yedek" aria-describedby="backup-mirror-help">
+                    <button class="btn btn-outline-secondary" type="submit">Kaydet</button>
+                </div>
+                <p class="form-text" id="backup-mirror-help">Her yedek bu klasöre de kopyalanır (iCloud Drive veya harici disk). Disk bağlı değilse kopya atlanır; boş bırakılırsa kapalıdır.</p>
+            </form>
             {% if backups %}
             <div class="table-responsive settings-rate-table">
                 <table class="table table-sm">

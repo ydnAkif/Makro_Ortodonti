@@ -4,6 +4,8 @@ from datetime import date
 from decimal import Decimal
 
 from app.extensions import db
+from app.services.validation_service import month_arg, year_arg
+from app.services.http_utils import content_disposition
 from app.models.models import WorkOrder, Party, Makbuz, MakbuzSendLog
 from app.authz import permissions_required
 from sqlalchemy import extract
@@ -90,7 +92,7 @@ def export_makbuzlar_pdf():
     return Response(
         pdf_bytes,
         mimetype="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+        headers={"Content-Disposition": content_disposition(filename)},
     )
 
 
@@ -160,8 +162,8 @@ def export_makbuzlar_excel():
 @permissions_required("billing.view")
 def detail_makbuz(party_id):
     party = db.get_or_404(Party, party_id)
-    year = request.args.get("year", date.today().year, type=int)
-    month = request.args.get("month", date.today().month, type=int)
+    year = request.args.get("year", date.today().year, type=year_arg)
+    month = request.args.get("month", date.today().month, type=month_arg)
 
     work_orders = _work_orders_for_period(party_id, year, month)
 
@@ -198,8 +200,8 @@ def detail_makbuz(party_id):
 @login_required
 @permissions_required("billing.edit")
 def generate_makbuz(party_id):
-    year = request.form.get("year", date.today().year, type=int)
-    month = request.form.get("month", date.today().month, type=int)
+    year = request.form.get("year", date.today().year, type=year_arg)
+    month = request.form.get("month", date.today().month, type=month_arg)
     vat_applied, vat_rate = _parse_vat_form()
 
     try:
@@ -229,7 +231,7 @@ def pdf_makbuz(makbuz_id):
     disposition = "attachment" if request.args.get("download") else "inline"
     response = make_response(pdf_bytes)
     response.headers["Content-Type"] = "application/pdf"
-    response.headers["Content-Disposition"] = f'{disposition}; filename="{filename}"'
+    response.headers["Content-Disposition"] = content_disposition(filename, download=disposition == "attachment")
     return response
 
 
@@ -270,8 +272,8 @@ def bulk_send_makbuzlar():
     """Send the selected doctors' ready drafts as one background batch."""
     from app.services.makbuz_send_queue import MakbuzSendQueue
 
-    year = request.form.get("year", date.today().year, type=int)
-    month = request.form.get("month", date.today().month, type=int)
+    year = request.form.get("year", date.today().year, type=year_arg)
+    month = request.form.get("month", date.today().month, type=month_arg)
     party_ids = request.form.getlist("party_ids", type=int)
 
     if not party_ids:
@@ -320,8 +322,8 @@ def send_status():
 @login_required
 @permissions_required("billing.edit")
 def bulk_generate_drafts():
-    year = request.form.get("year", date.today().year, type=int)
-    month = request.form.get("month", date.today().month, type=int)
+    year = request.form.get("year", date.today().year, type=year_arg)
+    month = request.form.get("month", date.today().month, type=month_arg)
     party_ids = request.form.getlist("party_ids", type=int)
 
     if not party_ids:
@@ -348,11 +350,11 @@ def bulk_generate_drafts():
 
 @makbuzlar_bp.route("/bulk-delete", methods=["POST"])
 @login_required
-@permissions_required("billing.edit")
+@permissions_required("billing.delete_makbuz")
 def bulk_delete_makbuzlar():
     """Tahsilat hareketi bulunmayan seçili aylık hesap özetlerini siler."""
-    year = request.form.get("year", date.today().year, type=int)
-    month = request.form.get("month", date.today().month, type=int)
+    year = request.form.get("year", date.today().year, type=year_arg)
+    month = request.form.get("month", date.today().month, type=month_arg)
     party_ids = request.form.getlist("party_ids", type=int)
 
     if not party_ids:
@@ -390,7 +392,7 @@ def bulk_delete_makbuzlar():
 
 @makbuzlar_bp.route("/<int:makbuz_id>/delete", methods=["POST"])
 @login_required
-@permissions_required("billing.edit")
+@permissions_required("billing.delete_makbuz")
 def delete_makbuz(makbuz_id):
     """Tahsilat hareketi bulunmayan tek bir aylık hesap özetini siler."""
     makbuz = db.get_or_404(Makbuz, makbuz_id)
@@ -444,8 +446,8 @@ def export_fatura_listesi_xlsx():
     from flask import send_file
     from app.services.invoice_export_service import export_invoice_list_xlsx
 
-    year = request.args.get("year", date.today().year, type=int)
-    month = request.args.get("month", date.today().month, type=int)
+    year = request.args.get("year", date.today().year, type=year_arg)
+    month = request.args.get("month", date.today().month, type=month_arg)
     xlsx_buf = export_invoice_list_xlsx(year=year, month=month)
     filename = f"fatura_listesi_{year}_{month:02d}.xlsx"
     return send_file(
