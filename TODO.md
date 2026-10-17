@@ -1,7 +1,22 @@
 # Makro Ortodonti — Yapılacaklar (TODO) ve Yol Haritası
 
-> **Sürüm**: v3.1.2
-> **Test Durumu**: 524 birim/entegrasyon testi ve 7 e2e testi geçti | %91 coverage | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
+> **Sürüm**: v3.1.2 (v4.0 Mimari Güncellemesi Tamamlandı)
+> **Test Durumu**: 533 birim/entegrasyon testi ve 7 e2e testi geçti | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
+
+---
+
+## ✅ v4.0 Mimari Dönüşümünde Tamamlananlar (İş Defteri, TÜRMOB Luca & Hekim Portalı)
+
+- [x] **Hızlı İş Defteri Girişi (`/parties/work-orders/quick-add`)**: İş emirleri ekranının üstüne Excel hızında tek satırlık hızlı giriş çubuğu eklendi; EUR ve USD bazlı katalog kalemleri güncel kurdan otomatik TL (`₺`) olarak hesaplanıp kaydedilir.
+- [x] **Doktor Kartı Fatura & Bildirim Ayarları**: `Party` modeline ve doktor formuna `billing_title` (Fatura Ünvanı), `tax_office` (Vergi Dairesi), `notification_channel` (`whatsapp`, `email`, `both`) ve resmi fatura (`applies_kdv`) anahtarı eklendi (`20261017_02` migration).
+- [x] **TÜRMOB Luca e-Entegratör (`luca.com.tr`) Entegrasyonu (`luca_service.py`)**:
+  - UBL-TR 2.1 XML şablonu ve SOAP Web Servis istemcisi (`issue_luca_invoice`, `issue_bulk_luca_invoices`).
+  - Tek tıkla Luca toplu fatura aktarım Excel'i (`/makbuzlar/luca-export.xlsx`).
+  - `Makbuz` üzerinde `luca_invoice_no`, `luca_ettn`, `luca_status`, `luca_sent_at`, `luca_error` takibi.
+- [x] **Ay Sonu "Gözden Geçir & Gönder" Merkezi (`/makbuzlar/dispatch-period`)**:
+  - Ayın 1'inde hem otomatik gönderim hem de tek tıkla "Gözden Geçir & Tümünü Gönder" desteği (faturasız doktorlara detaylı işlem ekstresi PDF'i, faturalı doktorlara resmi Luca faturası + PDF ekstre).
+- [x] **Hekim Self-Servis Portalı (`/portal`)**:
+  - `User.ROLE_DENTIST` (`dentist`) rolü ve `User.party_id` bağlantısı ile doktorların yalnızca kendi iş emirlerini, aylık PDF ekstrelerini ve cari bakiyelerini görebildiği izole portal.
 
 ---
 
@@ -102,45 +117,69 @@
 
 ---
 
-## 🚀 Gelecek Yol Haritası (v2.0 Planları)
+## 🚀 Gelecek Yol Haritası (v3.2.0+ Planları)
 
-### 🧹 0. Teknik Borç (Öncelikli)
-- [x] **Eski EUR Fatura Modelinin Kaldırılması**:
-  - `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment`, `invoice_service.py` ve `pdf_service.py` kaldırıldı; `Base.metadata` ve `SoftDeleteMixin` temizlendi. Aktif akış: **WorkOrder → Makbuz → MakbuzPayment/PartyPayment**.
-  - `20261016_02_drop_legacy_invoice_tables` migration'ı legacy tabloları düşürür (tablo boş değilse durur); `20260719_01` içindeki legacy hasta taşıma bloğu tablolar yoksa atlanacak şekilde koşullandırıldı.
-  - `/patients/*` yalnızca `/parties/`'e yönlendirir; seed, raporlar, ayarlar ve e-posta servisi legacy referanslardan arındırıldı. Raporlar yalnızca `Makbuz`/`WorkOrder` ve `Party` verisini okur.
-  - **Üretim DB'sine uygulandı** (`20261016_02`, head); 237 hekim ve 54 tedavi kaydı korundu.
-- [x] **Tedavi Kataloğunun Tek Kaynağa İndirilmesi**:
-  - Katalog hem `seeds.py` hem `20260720_02` migration'ında kopyalanmış ve drift yapmıştı (ekstra işlem para birimleri; `Z Zemberek` fiyatı). `app/constants.py` içindeki `TREATMENT_CATALOG` tek doğru kaynak yapıldı (üretim DB'siyle hizalı); migration aynı kaynaktan beslenir ve **idempotent** hâle getirildi.
-- [x] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**:
-  - `data/makroortodonti.db` (gerçek hekim adları/telefonları) git geçmişinden `git filter-repo` ile çıkarıldı ve force-push edildi; depo private yapıldı.
-- [ ] **Düşük Kapsamalı Modüller**: `cli.py` (%63), `backup_service.py` (%77), `base_pdf.py` (%73), `bulk_message_queue.py` (%78), `makbuz_send_queue.py` (%85), `reports_service.py` / `reports_pdf_service.py` (%86).
-- [x] **Bağımlılık Güncellemesi**: `ruff` (0.17.0), `mypy` (2.4.0), `pytest` (9.1.1), `pytest-playwright` (0.10.0) ve gruplanmış 10 üretim paketi güncellendi; SQLAlchemy 2.1 tip değişikliklerine uyum sağlandı.
+> Detaylı teknik inceleme ve dosya/satır referansları için bkz. [`PROJE_ANALIZ_VE_YOL_HARITASI.md`](PROJE_ANALIZ_VE_YOL_HARITASI.md).
 
-### 🔐 1. Rol Yetkilendirme Sistemi
-- [x] **Admin / Staff ayrımı**: `app/authz.py` ile merkezi yetki matrisi; ödeme hareketi silme, ödendi işaretini geri alma, hekim silme ve tüm ayarlar yalnızca admin'e açıktır.
-- [ ] **Staff için ince ayar**: Gerekirse staff rolüne kısıtlı geri alma/iptal yetkileri tanımlanacak ve audit ekranında rol bazlı filtre eklenecek.
+### 🔴 0. Kritik Hata Düzeltmeleri (Faz 1 — Tamamlandı ✅)
+- [x] **Raporlarda Ciro Çift Sayımı ve Tahsilat Eksikliği (`reports_service.py`)**:
+  - `build_period_overview` ve `build_monthly_trend` içinde hem `WorkOrder.total_price` hem `Makbuz.grand_total` toplanarak cironun 2 kat görünmesine yol açan hata düzeltildi.
+  - Devreden açılış borcu tahsilatları (`PartyPayment`) rapor özetlerine, günlük satırlara, trend grafiğine ve doktor özetlerine dahil edildi.
+  - `VATSummary` içinde `gross` tutarın `subtotal` yerine `grand_total` olması sağlandı; doktor raporu PDF'indeki mükerrer `"Durum"` sütunu kaldırıldı.
+- [x] **KVKK Veri Dışa Aktarma (`export_party`) `AttributeError` Düzeltmesi (`privacy.py`)**:
+  - `v3.0` öncesinden kalan `order_date`, `price_eur`, `period_year`, `total_eur` alan referansları güncel `WorkOrder`, `Makbuz` ve `PartyPayment` şemasına uyarlandı.
+  - `anonymize_party` içine `previous_balance_outstanding > 0` kontrolü eklendi; `REDACTED_FIELDS` kümesine `api_token_hash` ve `smtp_password` dahil edildi.
+- [x] **Hekim Ekleme / Düzenleme Rotalarının `PartyService` İle Birleştirilmesi (`parties.py`)**:
+  - `add_party` ve `edit_party` rotalarının ORM'i doğrudan değiştirmesi yerine `PartyService` kullanması sağlanarak `applies_kdv` değiştiğinde mevcut dönem özetlerinin otomatik yeniden hesaplanması ve `previous_balance >= previous_balance_collected` doğrulaması garanti altına alındı.
+- [x] **`Cmd + K` Hızlı Arama Paleti ve XSS Düzeltmesi (`api.py`, `app.js`)**:
+  - `/api/v1/parties?q=...` ve `/api/v1/search?q=...` uç noktalarına arama filtresi eklendi; `app.js` içindeki `innerHTML` kullanımı güvenli DOM oluşturma ile değiştirildi; iş emri formundaki Türkçe `ı -> i` arama normalizasyonu düzeltildi.
 
-### 🎨 1. Arayüz ve Kullanıcı Deneyimi (UI/UX)
-- [ ] **Diğer Listelerde Mobil Kart Dönüşümü**:
-  - Aylık hesap özeti ve rapor sayfalarındaki geniş tablolar için mobilde dikey kart görünümü eklenecek.
+---
+
+### 🧹 1. Gereksiz İşlemler, Performans ve Teknik Borç (Faz 2 — Tamamlandı ✅)
+- [x] **Bloklayıcı Kur Kontrolünün Kaldırılması (`exchange_service.py`, `app/__init__.py`)**:
+  - Her HTTP isteğinde çalışan `ensure_daily_rate` içindeki `t.join(timeout=5)` bloklaması production için kaldırıldı; `scheduler_service.py` içine günlük 08:30 kur çekme görevi eklendi ve `get_rate_health()` sonucu önbelleklendi.
+- [x] **Hesap Özetleri Sorgu Optimizasyonu ve Dark Mode CSS Temizliği (`makbuz_service.py`, `makbuzlar/list.html`)**:
+  - `resolve_makbuzlar_query` içinde tüm veritabanındaki `Makbuz` kayıtlarını belleğe çeken sorgu yalnızca ilgili hekimlerle sınırlandırıldı ve sayfalama eklendi.
+  - `makbuzlar/list.html` içindeki Dark Mode'u bozan 130 satırlık `!important` inline CSS kaldırıldı.
+- [x] **Atıl Servis ve Ayarların Aktifleştirilmesi & Şema Temizliği**:
+  - `PdfQueue` servisi (`/api/v1/makbuzlar/<id>/pdf-job`), `email_service.py` (`send_makbuz_email` ve `/makbuzlar/<id>/send-email`), fatura ön eki/dip notu (`invoice_prefix`, `invoice_footer_text`) ve `BasePDF` ortak başlık/altbilgi metodları aktif hale getirildi; `Party` tablosundaki atıl sütunlar `20261017_01` migration'ı ile temizlendi.
+- [x] **Eski EUR Fatura Modelinin Kaldırılması**: ✅ `20261016_02` migration'ı ile tamamlandı.
+- [x] **Tedavi Kataloğunun Tek Kaynağa İndirilmesi**: ✅ `app/constants.py` (`TREATMENT_CATALOG`) tek kaynak yapıldı.
+- [x] **Hekim Veritabanının Git Geçmişinden Temizlenmesi**: ✅ `v3.1.1`'de tamamlandı.
+- [x] **Bağımlılık Güncellemesi**: ✅ `v3.1.1`'de tamamlandı.
+
+---
+
+### 🛠️ 2. Operasyonel Özellikler, Yetkilendirme ve UI/UX (Faz 3 — Tamamlandı ✅)
+- [x] **Admin / Staff ayrımı**: `app/authz.py` ile merkezi yetki matrisi.
+- [x] **Kullanıcı & Personel (Staff) Yönetim Ekranı**:
+  - Ayarlar ekranından personel (`staff`) hesabı oluşturma, pasife alma, kendi şifresini değiştirme ve `flask db-tools create-user` CLI komutu eklendi.
+- [x] **Pasif (Arşivlenmiş) Doktorları Görüntüleme ve Geri Aktifleştirme**:
+  - Doktorlar listesine *"Aktif / Pasif / Tümü"* filtresi ve arşivlenmiş hekimi yeniden aktifleştirme aksiyonu (`POST /parties/<id>/activate`) eklendi.
+- [x] **Muhasebe İçin Excel (`.xlsx`) Dışa Aktarma**:
+  - İş emirleri (`/parties/work-orders/export.xlsx`), aylık hesap özetleri (`/makbuzlar/export.xlsx`) ve muhasebe raporları (`/reports/export.xlsx`) için filtrelenmiş Excel dışa aktarma desteği eklendi.
+- [x] **Güvenli Yedekten Geri Yükleme (`flask db-tools restore`)**:
+  - SQLite `-wal`/`-shm` dosyalarını güvenli şekilde temizleyip `PRAGMA integrity_check` doğrulamasıyla yedeği geri yükleyen CLI komutu ve Ayarlar arayüzü aksiyonu eklendi.
+- [x] **İş Emirleri ve Hesap Özetlerinde Sayfalama (Pagination)**:
+  - `/parties/work-orders` ve `/makbuzlar` listelerine sunucu taraflı sayfalama eklendi.
+- [x] **Denetim Kayıtları (`/privacy/audit`) İyileştirmesi**:
+  - Ayarlar menüsüne bağlantı, `changes_json` fark görünümü, kullanıcı/varlık/aksiyon filtreleri ve doktor detayında KVKK dışa aktarma/anonimleştirme butonları eklendi.
+- [x] **Tamir / Garanti (Yeniden Yapım) İş Emri İşareti (`is_remake`)**:
+  - Ücretsiz tamir/garanti işlerinin fiyat girilmeyi unutulmuş işlerden ayrılması için `WorkOrder.is_remake` alanı (`20261017_01` migration'ı), form anahtarı ve liste rozeti eklendi.
 - [x] **Dark Mode Tema Değiştirici Düğmesi (UI Toggle)**: ✅ v1.8.0'da tamamlandı.
-- [x] **Ciro & Tahsilat Trend Grafikleri**: ✅ **v2.0'da tamamlanmıştı**. Raporlar panelinde Chart.js ile "Fatura" (ciro) ve "Tahsilat" serilerini içeren line chart, dark mode uyumlu. Canlı doğrulandı (ör. Mayıs–Temmuz 2026 dönemi verileriyle).
+- [x] **Ciro & Tahsilat Trend Grafikleri**: ✅ v2.0'da tamamlandı.
 
 ---
 
-### ⚡ 2. Altyapı ve Veritabanı (Infrastructure & Database)
+### ⚡ 3. Altyapı ve Uzun Vadeli Hedefler
+- [x] **Döviz Kuru Kaynak Etiketi (`ecb` vs `tcmb`)**:
+  - `fetch_and_store_rate` içinde kurun gerçek kaynağının (`ecb` veya `tcmb`) doğru kaydedilmesi sağlandı.
 - [ ] **WorkOrder JSON Column Dönüşümü**:
-  - `apparatus_type` ve `extra_addons` alanları Text → JSON sütununa dönüştürülecek. `tr_contains` LIKE araması SQL JSON fonksiyonlarına taşınacak.
-- [ ] **PostgreSQL Migration Desteği (İsteğe Bağlı)**:
-  - Laboratuvar eşzamanlı personel ve hekim sayısı arttığında SQLite'tan PostgreSQL'e geçiş ve `pg_trgm` indeksleme desteği sağlanacak.
-- [ ] **Dağıtık WhatsApp Kilit Yapısı (Redis Lock)**:
-  - Multi-node Gunicorn/Kubernetes ortamına geçilirse `flock` yerine Redis Distributed Lock entegrasyonu sağlanacak.
+  - `apparatus_type` ve `extra_addons` alanları Text → JSON sütununa dönüştürülecek.
+- [ ] **PostgreSQL Migration & Redis Lock Desteği (İsteğe Bağlı)**:
+  - Çoklu sunucu/worker ortamına geçilirse PostgreSQL ve Redis Distributed Lock entegrasyonu sağlanacak.
+- [ ] **Diş Hekimi Müşteri Portalı (Dentist Self-Service) & SMS Hatırlatma**:
+  - İhtiyaç halinde hekimlerin kendi iş emirlerini ve özetlerini görebileceği self-servis portal.
+- [x] **Otomatik Ödeme Hatırlatıcı**: ✅ Günlük 10:00'da 15+ gündür ödenmemiş özetler için WhatsApp hatırlatması.
 
----
-
-### 📱 3. Müşteri Portalı ve Bildirimler (Customer Portal & Reminders)
-- [ ] **Diş Hekimi Müşteri Portalı (Dentist Self-Service)**:
-  - Diş hekimlerinin kendi kullanıcı hesaplarıyla sisteme girip iş emirlerini ve aylık hesap özetlerini izleyebilecekleri müşteri portalı eklenecek.
-- [x] **Otomatik Ödeme Hatırlatıcı**: Günlük 10:00'da (ayar açıksa) 15+ gündür ödenmemiş `sent` özetler için WhatsApp hatırlatması gönderilir; aynı özet için 7 gün bekleme süresi uygulanır.
-- [ ] **SMS Hatırlatma**: WhatsApp dışı kanal (yalnızca ihtiyaç olursa).

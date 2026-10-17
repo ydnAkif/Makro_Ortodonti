@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 _auto_check_lock = Lock()
 _last_auto_check_date: date | None = None
+_last_fetched_source: str = "ecb"
 
 
 def fetch_tcmb_rates() -> dict[str, Decimal]:
@@ -45,6 +46,7 @@ def fetch_tcmb_rates() -> dict[str, Decimal]:
 
 def fetch_eur_try_rate() -> Decimal:
     """Fetch current EUR/TRY rate from public providers with fallback."""
+    global _last_fetched_source
     providers = [
         "https://api.frankfurter.dev/v2/rate/EUR/TRY",
         "https://api.frankfurter.app/latest?from=EUR&to=TRY",
@@ -58,9 +60,11 @@ def fetch_eur_try_rate() -> Decimal:
             data = resp.json()
 
             if "rate" in data:
+                _last_fetched_source = "ecb"
                 return Decimal(str(data["rate"]))
 
             if "rates" in data and "TRY" in data["rates"]:
+                _last_fetched_source = "ecb"
                 return Decimal(str(data["rates"]["TRY"]))
 
             raise ValueError(f"Unexpected response schema from provider: {url}")
@@ -71,6 +75,7 @@ def fetch_eur_try_rate() -> Decimal:
     try:
         tcmb_rates = fetch_tcmb_rates()
         if "EUR" in tcmb_rates:
+            _last_fetched_source = "tcmb"
             return tcmb_rates["EUR"]
     except Exception as exc:
         last_error = exc
@@ -112,14 +117,17 @@ def fetch_usd_try_rate() -> Decimal | None:
 
 def fetch_and_store_rate() -> Decimal:
     """Fetch and store today's EUR/TRY and USD/TRY rates."""
+    global _last_fetched_source
+    _last_fetched_source = "ecb"
     rate_value = fetch_eur_try_rate()
+    source = _last_fetched_source or "ecb"
     usd_rate = fetch_usd_try_rate()
     today = date.today()
 
     existing = db.session.execute(
         db.select(ExchangeRate).where(
             ExchangeRate.rate_date == today,
-            ExchangeRate.source == "ecb",
+            ExchangeRate.source == source,
         )
     ).scalar_one_or_none()
 
@@ -133,7 +141,7 @@ def fetch_and_store_rate() -> Decimal:
                 rate_date=today,
                 eur_to_try=rate_value,
                 usd_to_try=usd_rate,
-                source="ecb",
+                source=source,
             )
         )
 
@@ -235,10 +243,11 @@ def ensure_daily_rate(max_age_days: int = 2) -> dict:
 
         t = threading.Thread(target=worker, daemon=True, name="exchange-rate-fetch")
         t.start()
-        # Uygulama kapanırken thread'in commit tamamlaması için kısa süre bekle
-        t.join(timeout=5)
+        # Yalnızca test ortamında bellek içi DB kapanmadan thread'in bitmesini bekle;
+        # üretimde HTTP isteğini bloklama.
+        if app.testing:
+            t.join(timeout=5)
 
-        # Return status based on what is currently in DB immediately, no waiting!
         status = get_rate_health(max_age_days=max_age_days)
         status["updated_today"] = False
         return status

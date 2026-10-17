@@ -74,15 +74,31 @@ class PartyService:
         except ValueError:
             party_type = PartyType.DENTIST
 
+        prev_balance = parse_decimal(form_data.get("previous_balance", "0") or "0") or Decimal("0.00")
+        if prev_balance < Decimal("0.00"):
+            raise ValueError("Devreden borç negatif olamaz.")
+
+        is_active_raw = form_data.get("is_active")
+        is_active = True if is_active_raw is None else (is_active_raw == "on" or is_active_raw is True)
+
+        notif_channel = (form_data.get("notification_channel") or "whatsapp").strip().lower()
+        if notif_channel not in ("whatsapp", "email", "both"):
+            notif_channel = "whatsapp"
+
         party = Party(
             name=name,
             party_type=party_type,
             phone=normalize_optional_text(form_data.get("phone", "")),
             email=normalize_optional_text(form_data.get("email", "")),
             address=normalize_optional_text(form_data.get("address", "")),
+            tax_id=normalize_optional_text(form_data.get("tax_id", "")),
+            tax_office=normalize_optional_text(form_data.get("tax_office", "")),
+            billing_title=normalize_optional_text(form_data.get("billing_title", "")),
+            notification_channel=notif_channel,
             notes=normalize_optional_text(form_data.get("notes", "")),
-            is_active=form_data.get("is_active") == "on" or form_data.get("is_active") is True,
+            is_active=is_active,
             applies_kdv=form_data.get("applies_kdv") == "on" or form_data.get("applies_kdv") is True,
+            previous_balance=money(prev_balance),
         )
         db.session.add(party)
         db.session.commit()
@@ -95,11 +111,32 @@ class PartyService:
         if not name:
             raise ValueError("İsim alanı gereklidir.")
 
+        if "previous_balance" in form_data:
+            prev_balance = parse_decimal(form_data.get("previous_balance", "0") or "0") or Decimal("0.00")
+            if prev_balance < Decimal("0.00"):
+                raise ValueError("Devreden borç negatif olamaz.")
+            collected_prev = party.previous_balance_collected
+            if prev_balance < collected_prev:
+                raise ValueError(
+                    f"Devreden borç, şimdiye kadar tahsil edilen açılış borcu tutarından (₺{collected_prev:,.2f}) düşük olamaz."
+                )
+            party.previous_balance = money(prev_balance)
+
         old_applies_kdv = party.applies_kdv
         party.name = name
         party.phone = normalize_optional_text(form_data.get("phone", ""))
         party.email = normalize_optional_text(form_data.get("email", ""))
         party.address = normalize_optional_text(form_data.get("address", ""))
+        if "tax_id" in form_data:
+            party.tax_id = normalize_optional_text(form_data.get("tax_id", ""))
+        if "tax_office" in form_data:
+            party.tax_office = normalize_optional_text(form_data.get("tax_office", ""))
+        if "billing_title" in form_data:
+            party.billing_title = normalize_optional_text(form_data.get("billing_title", ""))
+        if "notification_channel" in form_data:
+            notif_channel = (form_data.get("notification_channel") or "whatsapp").strip().lower()
+            if notif_channel in ("whatsapp", "email", "both"):
+                party.notification_channel = notif_channel
         party.notes = normalize_optional_text(form_data.get("notes", ""))
         party.is_active = form_data.get("is_active") == "on" or form_data.get("is_active") is True
         party.applies_kdv = form_data.get("applies_kdv") == "on" or form_data.get("applies_kdv") is True
@@ -153,7 +190,11 @@ class PartyService:
         if not work_date:
             raise ValueError("Geçersiz tarih.")
 
+        is_remake = form_data.get("is_remake") == "on" or form_data.get("is_remake") is True
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
+        if is_remake and "apparatus_price" not in form_data and "extra_price" not in form_data:
+            apparatus_price = Decimal("0.00")
+            extra_price = Decimal("0.00")
 
         wo = WorkOrder(
             party_id=party_id,
@@ -167,6 +208,8 @@ class PartyService:
             exchange_rate_applied=exchange_rate_applied,
             notes=normalize_optional_text(form_data.get("notes", "")),
         )
+        if hasattr(wo, "is_remake"):
+            wo.is_remake = is_remake
         db.session.add(wo)
         db.session.flush()
 
@@ -201,6 +244,7 @@ class PartyService:
                 "Bu dönemde tahsilat hareketi bulunduğu için iş emri düzenlenemez. Önce tahsilat kaydını geri alın."
             )
 
+        is_remake = form_data.get("is_remake") == "on" or form_data.get("is_remake") is True
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
 
         old_year, old_month = wo.work_date.year, wo.work_date.month
@@ -213,6 +257,8 @@ class PartyService:
         wo.total_price = money(apparatus_price + extra_price)
         wo.exchange_rate_applied = exchange_rate_applied
         wo.notes = normalize_optional_text(form_data.get("notes", ""))
+        if hasattr(wo, "is_remake"):
+            wo.is_remake = is_remake
 
         db.session.flush()
         party = cls.get_party_or_404(party_id)

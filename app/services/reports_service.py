@@ -18,6 +18,7 @@ from app.models.models import (
     ExchangeRate,
     Makbuz,
     Party,
+    PartyPayment,
     PartyType,
     TreatmentCategory,
     WorkOrder,
@@ -204,6 +205,20 @@ class DoctorDetailReport:
 # ---------------------------------------------------------------------------
 
 
+def _fetch_party_payments_between(start_date: date, end_date: date, party_id: int | None = None) -> list[PartyPayment]:
+    """Return PartyPayment records within [start_date, end_date] when in an app context."""
+    if not has_app_context():
+        return []
+    stmt = (
+        db.select(PartyPayment)
+        .options(selectinload(PartyPayment.party))
+        .where(PartyPayment.payment_date.between(start_date, end_date))
+    )
+    if party_id is not None:
+        stmt = stmt.where(PartyPayment.party_id == party_id)
+    return list(db.session.execute(stmt).scalars().all())
+
+
 def build_period_overview(
     start_date: date,
     end_date: date,
@@ -215,15 +230,21 @@ def build_period_overview(
     overview = PeriodOverview(start_date=start_date, end_date=end_date)
 
     # --- İş emirleri (TRY) ---
+    wo_periods: set[tuple[int, int, int]] = set()
     for wo in work_orders:
         overview.issued_try += money(wo.total_price)
+        wo_periods.add((wo.party_id, wo.work_date.year, wo.work_date.month))
     overview.work_order_count = len(work_orders)
 
-    # --- Makbuzlar (in-period) ---
+    # --- Makbuzlar (in-period): iş emri zaten sayıldıysa yalnızca KDV farkını ekle ---
     for m in makbuzlar:
         if m.affects_balance:
             overview.makbuz_count += 1
-            overview.issued_try += money(m.grand_total)
+            if (m.party_id, m.year, m.month) in wo_periods:
+                if m.vat_applied and m.vat_amount:
+                    overview.issued_try += money(m.vat_amount)
+            else:
+                overview.issued_try += money(m.grand_total)
 
     # --- Tahsilat (makbuz payment_entries in-period) ---
     for m in all_makbuzlar:
@@ -237,7 +258,12 @@ def build_period_overview(
                 overview.collected_try += money(m.paid_amount)
                 overview.payment_count += 1
 
-    # --- Açık bakiye: TÜM dönemlerden kalan borç (sadece makbuzlar) ---
+    # --- Devreden açılış borcu tahsilatları (PartyPayment) ---
+    for pp in _fetch_party_payments_between(start_date, end_date):
+        overview.collected_try += money(pp.amount)
+        overview.payment_count += 1
+
+    # --- Açık bakiye: TÜM dönemlerden kalan borç (makbuzlar + devreden açılış borcu) ---
     for m in all_makbuzlar:
         m_date = date(m.year, m.month, 1)
         if m_date > end_date:
@@ -248,6 +274,14 @@ def build_period_overview(
         if remaining > Decimal("0.01"):
             overview.outstanding_try += remaining
             overview.receivable_count += 1
+
+    if has_app_context():
+        all_parties = db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars().all()
+        for p in all_parties:
+            prev = p.previous_balance_outstanding
+            if prev > Decimal("0.01"):
+                overview.outstanding_try += prev
+                overview.receivable_count += 1
 
     if overview.issued_try > 0:
         overview.collection_ratio = (overview.collected_try / overview.issued_try * 100).quantize(Decimal("0.1"))
@@ -291,6 +325,11 @@ def build_doctor_summaries(
         d.makbuz_total_try += money(m.grand_total)
         d.collected_try += money(m.collected_amount)
         d.outstanding_try += money(m.outstanding_amount)
+
+    # Dönem içi açılış borcu tahsilatları (PartyPayment)
+    for pp in _fetch_party_payments_between(start_date, end_date):
+        d = _get(pp.party_id, pp.party.name if pp.party else "Bilinmeyen")
+        d.collected_try += money(pp.amount)
 
     # Devreden borçlar (dönem öncesi)
     for m in all_makbuzlar:
@@ -423,7 +462,7 @@ def build_vat_summary(makbuzlar: list[Makbuz]) -> list[VATSummary]:
         if rate not in summaries:
             label = dict(VAT_RATES).get(rate, f"%{rate}")
             summaries[rate] = VATSummary(rate=rate, label=label)
-        summaries[rate].gross += money(m.subtotal)
+        summaries[rate].gross += money(m.grand_total)
         summaries[rate].vat_amount += money(m.vat_amount)
         summaries[rate].net += money(m.subtotal)
     return sorted(summaries.values(), key=lambda s: s.rate)
@@ -459,6 +498,10 @@ def build_daily_rows(
             if m.paid_at in rows:
                 rows[m.paid_at].collected_try += money(m.paid_amount)
 
+    for pp in _fetch_party_payments_between(start_date, end_date):
+        if pp.payment_date in rows:
+            rows[pp.payment_date].collected_try += money(pp.amount)
+
     return [rows[d] for d in sorted(rows)]
 
 
@@ -481,8 +524,10 @@ def build_monthly_trend(
             return d.year, d.month
         return d - timedelta(days=d.weekday())
 
+    wo_periods: set[tuple[int, int, int]] = set()
     for wo in work_orders:
         values[key_for(wo.work_date)]["issued"] += money(wo.total_price)
+        wo_periods.add((wo.party_id, wo.work_date.year, wo.work_date.month))
 
     for m in all_makbuzlar:
         m_date = date(m.year, m.month, 1)
@@ -493,7 +538,11 @@ def build_monthly_trend(
         )
         if m_date <= end_date and m_end >= start_date and m.affects_balance:
             k = key_for(m_date)
-            values[k]["issued"] += money(m.grand_total)
+            if (m.party_id, m.year, m.month) in wo_periods:
+                if m.vat_applied and m.vat_amount:
+                    values[k]["issued"] += money(m.vat_amount)
+            else:
+                values[k]["issued"] += money(m.grand_total)
 
         if m.payment_entries:
             for entry in m.payment_entries:
@@ -503,6 +552,10 @@ def build_monthly_trend(
         elif m.paid_at and m.paid_amount and start_date <= m.paid_at <= end_date:
             k = key_for(m.paid_at)
             values[k]["collected"] += money(m.paid_amount)
+
+    for pp in _fetch_party_payments_between(start_date, end_date):
+        k = key_for(pp.payment_date)
+        values[k]["collected"] += money(pp.amount)
 
     rows = []
     for key in sorted(values):
@@ -571,6 +624,10 @@ def build_doctor_detail(
             }
         )
 
+    # Dönem içi açılış borcu tahsilatları
+    for pp in _fetch_party_payments_between(start_date, end_date, party_id=party_id):
+        doctor.collected_try += money(pp.amount)
+
     # Devreden borç
     for m in all_makbuzlar:
         if m.party_id != party_id:
@@ -585,9 +642,32 @@ def build_doctor_detail(
             doctor.previous_debt += outstanding
 
     doctor.previous_debt += party.previous_balance_outstanding
+    doctor.outstanding_try += party.previous_balance_outstanding
 
-    # Aging
-    aging = build_aging_buckets(end_date, [m for m in all_makbuzlar if m.party_id == party_id])
+    # Aging (yalnızca bu doktorun makbuzları + bu doktorun devreden açılış borcu)
+    doctor_makbuzlar = [m for m in all_makbuzlar if m.party_id == party_id]
+    aging = [
+        AgingBucket(label="Vadesi henüz gelmedi"),
+        AgingBucket(label="1–30 gün gecikmiş"),
+        AgingBucket(label="31–60 gün gecikmiş"),
+        AgingBucket(label="61–90 gün gecikmiş"),
+        AgingBucket(label="91+ gün gecikmiş"),
+    ]
+    for m in doctor_makbuzlar:
+        if not m.affects_balance:
+            continue
+        remaining = m.outstanding_amount
+        if remaining <= Decimal("0.01"):
+            continue
+        due = date(m.year + 1, 1, 15) if m.month == 12 else date(m.year, m.month + 1, 15)
+        age_days = (end_date - due).days
+        idx = 0 if age_days <= 0 else (1 if age_days <= 30 else (2 if age_days <= 60 else (3 if age_days <= 90 else 4)))
+        aging[idx].count += 1
+        aging[idx].amount += remaining
+    if party.previous_balance_outstanding > 0:
+        aging[4].count += 1
+        aging[4].amount += party.previous_balance_outstanding
+
     total_outstanding = sum((b.amount for b in aging), Decimal("0.00"))
 
     return DoctorDetailReport(

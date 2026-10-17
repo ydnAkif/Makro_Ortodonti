@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.models import AuditLog
 
 
-REDACTED_FIELDS = {"password_hash", "qr_code", "session_data"}
+REDACTED_FIELDS = {"password_hash", "api_token_hash", "smtp_password", "luca_password", "qr_code", "session_data"}
 
 
 def _json_value(value):
@@ -39,12 +39,15 @@ def create_audit_rows(session: Session, _flush_context, _instances) -> None:
             continue
         state = inspect(obj)
         changes: dict[str, dict[str, Any]] = {}
+        is_secret_setting = (
+            getattr(obj, "__tablename__", "") == "settings" and getattr(obj, "key", "") in REDACTED_FIELDS
+        )
         for attr in state.mapper.column_attrs:
             key = attr.key
             history = state.attrs[key].history
             if action == "update" and not history.has_changes():
                 continue
-            if key in REDACTED_FIELDS:
+            if key in REDACTED_FIELDS or (is_secret_setting and key == "value"):
                 changes[key] = {"old": "[REDACTED]", "new": "[REDACTED]"}
             else:
                 changes[key] = {

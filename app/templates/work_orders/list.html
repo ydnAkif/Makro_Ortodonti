@@ -3,14 +3,119 @@
 
 {% block content %}
 <header class="workspace-header">
-    <div><h1>İş emirleri</h1><p>Günlük, aylık, yıllık veya tüm laboratuvar hareketlerini tek yerden yönetin.</p></div>
+    <div><h1>İş Defteri (İş emirleri)</h1><p>Gelen işleri defter hızında tek satırdan kaydedin; döviz bazlı işlemler faturaya otomatik TL (₺) olarak yansır.</p></div>
     <div class="workspace-actions">
+        <a href="{{ url_for('parties.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-success btn-sm me-1">
+            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel İndir
+        </a>
         <a href="{{ url_for('parties.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm me-1" target="_blank">
             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF İndir
         </a>
-        <a href="{{ url_for('parties.list_parties') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni iş emri</a>
+        <a href="#quick-workorder-bar" class="btn btn-primary btn-sm" onclick="document.getElementById('quick-party-id')?.focus()"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Hızlı İş Gir</a>
     </div>
 </header>
+
+{% if active_doctors is defined and active_doctors %}
+<section id="quick-workorder-bar" class="card border-0 shadow-sm mb-3 border-start border-primary border-4" aria-label="Hızlı İş Defteri Girişi">
+    <div class="card-body py-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0 fw-bold text-primary"><i class="bi bi-lightning-charge-fill me-1"></i>Hızlı İş Defteri Girişi</h6>
+            <small class="text-muted">
+                Kur: 1 € = <strong>₺{{ "{:,.4f}".format(eur_to_try|default(0)) }}</strong>
+                {% if usd_to_try %} · 1 $ = <strong>₺{{ "{:,.4f}".format(usd_to_try) }}</strong>{% endif %}
+                (Tüm işlemler faturaya TL olarak yansır)
+            </small>
+        </div>
+        <form method="POST" action="{{ url_for('parties.quick_add_work_order') }}" class="row g-2 align-items-end">
+            <input type="hidden" name="return_view" value="{{ view }}">
+            <input type="hidden" name="return_year" value="{{ year }}">
+            <input type="hidden" name="return_month" value="{{ month }}">
+            <input type="hidden" name="exchange_rate_applied" id="quick-rate-applied" value="">
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="quick-work-date">Tarih</label>
+                <input type="date" class="form-control form-control-sm" id="quick-work-date" name="work_date" value="{{ selected_date.isoformat() if view == 'day' and selected_date else today.isoformat() }}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1" for="quick-party-id">Doktor <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="quick-party-id" name="party_id" required>
+                    <option value="">Doktor seçin...</option>
+                    {% for doc in active_doctors %}
+                    <option value="{{ doc.id }}">{{ doc.display_name }}{% if doc.applies_kdv %} (Faturalı +KDV){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="quick-patient-name">Hasta Adı <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm" id="quick-patient-name" name="patient_name" placeholder="Hasta adı soyadı" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1" for="quick-treatment-select">Yapılan İş / Aparey <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" id="quick-treatment-select">
+                    <option value="">Katalogdan seçin...</option>
+                    {% for t in ana_islemler_treatments|default([]) %}
+                    <option value="{{ t.name }}" data-price="{{ t.price }}" data-currency="{{ t.currency }}">{{ t.name }} ({{ "{:,.2f}".format(t.price) }} {{ t.currency|currency_symbol }})</option>
+                    {% endfor %}
+                    {% for t in ekstra_islemler_treatments|default([]) %}
+                    <option value="{{ t.name }}" data-price="{{ t.price }}" data-currency="{{ t.currency }}">[Ekstra] {{ t.name }} ({{ "{:,.2f}".format(t.price) }} {{ t.currency|currency_symbol }})</option>
+                    {% endfor %}
+                </select>
+                <input type="hidden" id="quick-apparatus-type" name="apparatus_type" value="" required>
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-1" for="quick-apparatus-price">Tutar (₺)</label>
+                <input type="number" step="0.01" min="0" class="form-control form-control-sm fw-bold" id="quick-apparatus-price" name="apparatus_price" value="0.00" required>
+            </div>
+            <div class="col-md-1">
+                <div class="form-check mb-1" title="Tamir / Garanti (Ücretsiz)">
+                    <input class="form-check-input" type="checkbox" id="quick-is-remake" name="is_remake">
+                    <label class="form-check-label small" for="quick-is-remake">Tamir</label>
+                </div>
+            </div>
+            <div class="col-md-1 d-grid">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i>Ekle</button>
+            </div>
+        </form>
+    </div>
+</section>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const sel = document.getElementById('quick-treatment-select');
+    const hiddenType = document.getElementById('quick-apparatus-type');
+    const priceInput = document.getElementById('quick-apparatus-price');
+    const rateInput = document.getElementById('quick-rate-applied');
+    const remakeChk = document.getElementById('quick-is-remake');
+    const eurRate = {{ eur_to_try|default(0) }};
+    const usdRate = {{ usd_to_try|default(0) }};
+    if (!sel) return;
+    sel.addEventListener('change', function() {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) {
+            hiddenType.value = '';
+            return;
+        }
+        const rawPrice = parseFloat(opt.getAttribute('data-price')) || 0;
+        const curr = opt.getAttribute('data-currency') || 'TL';
+        let tlPrice = rawPrice;
+        if (curr === 'EUR' && eurRate > 0) {
+            tlPrice = Math.round(rawPrice * eurRate * 100) / 100;
+            rateInput.value = eurRate;
+        } else if (curr === 'USD' && usdRate > 0) {
+            tlPrice = Math.round(rawPrice * usdRate * 100) / 100;
+            rateInput.value = usdRate;
+        } else {
+            rateInput.value = '';
+        }
+        hiddenType.value = JSON.stringify([{name: opt.value, price: rawPrice, currency: curr}]);
+        priceInput.value = remakeChk.checked ? '0.00' : tlPrice.toFixed(2);
+    });
+    if (remakeChk) {
+        remakeChk.addEventListener('change', function() {
+            if (this.checked) priceInput.value = '0.00';
+        });
+    }
+});
+</script>
+{% endif %}
 
 <div class="workorder-period-bar">
     <nav class="period-switch" aria-label="İş emri dönemi">
@@ -67,14 +172,14 @@
 
 <div class="summary-line workorder-summary" aria-label="{{ period_label }} özeti">
     <div><span><i class="bi bi-calendar-event text-primary me-1" aria-hidden="true"></i>Dönem</span><strong>{{ period_label }}</strong></div>
-    <div><span><i class="bi bi-clipboard2-check text-secondary me-1" aria-hidden="true"></i>İş emri</span><strong>{{ work_orders|length }}</strong></div>
+    <div><span><i class="bi bi-clipboard2-check text-secondary me-1" aria-hidden="true"></i>İş emri</span><strong>{{ total_work_orders_count|default(work_orders|length) }}</strong></div>
     <div><span><i class="bi bi-person-badge text-info me-1" aria-hidden="true"></i>Doktor</span><strong>{{ doctor_count }}</strong></div>
     <div><span><i class="bi bi-cash-stack text-success me-1" aria-hidden="true"></i>Toplam</span><strong>₺{{ "{:,.2f}".format(period_total) }}</strong></div>
 </div>
 
 <section class="work-panel" aria-labelledby="workorder-ledger-title">
     <div class="work-panel__header">
-        <div><h2 id="workorder-ledger-title">{{ period_label }}</h2><p>{{ 'Günlük' if view == 'day' else ('Yıllık' if view == 'year' else ('Tüm zamanlar' if view == 'all' else 'Aylık')) }} iş emri defteri{% if search %} · “{{ search }}” için {{ work_orders|length }} sonuç{% endif %}</p></div>
+        <div><h2 id="workorder-ledger-title">{{ period_label }}</h2><p>{{ 'Günlük' if view == 'day' else ('Yıllık' if view == 'year' else ('Tüm zamanlar' if view == 'all' else 'Aylık')) }} iş emri defteri{% if search %} · “{{ search }}” için {{ total_work_orders_count|default(work_orders|length) }} sonuç{% endif %}</p></div>
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle workorder-ledger">
@@ -96,7 +201,12 @@
                         <a href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name if wo.party else '—' }}</a>
                         {% if wo.party and wo.party.phone %}<small class="workorder-doctor-phone">{{ wo.party.phone|phone_display }}</small>{% endif %}
                     </td>
-                    <td>{{ wo.patient_name }}</td>
+                    <td>
+                        {{ wo.patient_name }}
+                        {% if wo.is_remake %}
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1" title="Tamir / Garanti İşlemi"><i class="bi bi-tools me-1"></i>Tamir/Garanti</span>
+                        {% endif %}
+                    </td>
                     <td class="workorder-detail-cell">
                         {% set items = wo.apparatus_type|fromjson %}
                         <div class="workorder-line-group">
@@ -166,5 +276,18 @@
             </tbody>
         </table>
     </div>
+    {% if total_pages is defined and total_pages > 1 %}
+    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+        <span class="text-muted small">Sayfa {{ page }} / {{ total_pages }} ({{ total_work_orders_count }} iş emri)</span>
+        <div class="btn-group btn-group-sm">
+            {% if page > 1 %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('parties.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search, page=page - 1) }}">Önceki</a>
+            {% endif %}
+            {% if page < total_pages %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('parties.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search, page=page + 1) }}">Sonraki</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 </section>
 {% endblock %}

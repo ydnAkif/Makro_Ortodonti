@@ -149,6 +149,55 @@ def _prune_old_backups() -> None:
             pass
 
 
+def restore_backup(backup_file: Path | str) -> Path:
+    """Doğrulanmış bir yedek dosyasını aktif veritabanına güvenli şekilde geri yükler.
+
+    WAL modundaki eski `-wal` ve `-shm` yan dosyalarını temizler ve SQLite `.backup()`
+    API'sini kullanarak geri yükleme yapar.
+    """
+    import sqlite3
+
+    candidate = Path(backup_file)
+    if not candidate.exists() and _SAFE_FILENAME_RE.match(str(backup_file)):
+        candidate = _backup_dir() / str(backup_file)
+    if not candidate.exists():
+        raise FileNotFoundError(f"Yedek dosyası bulunamadı: {backup_file}")
+
+    if not verify_backup(candidate):
+        raise ValueError(f"Yedek dosyası bütünlük kontrolünden geçemedi: {candidate.name}")
+
+    target = _db_path()
+    if not target:
+        target = _data_dir() / "makroortodonti.db"
+
+    try:
+        from app.extensions import db
+
+        db.session.remove()
+        db.engine.dispose()
+    except Exception:
+        pass
+
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(f"{target}{suffix}")
+        if sidecar.exists():
+            try:
+                sidecar.unlink()
+            except OSError:
+                pass
+
+    src_conn = sqlite3.connect(f"file:{candidate}?mode=ro", uri=True)
+    dst_conn = sqlite3.connect(str(target))
+    try:
+        src_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
+        src_conn.close()
+
+    logger.info("Veritabanı yedeği geri yüklendi: %s -> %s", candidate.name, target)
+    return target
+
+
 def scheduled_backup(app) -> None:
     """Scheduler tarafından her gece çağrılan görev."""
     with app.app_context():

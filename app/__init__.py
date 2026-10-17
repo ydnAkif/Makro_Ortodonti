@@ -143,6 +143,7 @@ def create_app(config_class=Config) -> Flask:
     from .routes.health import health_bp
     from .routes.privacy import privacy_bp
     from .routes.api import api_bp
+    from .routes.portal import portal_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -157,6 +158,9 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(health_bp)
     app.register_blueprint(privacy_bp, url_prefix="/privacy")
     app.register_blueprint(api_bp)
+    app.register_blueprint(portal_bp, url_prefix="/portal")
+
+    _rate_health_cache: dict[str, Any] = {"ts": 0.0, "val": None}
 
     @app.context_processor
     def inject_globals():
@@ -164,11 +168,17 @@ def create_app(config_class=Config) -> Flask:
 
         clinic_name = _get_cached_setting("clinic_name", "Makro Ortodonti")
 
-        try:
-            rate_health = get_rate_health(max_age_days=2)
-        except Exception:
-            logger.debug("Kur sağlık bilgisi okunamadı", exc_info=True)
-            rate_health = None
+        now_mono = time.monotonic()
+        if not app.testing and _rate_health_cache["val"] is not None and (now_mono - _rate_health_cache["ts"]) < 60:
+            rate_health = _rate_health_cache["val"]
+        else:
+            try:
+                rate_health = get_rate_health(max_age_days=2)
+                _rate_health_cache["ts"] = now_mono
+                _rate_health_cache["val"] = rate_health
+            except Exception:
+                logger.debug("Kur sağlık bilgisi okunamadı", exc_info=True)
+                rate_health = None
 
         try:
             from .services.whatsapp_service import WhatsAppService
@@ -208,6 +218,17 @@ def create_app(config_class=Config) -> Flask:
         result = db.session.execute(db.delete(AuditLog).where(AuditLog.occurred_at < cutoff))
         db.session.commit()
         print(f"Purged {result.rowcount or 0} audit rows older than {days} days")
+
+    @app.cli.command("purge-old-login-logs")
+    def purge_old_login_logs_command():
+        """Delete login attempt rows older than 7 days."""
+        from datetime import datetime, timedelta, timezone
+        from .models.models import LoginAttempt
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+        result = db.session.execute(db.delete(LoginAttempt).where(LoginAttempt.created_at < cutoff))
+        db.session.commit()
+        print(f"Purged {result.rowcount or 0} login attempt rows older than 7 days")
 
     from .services.scheduler_service import init_scheduler
 

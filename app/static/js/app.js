@@ -413,19 +413,36 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 debounceTimer = setTimeout(function() {
                     cmdResults.innerHTML = '<div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm me-2"></div>Aranıyor...</div>';
-                    fetch('/api/v1/parties?q=' + encodeURIComponent(query))
+                    fetch('/api/v1/search?q=' + encodeURIComponent(query))
                         .then(function(res) { return res.json(); })
                         .then(function(data) {
-                            var items = data.data || data.items || data;
+                            var items = data.items || data.data || data;
                             cmdResults.innerHTML = '';
                             if (Array.isArray(items) && items.length > 0) {
                                 var group = document.createElement('div');
                                 group.className = 'list-group list-group-flush';
-                                items.slice(0, 8).forEach(function(item) {
+                                items.slice(0, 10).forEach(function(item) {
                                     var a = document.createElement('a');
                                     a.className = 'list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2';
-                                    a.href = item.id ? '/parties/' + item.id : '#';
-                                    a.innerHTML = '<div><strong>' + (item.name || item.display_name || 'Kayıt') + '</strong></div><span class="badge bg-secondary-subtle text-secondary small">Doktor</span>';
+                                    a.href = item.url || (item.id ? '/parties/' + item.id : '#');
+
+                                    var leftDiv = document.createElement('div');
+                                    var strong = document.createElement('strong');
+                                    strong.textContent = item.name || item.display_name || 'Kayıt';
+                                    leftDiv.appendChild(strong);
+                                    if (item.subtitle) {
+                                        var sub = document.createElement('small');
+                                        sub.className = 'text-muted ms-2';
+                                        sub.textContent = item.subtitle;
+                                        leftDiv.appendChild(sub);
+                                    }
+
+                                    var badge = document.createElement('span');
+                                    badge.className = 'badge bg-secondary-subtle text-secondary small';
+                                    badge.textContent = item.type || 'Doktor';
+
+                                    a.appendChild(leftDiv);
+                                    a.appendChild(badge);
                                     group.appendChild(a);
                                 });
                                 cmdResults.appendChild(group);

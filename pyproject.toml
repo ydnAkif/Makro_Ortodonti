@@ -49,7 +49,4 @@ ignore = [
 python_version = "3.13"
 ignore_missing_imports = true
 warn_unused_ignores = true
-# Baseline only: the codebase is not yet fully annotated. Kept out of the
-# CI gate (see .github/workflows/ci.yml) until that cleanup happens; this
-# config exists so `mypy app` is at least runnable locally without noise
-# from missing third-party stubs.
+# Enforced in CI (.github/workflows/ci.yml) via `mypy app`.

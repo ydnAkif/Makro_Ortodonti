@@ -18,41 +18,16 @@ class ReportPDF(BasePDF):
         self.clinic_email = clinic_email
 
     def header(self):
-        from app.services.base_pdf import LOGO_PATH
-
-        try:
-            self.image(LOGO_PATH, x=12, y=9.5, w=18, h=18, keep_aspect_ratio=True)
-        except Exception:
-            self.set_fill_color(*self.AQUA_DARK)
-            self.rect(12, 10, 17, 17, style="F")
-            self.set_xy(12, 10.5)
-            self.set_font(self.default_font, "B", 13)
-            self.set_text_color(*self.WHITE)
-            self.cell(17, 16, "M", align="C")
-
-        self.set_xy(35, 10)
-        self.set_font(self.default_font, "B", 15)
-        self.set_text_color(*self.INK)
-        self.cell(104, 7, self.clinic_name)
-        self.set_xy(35, 18)
-        self.set_font(self.default_font, "", 7.5)
-        self.set_text_color(*self.MUTED)
         contacts = [v for v in (self.clinic_phone, self.clinic_email) if v]
-        self.cell(104, 5, "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri")
-        self.set_draw_color(*self.LINE)
-        self.set_line_width(0.35)
-        self.line(12, 30, 198, 30)
-        self.set_y(35)
+        contacts_text = "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri"
+        self.draw_header_banner(
+            clinic_name=self.clinic_name,
+            contacts_text=contacts_text,
+            document_title="",
+        )
 
     def footer(self):
-        self.set_y(-19)
-        self.set_draw_color(*self.LINE)
-        self.line(12, self.get_y(), 198, self.get_y())
-        self.ln(2)
-        self.set_font(self.default_font, "", 6.5)
-        self.set_text_color(*self.MUTED)
-        self.cell(140, 6, "Bu belge elektronik ortamda oluşturulmuştur.")
-        self.cell(46, 6, f"Sayfa {self.page_no()}/{{nb}}", align="R")
+        self.draw_footer_bar(footer_text="Bu belge elektronik ortamda oluşturulmuştur.")
 
     def _section_title(self, title: str):
         self.set_font(self.default_font, "B", 9)
@@ -179,7 +154,7 @@ def generate_doctor_report_pdf(
     if makbuzlar:
         pdf._section_title("AYLIK HESAP ÖZETLERİ")
         widths = (35, 22, 30, 30, 30, 30)
-        labels = ("Dönem", "Durum", "Toplam (₺)", "Tahsil (₺)", "Kalan (₺)", "Durum")
+        labels = ("Dönem", "İş Emri", "Toplam (₺)", "Tahsil (₺)", "Kalan (₺)", "Durum")
         pdf.set_fill_color(*pdf.INK)
         pdf.set_text_color(*pdf.WHITE)
         pdf.set_font(pdf.default_font, "B", 6.5)
@@ -197,7 +172,7 @@ def generate_doctor_report_pdf(
             pdf.set_text_color(*pdf.INK)
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, period, border="B", fill=True)
-            pdf.cell(widths[1], 6, status_map.get(m.status, m.status), border="B", fill=True, align="C")
+            pdf.cell(widths[1], 6, str(getattr(m, "work_order_count", 0)), border="B", fill=True, align="C")
             pdf.cell(widths[2], 6, f"{m.grand_total:,.2f}", border="B", fill=True, align="R")
             pdf.cell(widths[3], 6, f"{collected:,.2f}", border="B", fill=True, align="R")
             pdf.cell(widths[4], 6, f"{outstanding:,.2f}", border="B", fill=True, align="R")

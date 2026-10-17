@@ -42,6 +42,45 @@ def reset_password_command(username, password):
     click.echo(f"Başarılı: '{username}' kullanıcısının şifresi güncellendi.")
 
 
+@db_cli.command("create-user")
+@click.option("--username", prompt="Kullanıcı adı", help="Yeni kullanıcının kullanıcı adı")
+@click.option("--full-name", default="", help="Kullanıcının tam adı")
+@click.option(
+    "--role",
+    type=click.Choice(["admin", "staff"], case_sensitive=False),
+    default="staff",
+    help="Kullanıcı rolü (admin veya staff)",
+)
+@click.option("--password", prompt=True, hide_input=True, confirmation_prompt=True, help="Kullanıcı şifresi")
+def create_user_command(username, full_name, role, password):
+    """Yeni bir kullanıcı (admin veya staff) oluşturur."""
+    import bcrypt
+    from app.extensions import db
+    from app.models.models import User
+
+    username = username.strip()
+    if not username:
+        click.echo("Hata: Kullanıcı adı boş olamaz.", err=True)
+        raise SystemExit(1)
+
+    existing = db.session.execute(db.select(User).where(User.username == username)).scalar_one_or_none()
+    if existing:
+        click.echo(f"Hata: '{username}' adında bir kullanıcı zaten mevcut.", err=True)
+        raise SystemExit(1)
+
+    pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    user = User(
+        username=username,
+        full_name=(full_name or username).strip(),
+        password_hash=pw_hash,
+        role=role.lower(),
+        is_active=True,
+    )
+    db.session.add(user)
+    db.session.commit()
+    click.echo(f"Başarılı: '{username}' ({user.role}) kullanıcısı oluşturuldu.")
+
+
 @db_cli.command("backup")
 def backup_command():
     """Veritabanının doğrulanmış bir yedeğini data/backups/ altına alır.
@@ -57,6 +96,20 @@ def backup_command():
         click.echo(f"Hata: yedek alınamadı: {exc}", err=True)
         raise SystemExit(1) from exc
     click.echo(f"Yedek alındı ve doğrulandı: {dest}")
+
+
+@db_cli.command("restore")
+@click.argument("backup_file")
+def restore_command(backup_file):
+    """Belirtilen yedek dosyasını doğrular ve güvenli şekilde geri yükler."""
+    from app.services.backup_service import restore_backup
+
+    try:
+        target = restore_backup(backup_file)
+    except Exception as exc:
+        click.echo(f"Hata: yedek geri yüklenemedi: {exc}", err=True)
+        raise SystemExit(1) from exc
+    click.echo(f"Yedek başarıyla geri yüklendi: {target}")
 
 
 def register_cli_commands(app):

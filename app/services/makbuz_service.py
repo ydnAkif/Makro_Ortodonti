@@ -16,6 +16,23 @@ STATUS_LABELS = {
 }
 
 
+def get_work_orders_for_period(party_id: int, year: int, month: int) -> list[WorkOrder]:
+    """Return work orders for a given party and (year, month) ordered by work_date desc."""
+    return list(
+        db.session.execute(
+            db.select(WorkOrder)
+            .where(
+                WorkOrder.party_id == party_id,
+                extract("year", WorkOrder.work_date) == year,
+                extract("month", WorkOrder.work_date) == month,
+            )
+            .order_by(WorkOrder.work_date.desc())
+        )
+        .scalars()
+        .all()
+    )
+
+
 def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat_rate: Decimal) -> Makbuz:
     """Belirtilen döneme ait iş emirlerini aylık hesap özetine dönüştür / günceller.
 
@@ -184,16 +201,19 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
 
     doctors = sorted(doctor_data.values(), key=lambda x: x["total_price"], reverse=True)
 
-    # Pre-fetch all active parties' makbuzlar for carried over balance and collected calculations
-    all_party_makbuzlar = (
-        db.session.execute(db.select(Makbuz).join(Party, Makbuz.party_id == Party.id).where(Party.is_active.is_(True)))
-        .scalars()
-        .all()
-    )
-
+    # Only fetch makbuzlar for doctors that actually appear in this view
+    party_ids_in_view = [d["party_id"] for d in doctors]
     makbuzlar_by_party_all: dict[int, list[Makbuz]] = {}
-    for m in all_party_makbuzlar:
-        makbuzlar_by_party_all.setdefault(m.party_id, []).append(m)
+    if party_ids_in_view:
+        all_party_makbuzlar = (
+            db.session.execute(
+                db.select(Makbuz).where(Makbuz.party_id.in_(party_ids_in_view)).order_by(Makbuz.year, Makbuz.month)
+            )
+            .scalars()
+            .all()
+        )
+        for m in all_party_makbuzlar:
+            makbuzlar_by_party_all.setdefault(m.party_id, []).append(m)
 
     for d in doctors:
         pid = d["party_id"]
@@ -273,9 +293,9 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
     elif status_filter == "unprepared":
         doctors = [d for d in doctors if d["makbuz"] is None]
 
-    grand_total_apparatus = sum(d["total_apparatus"] for d in doctors)
-    grand_total_extra = sum(d["total_extra"] for d in doctors)
-    grand_total_price = sum(d["grand_total"] for d in doctors)
+    grand_total_apparatus = sum((d["total_apparatus"] for d in doctors), Decimal("0.00"))
+    grand_total_extra = sum((d["total_extra"] for d in doctors), Decimal("0.00"))
+    grand_total_price = sum((d["grand_total"] for d in doctors), Decimal("0.00"))
     grand_total_count = sum(d["count"] for d in doctors)
     preparation_count = sum(1 for d in doctors if d["makbuz"] is None or d["makbuz"].status == Makbuz.STATUS_DRAFT)
     draft_count = sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_DRAFT)
@@ -285,8 +305,28 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         1 for d in doctors if d["makbuz"] and not d["makbuz"].payment_entries and d["makbuz"].collected_amount <= 0
     )
 
+    try:
+        page = max(int(request_args.get("page", 1)), 1)
+    except (ValueError, TypeError):
+        page = 1
+    try:
+        per_page = max(min(int(request_args.get("per_page", 50)), 200), 10)
+    except (ValueError, TypeError):
+        per_page = 50
+
+    total_doctors = len(doctors)
+    total_pages = max((total_doctors + per_page - 1) // per_page, 1)
+    if page > total_pages:
+        page = total_pages
+    paginated_doctors = doctors[(page - 1) * per_page : page * per_page]
+
     return {
-        "doctors": doctors,
+        "doctors": paginated_doctors,
+        "all_doctors": doctors,
+        "page": page,
+        "per_page": per_page,
+        "total_pages": total_pages,
+        "total_doctors": total_doctors,
         "view": view,
         "selected_date": selected_date,
         "year": year,

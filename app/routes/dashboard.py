@@ -1,9 +1,9 @@
-from flask import Blueprint, render_template
-from flask_login import login_required
+from flask import Blueprint, render_template, redirect, url_for
+from flask_login import login_required, current_user
 from datetime import date
 
 from app.extensions import db
-from app.models.models import Party, PartyType, ExchangeRate, WorkOrder, Makbuz, money
+from app.models.models import Party, PartyType, ExchangeRate, WorkOrder, Makbuz, User, money
 from sqlalchemy import extract
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -12,6 +12,9 @@ dashboard_bp = Blueprint("dashboard", __name__)
 @dashboard_bp.route("/")
 @login_required
 def index():
+    if getattr(current_user, "role", None) == User.ROLE_DENTIST:
+        return redirect(url_for("portal.index"))
+
     total_dentists = (
         db.session.execute(
             db.select(db.func.count(Party.id)).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))

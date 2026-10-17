@@ -1,7 +1,7 @@
 import logging
 from zipfile import BadZipFile
 
-from flask import Blueprint, render_template, redirect, url_for, flash, request, Response
+from flask import Blueprint, render_template, redirect, url_for, flash, request, Response, send_file
 from flask_login import login_required
 from datetime import date, timedelta
 from decimal import Decimal
@@ -46,12 +46,18 @@ def _get_current_rate():
 @permissions_required("clinical.view")
 def list_parties():
     search = request.args.get("search", "").strip()
+    status = request.args.get("status", "active").strip()
+    if status not in ("active", "inactive", "all"):
+        status = "active"
     today = date.today()
 
     query = db.select(Party).where(
         Party.party_type == PartyType.DENTIST,
-        Party.is_active.is_(True),
     )
+    if status == "active":
+        query = query.where(Party.is_active.is_(True))
+    elif status == "inactive":
+        query = query.where(Party.is_active.is_(False))
 
     if search:
         phone_digits = search.replace(" ", "").replace("-", "")
@@ -204,6 +210,7 @@ def list_parties():
         template,
         parties=parties,
         search=search,
+        status=status,
         pagination=pagination,
         summary_month=today,
         kasa_by_party=kasa_by_party,
@@ -224,6 +231,8 @@ def _resolve_work_order_query(request_args):
         view = "month"
 
     search = request_args.get("search", "").strip()
+    page = max(request_args.get("page", 1, type=int), 1)
+    per_page = 50
 
     year = request_args.get("year", today.year, type=int)
     month = request_args.get("month", today.month, type=int)
@@ -282,10 +291,21 @@ def _resolve_work_order_query(request_args):
             )
         )
 
-    work_orders = db.session.execute(query.order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())).scalars().all()
+    all_work_orders = (
+        db.session.execute(query.order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())).scalars().all()
+    )
+    total_count = len(all_work_orders)
+    total_pages = max(1, (total_count + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    work_orders = all_work_orders[(page - 1) * per_page : page * per_page]
 
     return {
         "work_orders": work_orders,
+        "all_work_orders": all_work_orders,
+        "total_work_orders_count": total_count,
+        "page": page,
+        "per_page": per_page,
+        "total_pages": total_pages,
         "view": view,
         "selected_date": selected_date,
         "year": year,
@@ -294,8 +314,8 @@ def _resolve_work_order_query(request_args):
         "years": list(range(today.year - 3, today.year + 2)),
         "period_label": period_label,
         "search": search,
-        "doctor_count": len({wo.party_id for wo in work_orders}),
-        "period_total": money(sum((wo.total_price for wo in work_orders), Decimal("0.00"))),
+        "doctor_count": len({wo.party_id for wo in all_work_orders}),
+        "period_total": money(sum((wo.total_price for wo in all_work_orders), Decimal("0.00"))),
         "today": today,
         "previous_date": previous_date,
         "next_date": next_date,
@@ -312,7 +332,159 @@ def _resolve_work_order_query(request_args):
 def list_work_orders():
     """Operational ledger for all doctors' work orders with daily/monthly/yearly/all views."""
     data = _resolve_work_order_query(request.args)
+    active_doctors = (
+        db.session.execute(
+            db.select(Party)
+            .where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
+            .order_by(tr_order(Party.name))
+        )
+        .scalars()
+        .all()
+    )
+    data["active_doctors"] = active_doctors
+    data["ana_islemler_treatments"] = _get_treatments_by_category(TreatmentCategory.ANA_ISLEMLER)
+    data["ekstra_islemler_treatments"] = _get_treatments_by_category(TreatmentCategory.EKSTRA_ISLEMLER)
+    data["eur_to_try"] = _get_current_rate()
+    data["usd_to_try"] = get_latest_usd_rate() or 0
     return render_template("work_orders/list.html", **data)
+
+
+@parties_bp.route("/work-orders/quick-add", methods=["POST"])
+@login_required
+@permissions_required("clinical.edit")
+def quick_add_work_order():
+    """Hızlı İş Defteri: Tek satırdan seri iş kaydı oluşturur (EUR/USD katalog kalemlerini otomatik TL'ye çevirir)."""
+    party_id = request.form.get("party_id", type=int)
+    if not party_id:
+        flash("Lütfen bir doktor seçin.", "danger")
+        return redirect(url_for("parties.list_work_orders"))
+
+    payload: dict[str, str] = dict(request.form.to_dict(flat=True))
+    item_name = (payload.get("apparatus_type") or payload.get("item_name") or "").strip()
+    raw_price = (payload.get("apparatus_price") or payload.get("price_tl") or "").strip()
+
+    if item_name and not payload.get("apparatus_type"):
+        payload["apparatus_type"] = item_name
+
+    if not raw_price and item_name:
+        matched_t = db.session.execute(
+            db.select(Treatment).where(Treatment.name == item_name, Treatment.is_active.is_(True)).limit(1)
+        ).scalar_one_or_none()
+        if matched_t:
+            currency = (matched_t.currency or "TL").upper()
+            base_price = matched_t.base_price
+            if currency == "EUR":
+                eur_rate = Decimal(str(_get_current_rate() or 0))
+                raw_price = str(money(base_price * eur_rate)) if eur_rate > 0 else str(money(base_price))
+                if eur_rate > 0:
+                    payload["exchange_rate_applied"] = str(eur_rate)
+            elif currency == "USD":
+                usd_rate = Decimal(str(get_latest_usd_rate() or 0))
+                raw_price = str(money(base_price * usd_rate)) if usd_rate > 0 else str(money(base_price))
+                if usd_rate > 0:
+                    payload["exchange_rate_applied"] = str(usd_rate)
+            else:
+                raw_price = str(money(base_price))
+
+    if raw_price and not payload.get("apparatus_price"):
+        payload["apparatus_price"] = raw_price
+
+    try:
+        wo = PartyService.create_work_order(party_id, payload)
+        flash(f"İş kaydı deftere eklendi: {wo.patient_name} (₺{wo.total_price:,.2f}).", "success")
+    except (ValueError, PermissionError) as exc:
+        flash(str(exc), "danger")
+
+    return_view = request.form.get("return_view", "month")
+    if return_view == "day":
+        return redirect(
+            url_for(
+                "parties.list_work_orders",
+                view="day",
+                date=request.form.get("work_date", date.today().isoformat()),
+            )
+        )
+    return redirect(
+        url_for(
+            "parties.list_work_orders",
+            view=return_view,
+            year=request.form.get("return_year", date.today().year, type=int),
+            month=request.form.get("return_month", date.today().month, type=int),
+        )
+    )
+
+
+@parties_bp.route("/work-orders/export.xlsx")
+@login_required
+@permissions_required("clinical.view")
+def export_work_orders_xlsx():
+    """Export filtered work orders as an Excel (.xlsx) file."""
+    import io
+    import json
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    data = _resolve_work_order_query(request.args)
+    rows = data.get("all_work_orders", data["work_orders"])
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "İş Emirleri"
+
+    headers = [
+        "Tarih",
+        "Doktor",
+        "Hasta",
+        "Aparey",
+        "Ekstra",
+        "Tamir/Garanti",
+        "Aparey Ücreti (₺)",
+        "Ekstra Ücreti (₺)",
+        "Toplam (₺)",
+        "Notlar",
+    ]
+    ws.append(headers)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+
+    def _fmt_json_items(raw: str | None) -> str:
+        if not raw:
+            return ""
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return ", ".join(
+                    item.get("name", str(item)) if isinstance(item, dict) else str(item) for item in parsed
+                )
+        except Exception:
+            pass
+        return str(raw)
+
+    for wo in rows:
+        ws.append(
+            [
+                wo.work_date.strftime("%d.%m.%Y"),
+                wo.party.display_name if wo.party else "",
+                wo.patient_name,
+                _fmt_json_items(wo.apparatus_type),
+                _fmt_json_items(wo.extra_addons),
+                "Evet" if getattr(wo, "is_remake", False) else "Hayır",
+                float(wo.apparatus_price or 0),
+                float(wo.extra_price or 0),
+                float(wo.total_price or 0),
+                wo.notes or "",
+            ]
+        )
+
+    out = io.BytesIO()
+    wb.save(out)
+    out.seek(0)
+    filename = f"is_emirleri_{data['view']}_{data['year']}.xlsx"
+    return send_file(
+        out,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=filename,
+    )
 
 
 @parties_bp.route("/work-orders/pdf", strict_slashes=False)
@@ -328,7 +500,7 @@ def export_work_orders_pdf():
         clinic_phone=clinic["clinic_phone"],
         clinic_email=clinic["clinic_email"],
         period_label=data["period_label"],
-        work_orders=data["work_orders"],
+        work_orders=data.get("all_work_orders", data["work_orders"]),
         doctor_count=data["doctor_count"],
         period_total=data["period_total"],
     )
@@ -408,20 +580,18 @@ def export_party_summary_pdf(party_id):
 @permissions_required("clinical.edit")
 def add_party():
     if request.method == "POST":
-        party = Party(
-            party_type=PartyType.DENTIST,
-            name=normalize_display_name(request.form.get("name", "")),
-            phone=request.form.get("phone", "").strip() or None,
-            email=request.form.get("email", "").strip() or None,
-            address=request.form.get("address", "").strip() or None,
-            tax_id=request.form.get("tax_id", "").strip() or None,
-            notes=request.form.get("notes", "").strip() or None,
-            is_active=request.form.get("is_active") == "on",
-            applies_kdv=request.form.get("applies_kdv") == "on",
-            previous_balance=money(request.form.get("previous_balance", "0") or "0"),
-        )
-        db.session.add(party)
-        db.session.commit()
+        from sqlalchemy.exc import IntegrityError
+
+        try:
+            party = PartyService.create_party(dict(request.form))
+        except ValueError as exc:
+            flash(str(exc), "danger")
+            return render_template("parties/form.html", party=None)
+        except IntegrityError:
+            db.session.rollback()
+            flash("Aynı isim ve telefon numarasına sahip bir doktor zaten kayıtlı.", "danger")
+            return render_template("parties/form.html", party=None)
+
         flash(f"{party.display_name} başarıyla eklendi.", "success")
         return redirect(url_for("parties.detail_party", party_id=party.id))
 
@@ -683,9 +853,16 @@ def detail_party(party_id):
     else:
         period_label = f"{year} Yılı"
 
+    from app.models.models import User
+
+    portal_user = db.session.execute(
+        db.select(User).where(User.party_id == party_id, User.role == User.ROLE_DENTIST)
+    ).scalar_one_or_none()
+
     return render_template(
         "parties/detail.html",
         party=party,
+        portal_user=portal_user,
         today=today,
         work_orders=work_orders,
         period_work_order_count=len(period_work_orders),
@@ -725,6 +902,56 @@ def detail_party(party_id):
             else None
         ),
     )
+
+
+@parties_bp.route("/<int:party_id>/portal-account", methods=["POST"])
+@login_required
+@permissions_required("settings.manage")
+def manage_portal_account(party_id: int):
+    """Doktor için self-servis portal girişi (User.role='dentist') oluşturur veya şifresini günceller."""
+    import bcrypt
+    from app.models.models import User
+
+    party = db.get_or_404(Party, party_id)
+    username = request.form.get("portal_username", "").strip()
+    password = request.form.get("portal_password", "")
+
+    if not username or len(password) < 8:
+        flash("Portal kullanıcı adı zorunludur ve şifre en az 8 karakter olmalıdır.", "danger")
+        return redirect(url_for("parties.detail_party", party_id=party.id))
+
+    existing_other = db.session.execute(
+        db.select(User).where(User.username == username, db.or_(User.party_id != party.id, User.party_id.is_(None)))
+    ).scalar_one_or_none()
+    if existing_other:
+        flash(f"'{username}' kullanıcı adı başka bir hesap tarafından kullanılıyor.", "danger")
+        return redirect(url_for("parties.detail_party", party_id=party.id))
+
+    portal_user = db.session.execute(
+        db.select(User).where(User.party_id == party.id, User.role == User.ROLE_DENTIST)
+    ).scalar_one_or_none()
+
+    pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    if portal_user:
+        portal_user.username = username
+        portal_user.password_hash = pw_hash
+        portal_user.full_name = party.display_name
+        portal_user.is_active = True
+        flash(f"{party.display_name} için Hekim Portalı giriş bilgileri güncellendi.", "success")
+    else:
+        portal_user = User(
+            username=username,
+            password_hash=pw_hash,
+            full_name=party.display_name,
+            role=User.ROLE_DENTIST,
+            party_id=party.id,
+            is_active=True,
+        )
+        db.session.add(portal_user)
+        flash(f"{party.display_name} için Hekim Portalı hesabı oluşturuldu ({username}).", "success")
+
+    db.session.commit()
+    return redirect(url_for("parties.detail_party", party_id=party.id))
 
 
 def _get_party_outstanding(party: Party) -> Decimal:
@@ -806,6 +1033,8 @@ def edit_party(party_id):
     party = db.get_or_404(Party, party_id)
 
     if request.method == "POST":
+        from sqlalchemy.exc import IntegrityError
+
         new_is_active = request.form.get("is_active") == "on"
         if not new_is_active and party.is_active:
             outstanding = _get_party_outstanding(party)
@@ -816,21 +1045,32 @@ def edit_party(party_id):
                 )
                 return redirect(url_for("parties.edit_party", party_id=party.id))
 
-        party.name = normalize_display_name(request.form.get("name", ""))
-        party.phone = request.form.get("phone", "").strip() or None
-        party.email = request.form.get("email", "").strip() or None
-        party.address = request.form.get("address", "").strip() or None
-        party.tax_id = request.form.get("tax_id", "").strip() or None
-        party.notes = request.form.get("notes", "").strip() or None
-        party.is_active = new_is_active
-        party.applies_kdv = request.form.get("applies_kdv") == "on"
-        party.previous_balance = money(request.form.get("previous_balance", "0") or "0")
+        try:
+            party = PartyService.update_party(party_id, dict(request.form))
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "danger")
+            return redirect(url_for("parties.edit_party", party_id=party.id))
+        except IntegrityError:
+            db.session.rollback()
+            flash("Aynı isim ve telefon numarasına sahip başka bir doktor zaten kayıtlı.", "danger")
+            return redirect(url_for("parties.edit_party", party_id=party.id))
 
-        db.session.commit()
         flash(f"{party.display_name} güncellendi.", "success")
         return redirect(url_for("parties.detail_party", party_id=party.id))
 
     return render_template("parties/form.html", party=party)
+
+
+@parties_bp.route("/<int:party_id>/activate", methods=["POST"])
+@login_required
+@permissions_required("clinical.edit")
+def activate_party(party_id):
+    party = db.get_or_404(Party, party_id)
+    party.is_active = True
+    db.session.commit()
+    flash(f"{party.display_name} yeniden aktifleştirildi.", "success")
+    return redirect(url_for("parties.detail_party", party_id=party.id))
 
 
 @parties_bp.route("/<int:party_id>/delete", methods=["POST"])

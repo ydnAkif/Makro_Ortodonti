@@ -496,30 +496,34 @@ def test_party_search(client, app):
     assert response.status_code == 200
 
 
-def test_party_referred_by(client, app):
-    """Hasta sevk bilgisi (referred_by) kaydedilebilmeli."""
+def test_work_order_remake_flag(client, app):
+    """Tamir/garanti (is_remake) iş emri bilgisi kaydedilebilmeli."""
     login(client, "admin", "admin-pass")
 
     with app.app_context():
         dentist = Party(
             party_type=PartyType.DENTIST,
-            name="Dr. Sevk Hekimi",
-            phone="5550000000",
+            name="Dr. Garanti Hekimi",
+            phone="+90 555 000 0000",
         )
         db.session.add(dentist)
         db.session.flush()
 
-        referred = Party(
-            party_type=PartyType.DENTIST,
-            name="Sevkli Hasta",
-            phone="5551234567",
-            referred_by_id=dentist.id,
+        from datetime import date
+        from app.models.models import WorkOrder
+
+        wo = WorkOrder(
+            party_id=dentist.id,
+            work_date=date(2026, 7, 15),
+            apparatus_type="Hawley",
+            patient_name="Garanti Hasta",
+            is_remake=True,
         )
-        db.session.add(referred)
+        db.session.add(wo)
         db.session.commit()
 
-        party = db.session.execute(db.select(Party).where(Party.name == "Sevkli Hasta")).scalar_one()
-        assert party.referred_by_id == dentist.id
+        saved = db.session.execute(db.select(WorkOrder).where(WorkOrder.patient_name == "Garanti Hasta")).scalar_one()
+        assert saved.is_remake is True
 
 
 # ==================== BUG FIX TESTS ====================
@@ -1103,3 +1107,301 @@ def test_login_rate_limiting_and_lockout(client, app):
     response = client.post("/login", data={"username": "admin", "password": "admin-pass"})
     assert response.status_code == 200
     assert "Çok fazla başarısız giriş denemesi" in response.get_data(as_text=True)
+
+
+def test_api_v1_search_and_parties_query(client, app):
+    login(client, "admin", "admin-pass")
+    with app.app_context():
+        p = Party(party_type=PartyType.DENTIST, name="Dr. Arama Testi", phone="05559998877")
+        db.session.add(p)
+        db.session.flush()
+        wo = WorkOrder(
+            party_id=p.id,
+            work_date=date.today(),
+            patient_name="Hasta Arama",
+            apparatus_type="Hawley",
+            apparatus_price=Decimal("500.00"),
+            extra_price=Decimal("0.00"),
+            total_price=Decimal("500.00"),
+        )
+        db.session.add(wo)
+        db.session.commit()
+
+    resp = client.get("/api/v1/search?q=Arama")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert any("Dr. Arama Testi" in item["name"] for item in data["items"])
+    assert any("Hasta Arama" in item["name"] for item in data["items"])
+
+    resp_p = client.get("/api/v1/parties?q=Arama")
+    assert resp_p.status_code == 200
+    assert len(resp_p.get_json()) == 1
+
+
+def test_party_reactivation_and_status_filter(client, app):
+    login(client, "admin", "admin-pass")
+    with app.app_context():
+        p = Party(party_type=PartyType.DENTIST, name="Dr. Pasif Hekim", is_active=False)
+        db.session.add(p)
+        db.session.commit()
+        pid = p.id
+
+    resp_inactive = client.get("/parties/?status=inactive")
+    assert resp_inactive.status_code == 200
+    assert "Dr. Pasif Hekim" in resp_inactive.get_data(as_text=True)
+
+    resp_activate = client.post(f"/parties/{pid}/activate", follow_redirects=True)
+    assert resp_activate.status_code == 200
+    with app.app_context():
+        assert db.session.get(Party, pid).is_active is True
+
+
+def test_excel_exports_and_kvkk_export(client, app):
+    login(client, "admin", "admin-pass")
+    with app.app_context():
+        p = Party(party_type=PartyType.DENTIST, name="Dr. Export Hekim")
+        db.session.add(p)
+        db.session.commit()
+        pid = p.id
+
+    for url in ("/makbuzlar/export.xlsx", "/parties/work-orders/export.xlsx", "/reports/export.xlsx"):
+        r = client.get(url)
+        assert r.status_code == 200
+        assert "spreadsheetml" in r.content_type
+
+    kvkk_resp = client.get(f"/privacy/parties/{pid}/export")
+    assert kvkk_resp.status_code == 200
+    payload = kvkk_resp.get_json()
+    assert payload["party"]["name"] == "Dr. Export Hekim"
+    assert "work_orders" in payload
+    assert "makbuzlar" in payload
+
+
+def test_settings_user_management_and_password_change(client, app):
+    from app.models.models import User
+
+    login(client, "admin", "admin-pass")
+    resp = client.post(
+        "/settings/users/add",
+        data={"username": "sekreter1", "role": "staff", "password": "staffpassword123"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    with app.app_context():
+        u = db.session.execute(db.select(User).where(User.username == "sekreter1")).scalar_one_or_none()
+        assert u is not None
+        assert u.role == "staff"
+        uid = u.id
+
+    toggle_resp = client.post(f"/settings/users/{uid}/toggle-active", follow_redirects=True)
+    assert toggle_resp.status_code == 200
+    with app.app_context():
+        assert db.session.get(User, uid).is_active is False
+
+
+def test_reports_no_double_counting_and_party_payments(app):
+    from app.models.models import MakbuzPayment, PartyPayment
+    from app.services.reports_service import fetch_report_data, build_period_overview
+
+    with app.app_context():
+        today = date.today()
+        p = Party(
+            party_type=PartyType.DENTIST,
+            name="Dr. Muhasebe",
+            applies_kdv=True,
+            previous_balance=Decimal("1000.00"),
+        )
+        db.session.add(p)
+        db.session.flush()
+        wo = WorkOrder(
+            party_id=p.id,
+            work_date=today,
+            patient_name="Test",
+            apparatus_type="Plak",
+            apparatus_price=Decimal("2000.00"),
+            extra_price=Decimal("0.00"),
+            total_price=Decimal("2000.00"),
+        )
+        m = Makbuz(
+            party_id=p.id,
+            year=today.year,
+            month=today.month,
+            subtotal=Decimal("2000.00"),
+            vat_rate=Decimal("10.00"),
+            vat_applied=True,
+            vat_amount=Decimal("200.00"),
+            grand_total=Decimal("2200.00"),
+            paid_amount=Decimal("500.00"),
+            status=Makbuz.STATUS_SENT,
+        )
+        db.session.add_all([wo, m])
+        db.session.flush()
+        mp = MakbuzPayment(makbuz_id=m.id, amount=Decimal("500.00"), payment_date=today)
+        pp = PartyPayment(party_id=p.id, amount=Decimal("300.00"), payment_date=today)
+        db.session.add_all([mp, pp])
+        db.session.commit()
+
+        start = date(today.year, today.month, 1)
+        data = fetch_report_data(start, today)
+        overview = build_period_overview(
+            start,
+            today,
+            data["work_orders"],
+            data["makbuzlar"],
+            data["all_makbuzlar"],
+        )
+        # 2000 (work order) + 200 (VAT) = 2200 (not 4200!)
+        assert overview.issued_try == Decimal("2200.00")
+        # 500 (makbuz payment) + 300 (party payment) = 800
+        assert overview.collected_try == Decimal("800.00")
+        # 1700 (makbuz outstanding) + 700 (prev balance outstanding) = 2400
+        assert overview.outstanding_try == Decimal("2400.00")
+
+
+def test_v4_quick_add_work_order_and_fx_conversion(client, app):
+    from app.models.models import ExchangeRate, Treatment
+
+    login(client, "admin", "admin-pass")
+    today = date.today()
+    with app.app_context():
+        p = Party(party_type=PartyType.DENTIST, name="Dr. Hızlı Defter", applies_kdv=True)
+        t_eur = Treatment(name="Şeffaf Plak (EUR)", price_eur=Decimal("50.00"), currency="EUR", is_active=True)
+        existing_rate = db.session.execute(
+            db.select(ExchangeRate).where(ExchangeRate.rate_date == today)
+        ).scalar_one_or_none()
+        if existing_rate:
+            existing_rate.eur_to_try = Decimal("38.0000")
+            existing_rate.usd_to_try = Decimal("34.0000")
+        else:
+            db.session.add(
+                ExchangeRate(
+                    rate_date=today,
+                    eur_to_try=Decimal("38.0000"),
+                    usd_to_try=Decimal("34.0000"),
+                    source="ecb",
+                )
+            )
+        db.session.add_all([p, t_eur])
+        db.session.commit()
+        pid = p.id
+
+    resp = client.post(
+        "/parties/work-orders/quick-add",
+        data={
+            "party_id": str(pid),
+            "work_date": today.isoformat(),
+            "patient_name": "Zeynep Kaya",
+            "item_name": "Şeffaf Plak (EUR)",
+            "price_tl": "",  # empty -> auto-calculate 50 EUR * 38.00 = 1900.00 TL
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    with app.app_context():
+        wo = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == pid)).scalar_one()
+        assert wo.patient_name == "Zeynep Kaya"
+        assert wo.total_price == Decimal("1900.00")
+
+
+def test_v4_luca_invoice_and_excel_export(client, app):
+    login(client, "admin", "admin-pass")
+    today = date.today()
+    with app.app_context():
+        p = Party(
+            party_type=PartyType.DENTIST,
+            name="Dr. Luca Faturalı",
+            billing_title="Dr. Luca Ortodonti Kliniği Ltd. Şti.",
+            tax_id="1234567890",
+            tax_office="Şişli",
+            applies_kdv=True,
+            notification_channel="email",
+            email="luca@example.com",
+        )
+        db.session.add(p)
+        db.session.flush()
+        wo = WorkOrder(
+            party_id=p.id,
+            work_date=today,
+            patient_name="Ali Demir",
+            apparatus_type="Hawley",
+            apparatus_price=Decimal("1500.00"),
+            extra_price=Decimal("0.00"),
+            total_price=Decimal("1500.00"),
+        )
+        db.session.add(wo)
+        db.session.commit()
+        pid = p.id
+
+    # Bulk Luca invoice issuance for the period
+    bulk_resp = client.post(
+        "/makbuzlar/luca-bulk",
+        data={"year": str(today.year), "month": str(today.month)},
+        follow_redirects=True,
+    )
+    assert bulk_resp.status_code == 200
+
+    with app.app_context():
+        m = db.session.execute(
+            db.select(Makbuz).where(Makbuz.party_id == pid, Makbuz.year == today.year, Makbuz.month == today.month)
+        ).scalar_one()
+        assert m.luca_status == "sent"
+        assert m.luca_invoice_no is not None
+        assert m.luca_ettn is not None
+
+    # Luca Excel export
+    xlsx_resp = client.get(f"/makbuzlar/luca-export.xlsx?year={today.year}&month={today.month}")
+    assert xlsx_resp.status_code == 200
+    assert "spreadsheetml" in xlsx_resp.content_type
+
+
+def test_v4_dentist_self_service_portal_isolation(client, app):
+
+    login(client, "admin", "admin-pass")
+    today = date.today()
+    with app.app_context():
+        p1 = Party(party_type=PartyType.DENTIST, name="Dr. Portal Bir", applies_kdv=False)
+        p2 = Party(party_type=PartyType.DENTIST, name="Dr. Portal İki", applies_kdv=False)
+        db.session.add_all([p1, p2])
+        db.session.flush()
+        wo1 = WorkOrder(
+            party_id=p1.id,
+            work_date=today,
+            patient_name="Gizli Hasta Bir",
+            apparatus_type="Bionatör",
+            apparatus_price=Decimal("1000.00"),
+            extra_price=Decimal("0.00"),
+            total_price=Decimal("1000.00"),
+        )
+        wo2 = WorkOrder(
+            party_id=p2.id,
+            work_date=today,
+            patient_name="Başka Doktorun Hastası",
+            apparatus_type="Twinblock",
+            apparatus_price=Decimal("2500.00"),
+            extra_price=Decimal("0.00"),
+            total_price=Decimal("2500.00"),
+        )
+        db.session.add_all([wo1, wo2])
+        db.session.commit()
+        p1_id = p1.id
+
+    # Admin creates portal account for p1
+    acct_resp = client.post(
+        f"/parties/{p1_id}/portal-account",
+        data={"portal_username": "drportal1", "portal_password": "portalpassword1"},
+        follow_redirects=True,
+    )
+    assert acct_resp.status_code == 200
+
+    # Logout admin and login as dentist
+    client.post("/logout")
+    login_resp = login(client, "drportal1", "portalpassword1")
+    assert login_resp.status_code == 200
+    body = login_resp.get_data(as_text=True)
+    assert "Gizli Hasta Bir" in body
+    assert "Başka Doktorun Hastası" not in body
+
+    # Dentist cannot access admin settings or other parties list
+    forbidden = client.get("/settings/", follow_redirects=True)
+    assert forbidden.status_code == 200
+    assert "yetkiniz bulunmuyor" in forbidden.get_data(as_text=True).lower()

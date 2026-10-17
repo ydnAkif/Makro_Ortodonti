@@ -357,6 +357,18 @@ def _purge_old_audit_logs(app) -> None:
             logger.warning("AuditLog temizliği başarısız: %s", exc)
 
 
+def _refresh_daily_exchange_rate(app) -> None:
+    """Her gün 08:30'da güncel EUR/TRY ve USD/TRY döviz kurunu çeker."""
+    with app.app_context():
+        from app.services.exchange_service import fetch_and_store_rate
+
+        try:
+            rate = fetch_and_store_rate()
+            logger.info("Günlük döviz kuru güncellendi: %s", rate)
+        except Exception as exc:
+            logger.warning("Günlük döviz kuru güncellemesi başarısız: %s", exc)
+
+
 def init_scheduler(app) -> None:
     """Start the background scheduler once per running process."""
     global _scheduler
@@ -370,6 +382,15 @@ def init_scheduler(app) -> None:
         return
 
     scheduler = BackgroundScheduler(daemon=True)
+    scheduler.add_job(
+        _refresh_daily_exchange_rate,
+        trigger="cron",
+        hour=8,
+        minute=30,
+        args=[app],
+        id="daily_exchange_rate_refresh",
+        replace_existing=True,
+    )
     scheduler.add_job(
         _generate_monthly_drafts,
         trigger="cron",
@@ -440,7 +461,7 @@ def init_scheduler(app) -> None:
     scheduler.start()
     _scheduler = scheduler
     logger.info(
-        "Zamanlayıcı başlatıldı: ayın 1'i 06:00 taslaklar, "
+        "Zamanlayıcı başlatıldı: her gün 08:30 döviz kuru, ayın 1'i 06:00 özet senkronizasyonu, "
         "09:30 otomatik gönderim (ayar açıksa), her gün 10:00 ödeme hatırlatıcı "
         "(ayar açıksa), her gece 02:00 yedekleme, "
         "Pazar 03:00 login kayıtları temizliği, ayın 1'i 03:30 audit log temizliği."

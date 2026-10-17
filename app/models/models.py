@@ -49,20 +49,12 @@ CATEGORY_LABELS = {
 
 
 class Party(Base, TimestampMixin):
-    """Unified entity for all parties: patients, dentist customers, company customers.
+    """Dentist / customer entity.
 
-    Mimari karar — Single Table Inheritance (STI):
-    Party tablosu DENTIST, PATIENT, DENTIST_CUSTOMER ve COMPANY_CUSTOMER türlerini
-    aynı tabloda tutar. Bu, mevcut ölçekte (birkaç yüz kayıt) en verimli yaklaşımdır.
-
-    Kolon kullanımı türe göre değişir:
-    - DENTIST: name, phone, email, address, tax_id, notes, is_active, previous_balance
-    - PATIENT: first_name, last_name, date_of_birth, treatment_status, referred_by_id
-    - COMPANY_CUSTOMER: contact_person, contact_phone
-    - DENTIST_CUSTOMER: name, phone (doktor müşterisi)
-
-    Eski `Patient`/`Invoice` modelleri kaldırılmıştır (migration 20261016_02);
-    hasta kayıtları Party.PATIENT türü ile yönetilir.
+    Eski `Patient`/`Invoice` modelleri ve atıl STI sütunları
+    (`first_name`, `last_name`, `date_of_birth`, `treatment_status`,
+    `contact_person`, `contact_phone`, `referred_by_id`)
+    migration 20261016_02 ve 20261017_01 ile kaldırılmıştır.
     """
 
     __tablename__ = "parties"
@@ -80,24 +72,15 @@ class Party(Base, TimestampMixin):
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     tax_id: Mapped[str | None] = mapped_column(String(50), nullable=True)  # TC Kimlik / Vergi No
+    tax_office: Mapped[str | None] = mapped_column(String(100), nullable=True)  # Vergi Dairesi
+    billing_title: Mapped[str | None] = mapped_column(String(200), nullable=True)  # Resmi Fatura Ünvanı
+    notification_channel: Mapped[str] = mapped_column(
+        String(20), default="whatsapp", nullable=False
+    )  # whatsapp | email | both
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     previous_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     applies_kdv: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
-
-    # Patient-specific fields (used when party_type = PATIENT)
-    first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    date_of_birth: Mapped[date | None] = mapped_column(nullable=True)
-    treatment_status: Mapped[str] = mapped_column(String(30), default="active", nullable=False, index=True)
-
-    # Company-specific fields (used when party_type = COMPANY_CUSTOMER)
-    contact_person: Mapped[str | None] = mapped_column(String(150), nullable=True)
-    contact_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
-
-    # Doctor link (patients -> referring dentist)
-    referred_by_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("parties.id"), nullable=True, index=True)
-    referred_by = relationship("Party", remote_side="Party.id", foreign_keys=[referred_by_id], lazy="selectin")
 
     # Relationships
     work_orders: Mapped[list["WorkOrder"]] = relationship(back_populates="party", lazy="selectin")
@@ -113,6 +96,11 @@ class Party(Base, TimestampMixin):
     @property
     def display_name(self) -> str:
         return self.name
+
+    @property
+    def requires_official_invoice(self) -> bool:
+        """Faturalı (+KDV, Luca üzerinden resmi fatura kesilecek) doktor mu?"""
+        return bool(self.applies_kdv)
 
     @property
     def previous_balance_collected(self) -> Decimal:
@@ -228,6 +216,13 @@ class Settings(Base, TimestampMixin):
         "currency_symbol_try": "₺",
         "whatsapp_session_id": "",
         "whatsapp_phone_number": "",
+        "auto_monthly_dispatch": "1",
+        "luca_enabled": "0",
+        "luca_environment": "test",
+        "luca_vkn": "",
+        "luca_username": "",
+        "luca_password": "",
+        "luca_sender_alias": "",
     }
 
     def __repr__(self) -> str:
@@ -244,14 +239,18 @@ class User(UserMixin, Base, TimestampMixin):
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="staff", index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    party_id: Mapped[int | None] = mapped_column(ForeignKey("parties.id"), nullable=True, index=True)
     # SHA-256 hex digest of a bearer token for /api/v1/*, not the token
     # itself — the raw token is shown once at generation time and cannot be
     # recovered from this column (same pattern as GitHub/Stripe API keys).
     api_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
 
+    party: Mapped["Party | None"] = relationship(lazy="selectin")
+
     ROLE_ADMIN = "admin"
     ROLE_STAFF = "staff"
-    VALID_ROLES = [ROLE_ADMIN, ROLE_STAFF]
+    ROLE_DENTIST = "dentist"
+    VALID_ROLES = [ROLE_ADMIN, ROLE_STAFF, ROLE_DENTIST]
 
     def __repr__(self) -> str:
         return f"<User {self.username} ({self.role})>"
@@ -297,6 +296,7 @@ class WorkOrder(Base, TimestampMixin):
     extra_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     total_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     exchange_rate_applied: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    is_remake: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     party: Mapped["Party"] = relationship(lazy="selectin")
@@ -369,6 +369,12 @@ class Makbuz(Base, TimestampMixin):
     paid_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     payment_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    luca_invoice_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    luca_ettn: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    luca_status: Mapped[str | None] = mapped_column(String(30), nullable=True)  # pending | sent | error
+    luca_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    luca_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 

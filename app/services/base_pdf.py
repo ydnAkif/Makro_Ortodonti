@@ -79,15 +79,16 @@ class BasePDF(FPDF):
         self.set_text_color(*self.MUTED)
         self.cell(104, 5, contacts_text or "Ortodonti ve klinik hizmetleri")
 
-        self.set_xy(145, 10)
-        self.set_font(self.default_font, "B", 16)
-        self.set_text_color(*self.AQUA_DARK)
-        self.cell(53, 8, document_title, align="R")
+        if document_title:
+            self.set_xy(140, 10)
+            self.set_font(self.default_font, "B", 10.5)
+            self.set_text_color(*self.AQUA_DARK)
+            self.cell(58, 8, document_title, align="R")
         if subtitle:
-            self.set_xy(145, 19)
+            self.set_xy(140, 18.5)
             self.set_font(self.default_font, "", 7)
             self.set_text_color(*self.MUTED)
-            self.cell(53, 5, subtitle, align="R")
+            self.cell(58, 5, subtitle, align="R")
 
         self.set_draw_color(*self.LINE)
         self.set_line_width(0.35)

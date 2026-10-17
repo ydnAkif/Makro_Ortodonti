@@ -60,6 +60,7 @@ endblock %} {% block content %}
 
 <div class="toolbar-panel d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
   <form method="GET" action="{{ url_for('parties.list_parties') }}" class="flex-grow-1" style="max-width: 480px;">
+    <input type="hidden" name="status" value="{{ status|default('active') }}" />
     <div class="input-group">
       <span class="input-group-text bg-transparent border-end-0"
         ><i class="bi bi-search text-muted" aria-hidden="true"></i
@@ -77,7 +78,7 @@ endblock %} {% block content %}
       <button type="submit" class="btn btn-outline-secondary">Ara</button>
       {% if search %}
       <a
-        href="{{ url_for('parties.list_parties') }}"
+        href="{{ url_for('parties.list_parties', status=status|default('active')) }}"
         class="btn btn-outline-secondary"
         >Temizle</a
       >
@@ -85,7 +86,12 @@ endblock %} {% block content %}
     </div>
   </form>
 
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Durum filtresi">
+      <a href="{{ url_for('parties.list_parties', status='active', search=search) }}" class="btn {% if (status|default('active')) == 'active' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Aktif</a>
+      <a href="{{ url_for('parties.list_parties', status='inactive', search=search) }}" class="btn {% if status == 'inactive' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Pasif (Arşiv)</a>
+      <a href="{{ url_for('parties.list_parties', status='all', search=search) }}" class="btn {% if status == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Tümü</a>
+    </div>
     <div class="view-mode-toggle" id="partiesViewToggle" role="group" aria-label="Görünüm modu">
       <button type="button" class="view-mode-btn active" data-view="grid" title="Kart Görünümü"><i class="bi bi-grid-fill me-1"></i>Kartlar</button>
       <button type="button" class="view-mode-btn" data-view="table" title="Tablo Görünümü"><i class="bi bi-table me-1"></i>Tablo</button>

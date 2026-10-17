@@ -2,7 +2,7 @@ import json
 
 from fpdf.enums import MethodReturnValue, XPos, YPos
 
-from app.services.base_pdf import LOGO_PATH, BasePDF
+from app.services.base_pdf import BasePDF
 from app.services.validation_service import normalize_optional_text
 
 CURRENCY_SYMBOLS = {"TL": "₺", "EUR": "€", "USD": "$"}
@@ -33,52 +33,36 @@ from app.constants import MONTH_NAMES
 
 
 class MakbuzPDF(BasePDF):
-    def __init__(self, clinic_name="Makro Ortodonti", clinic_phone="", clinic_email=""):
+    def __init__(
+        self,
+        clinic_name="Makro Ortodonti",
+        clinic_phone="",
+        clinic_email="",
+        document_code="",
+        footer_note="",
+    ):
         super().__init__()
         self.clinic_name = clinic_name
         self.clinic_phone = clinic_phone
         self.clinic_email = clinic_email
+        self.document_code = document_code
+        self.footer_note = footer_note
 
     def header(self):
-        try:
-            self.image(LOGO_PATH, x=12, y=9.5, w=18, h=18, keep_aspect_ratio=True)
-        except Exception:
-            self.set_fill_color(*self.AQUA_DARK)
-            self.rect(12, 10, 17, 17, style="F")
-            self.set_xy(12, 10.5)
-            self.set_font(self.default_font, "B", 13)
-            self.set_text_color(255, 255, 255)
-            self.cell(17, 16, "M", align="C")
-
-        self.set_xy(35, 10)
-        self.set_font(self.default_font, "B", 15)
-        self.set_text_color(*self.INK)
-        self.cell(104, 7, self.clinic_name)
-        self.set_xy(35, 18)
-        self.set_font(self.default_font, "", 7.5)
-        self.set_text_color(*self.MUTED)
         contacts = [value for value in (self.clinic_phone, self.clinic_email) if value]
-        self.cell(104, 5, "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri")
-
-        self.set_xy(145, 10)
-        self.set_font(self.default_font, "B", 10)
-        self.set_text_color(*self.AQUA_DARK)
-        self.cell(53, 8, "AYLIK HESAP ÖZETİ", align="R")
-
-        self.set_draw_color(*self.LINE)
-        self.set_line_width(0.35)
-        self.line(12, 32, 198, 32)
-        self.set_y(38)
+        contacts_text = "  |  ".join(contacts) or "Ortodonti ve klinik hizmetleri"
+        self.draw_header_banner(
+            clinic_name=self.clinic_name,
+            contacts_text=contacts_text,
+            document_title="AYLIK HESAP ÖZETİ",
+            subtitle=self.document_code,
+        )
 
     def footer(self):
-        self.set_y(-19)
-        self.set_draw_color(*self.LINE)
-        self.line(12, self.get_y(), 198, self.get_y())
-        self.ln(2)
-        self.set_font(self.default_font, "", 6.5)
-        self.set_text_color(*self.MUTED)
-        self.cell(140, 6, "Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.")
-        self.cell(46, 6, f"Sayfa {self.page_no()}/{{nb}}", align="R")
+        base_note = "Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir."
+        if self.footer_note:
+            base_note = f"{base_note} | {self.footer_note[:65]}"
+        self.draw_footer_bar(footer_text=base_note)
 
     def add_summary(self, makbuz, doctor_name):
         y = self.get_y()
@@ -244,10 +228,16 @@ def generate_makbuz_pdf(makbuz, work_orders) -> bytes:
         value = db.session.execute(db.select(Settings.value).where(Settings.key == key)).scalar_one_or_none()
         return value or default
 
+    prefix = get_setting("invoice_prefix", "MKR").strip() or "MKR"
+    footer_note = get_setting("invoice_footer_text", "").strip()
+    doc_code = f"{prefix}-{makbuz.year}{makbuz.month:02d}-{makbuz.id or 0:04d}"
+
     pdf = MakbuzPDF(
         clinic_name=get_setting("clinic_name", "Makro Ortodonti"),
         clinic_phone=get_setting("clinic_phone"),
         clinic_email=get_setting("clinic_email"),
+        document_code=doc_code,
+        footer_note=footer_note,
     )
     pdf.alias_nb_pages()
     pdf.add_page()

@@ -247,7 +247,105 @@ def doctor_detail(party_id: int):
 
 
 # ---------------------------------------------------------------------------
-# PDF Raporlar
+# Excel & PDF Raporlar
+# ---------------------------------------------------------------------------
+
+
+@reports_bp.route("/export.xlsx")
+@login_required
+@permissions_required("reports.view")
+def export_xlsx():
+    """Export period accounting report as a multi-sheet Excel (.xlsx) workbook."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    today = date.today()
+    start_date, end_date, _ = resolve_period(
+        today,
+        request.args.get("period", "this_month"),
+        request.args.get("start_date", ""),
+        request.args.get("end_date", ""),
+    )
+    data = fetch_report_data(start_date, end_date)
+    doctor_summaries = build_doctor_summaries(
+        start_date,
+        end_date,
+        data["work_orders"],
+        data["all_makbuzlar"],
+    )
+    daily_rows = build_daily_rows(start_date, end_date, data["work_orders"], data["all_makbuzlar"])
+    vat_summary = build_vat_summary(data["makbuzlar"])
+
+    wb = Workbook()
+    ws_docs = wb.active
+    ws_docs.title = "Doktor Özeti"
+    ws_docs.append(
+        [
+            "Doktor",
+            "İş Emri Sayısı",
+            "İş Emri Toplamı (₺)",
+            "Aylık Özet Sayısı",
+            "Aylık Özet Toplamı (₺)",
+            "Dönem Tahsilatı (₺)",
+            "Toplam Açık Bakiye (₺)",
+        ]
+    )
+    for cell in ws_docs[1]:
+        cell.font = Font(bold=True)
+    for doc in doctor_summaries:
+        ws_docs.append(
+            [
+                doc.doctor_name,
+                doc.work_order_count,
+                float(doc.total_try),
+                doc.makbuz_count,
+                float(doc.makbuz_total_try),
+                float(doc.collected_try),
+                float(doc.outstanding_try),
+            ]
+        )
+
+    ws_daily = wb.create_sheet("Günlük Hareketler")
+    ws_daily.append(["Tarih", "İş Emri Sayısı", "Fatura / İş Emri (₺)", "Tahsilat (₺)", "Net (₺)"])
+    for cell in ws_daily[1]:
+        cell.font = Font(bold=True)
+    for row in daily_rows:
+        ws_daily.append(
+            [
+                row.date.strftime("%d.%m.%Y"),
+                row.work_order_count,
+                float(row.issued_try),
+                float(row.collected_try),
+                float(row.collected_try - row.issued_try),
+            ]
+        )
+
+    ws_vat = wb.create_sheet("KDV Özeti")
+    ws_vat.append(["KDV Oranı", "Matrah (₺)", "KDV (₺)", "Genel Toplam (₺)"])
+    for cell in ws_vat[1]:
+        cell.font = Font(bold=True)
+    for v in vat_summary:
+        ws_vat.append(
+            [
+                v.label,
+                float(v.net),
+                float(v.vat_amount),
+                float(v.gross),
+            ]
+        )
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = f"muhasebe_raporu_{start_date.isoformat()}_{end_date.isoformat()}.xlsx"
+    return send_file(
+        buf,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
 # ---------------------------------------------------------------------------
 
 

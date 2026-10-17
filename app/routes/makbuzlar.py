@@ -80,13 +80,14 @@ def export_makbuzlar_pdf():
 
     data = resolve_makbuzlar_query(request.args)
     clinic = get_clinic_identity()
+    export_doctors = data.get("all_doctors", data["doctors"])
 
     pdf_bytes = generate_makbuz_list_pdf(
         clinic_name=clinic["clinic_name"],
         clinic_phone=clinic["clinic_phone"],
         clinic_email=clinic["clinic_email"],
         period_label=data["period_label"],
-        doctors=data["doctors"],
+        doctors=export_doctors,
         grand_total_price=data["grand_total_price"],
     )
 
@@ -95,6 +96,67 @@ def export_makbuzlar_pdf():
         pdf_bytes,
         mimetype="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@makbuzlar_bp.route("/export.xlsx", strict_slashes=False)
+@login_required
+@permissions_required("billing.view")
+def export_makbuzlar_excel():
+    """Aylık hesap özeti listesini Excel (.xlsx) olarak dışa aktar."""
+    from io import BytesIO
+    from flask import send_file
+    import openpyxl
+
+    data = resolve_makbuzlar_query(request.args)
+    export_doctors = data.get("all_doctors", data["doctors"])
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Hesap Özetleri"
+    ws.append(
+        [
+            "Doktor",
+            "Telefon",
+            "İş Emri Sayısı",
+            "Net İşler (TL)",
+            "KDV (TL)",
+            "Dönem Toplamı (TL)",
+            "Devreden Borç (TL)",
+            "Ödenen (TL)",
+            "Kalan Net (TL)",
+            "Kalan KDV (TL)",
+            "Toplam Borç (TL)",
+        ]
+    )
+
+    for d in export_doctors:
+        party = d.get("party")
+        ws.append(
+            [
+                party.display_name if party else "-",
+                party.phone or "" if party else "",
+                int(d.get("count", 0)),
+                float(d.get("subtotal", 0)),
+                float(d.get("vat_amount", 0)),
+                float(d.get("grand_total", 0)),
+                float(d.get("carried_over_balance", 0)),
+                float(d.get("collected_amount", 0)),
+                float(d.get("kalan_net", 0)),
+                float(d.get("kalan_kdv", 0)),
+                float(d.get("total_due", 0)),
+            ]
+        )
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = f"hesap_ozetleri_{data['view']}_{data['period_label'].replace(' ', '_').lower()}.xlsx"
+    return send_file(
+        buf,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=filename,
     )
 
 
@@ -191,6 +253,18 @@ def send_makbuz(makbuz_id):
                 month=makbuz.month,
             )
         )
+    return redirect(url_for("makbuzlar.detail_makbuz", party_id=makbuz.party_id, year=makbuz.year, month=makbuz.month))
+
+
+@makbuzlar_bp.route("/<int:makbuz_id>/send-email", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def send_makbuz_email_route(makbuz_id):
+    from app.services.email_service import send_makbuz_email
+
+    makbuz = db.get_or_404(Makbuz, makbuz_id)
+    success, message = send_makbuz_email(makbuz.id)
+    flash(message, "success" if success else "danger")
     return redirect(url_for("makbuzlar.detail_makbuz", party_id=makbuz.party_id, year=makbuz.year, month=makbuz.month))
 
 
@@ -364,4 +438,167 @@ def get_exchange_rate_for_date():
             "display_date": rate.rate_date.strftime("%d.%m.%Y"),
             "source": rate.source,
         }
+    )
+
+
+@makbuzlar_bp.route("/<int:makbuz_id>/luca-invoice", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def issue_single_luca_invoice(makbuz_id: int):
+    """Tek bir aylık hesap özeti için TÜRMOB Luca e-Fatura / e-Arşiv faturası keser."""
+    from app.services.luca_service import issue_luca_invoice
+
+    makbuz = db.get_or_404(Makbuz, makbuz_id)
+    try:
+        res = issue_luca_invoice(makbuz.id)
+        if res.get("success"):
+            flash(
+                f"TÜRMOB Luca faturası oluşturuldu: {res.get('invoice_no')} (ETTN: {str(res.get('ettn', ''))[:8]}…)",
+                "success",
+            )
+        else:
+            flash(f"Luca hatası: {res.get('error')}", "danger")
+    except ValueError as exc:
+        flash(str(exc), "danger")
+    if request.form.get("return_to") == "list":
+        return redirect(url_for("makbuzlar.list_makbuzlar", year=makbuz.year, month=makbuz.month))
+    return redirect(url_for("makbuzlar.detail_makbuz", party_id=makbuz.party_id, year=makbuz.year, month=makbuz.month))
+
+
+@makbuzlar_bp.route("/luca-bulk", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def issue_bulk_luca_route():
+    """Seçilen dönemdeki faturalı doktorlar için toplu Luca faturası keser."""
+    from app.services.luca_service import issue_bulk_luca_invoices
+
+    year = request.form.get("year", date.today().year, type=int)
+    month = request.form.get("month", date.today().month, type=int)
+    party_ids = request.form.getlist("party_ids", type=int) or None
+
+    summary = issue_bulk_luca_invoices(year=year, month=month, party_ids=party_ids)
+    sent_count = summary.get("sent_count", 0)
+    errors = summary.get("errors", [])
+    if sent_count == 0 and not errors:
+        flash("Seçilen dönemde Luca faturası kesilecek (KDV'li / Faturalı) doktor bulunamadı.", "warning")
+    elif not errors:
+        flash(
+            f"TÜRMOB Luca: {sent_count} resmi fatura başarıyla oluşturuldu.",
+            "success",
+        )
+    else:
+        flash(
+            f"TÜRMOB Luca: {sent_count} başarılı, {len(errors)} hatalı ({'; '.join(errors[:2])}).",
+            "warning",
+        )
+    return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
+
+
+@makbuzlar_bp.route("/luca-export.xlsx")
+@login_required
+@permissions_required("billing.view")
+def export_luca_xlsx_route():
+    """TÜRMOB Luca portalına toplu fatura aktarımına uygun Excel (.xlsx) indirir."""
+    from flask import send_file
+    from app.services.luca_service import export_luca_invoices_xlsx
+
+    year = request.args.get("year", date.today().year, type=int)
+    month = request.args.get("month", date.today().month, type=int)
+    xlsx_buf = export_luca_invoices_xlsx(year=year, month=month)
+    filename = f"luca_faturalar_{year}_{month:02d}.xlsx"
+    return send_file(
+        xlsx_buf,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@makbuzlar_bp.route("/dispatch-period", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def dispatch_period_summaries():
+    """Gözden Geçir & Gönder Merkezi: Dönemdeki doktor özetlerini oluşturur ve tercih edilen kanaldan (WhatsApp / E-posta) gönderir."""
+    from app.services.email_service import send_makbuz_email
+    from app.services.luca_service import issue_luca_invoice
+    from app.services.makbuz_send_queue import MakbuzSendQueue
+    from app.services.makbuz_service import generate_makbuz
+
+    year = request.form.get("year", date.today().year, type=int)
+    month = request.form.get("month", date.today().month, type=int)
+    selected_ids = request.form.getlist("party_ids", type=int)
+    include_luca = request.form.get("include_luca") in ("1", "true", "on")
+
+    stmt = (
+        db.select(WorkOrder.party_id)
+        .where(
+            extract("year", WorkOrder.work_date) == year,
+            extract("month", WorkOrder.work_date) == month,
+        )
+        .distinct()
+    )
+    if selected_ids:
+        stmt = stmt.where(WorkOrder.party_id.in_(selected_ids))
+    party_ids = list(db.session.execute(stmt).scalars().all())
+
+    if not party_ids:
+        flash("Seçilen dönemde gönderilecek iş emri bulunan doktor yok.", "warning")
+        return redirect(url_for("makbuzlar.list_makbuzlar", year=year, month=month))
+
+    whatsapp_makbuz_ids: list[int] = []
+    email_sent = 0
+    luca_sent = 0
+
+    for pid in party_ids:
+        party = db.session.get(Party, pid)
+        if not party:
+            continue
+        makbuz = db.session.execute(
+            db.select(Makbuz).where(Makbuz.party_id == pid, Makbuz.year == year, Makbuz.month == month)
+        ).scalar_one_or_none()
+        if not makbuz:
+            try:
+                vat_rate = VAT_RATE if party.applies_kdv else Decimal("0.00")
+                makbuz = generate_makbuz(pid, year, month, vat_applied=party.applies_kdv, vat_rate=vat_rate)
+                db.session.commit()
+            except ValueError:
+                db.session.rollback()
+                continue
+
+        channel = (party.notification_channel or "whatsapp").lower()
+        if channel in ("email", "both") and party.email:
+            ok, _ = send_makbuz_email(makbuz.id)
+            if ok:
+                email_sent += 1
+        if channel in ("whatsapp", "both") and party.phone:
+            whatsapp_makbuz_ids.append(makbuz.id)
+
+        if include_luca and (party.applies_kdv or makbuz.vat_applied) and makbuz.luca_status != "sent":
+            try:
+                res = issue_luca_invoice(makbuz.id)
+                if res.get("success"):
+                    luca_sent += 1
+            except ValueError:
+                pass
+
+    started_wa = False
+    if whatsapp_makbuz_ids:
+        started_wa, _ = MakbuzSendQueue.start_batch(whatsapp_makbuz_ids)
+
+    parts = [f"{len(party_ids)} doktor özeti hazırlandı"]
+    if started_wa:
+        parts.append(f"{len(whatsapp_makbuz_ids)} WhatsApp gönderimi kuyruğa alındı")
+    if email_sent:
+        parts.append(f"{email_sent} e-posta gönderildi")
+    if luca_sent:
+        parts.append(f"{luca_sent} Luca faturası kesildi")
+
+    flash(" · ".join(parts) + ".", "success")
+    return redirect(
+        url_for(
+            "makbuzlar.list_makbuzlar",
+            year=year,
+            month=month,
+            sending=1 if started_wa else None,
+        )
     )

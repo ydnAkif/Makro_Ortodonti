@@ -17,7 +17,7 @@ Endpoints:
 from datetime import date
 from decimal import Decimal
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 from app.authz import api_permissions_required
 from app.extensions import db
@@ -29,7 +29,7 @@ from app.models.models import (
     WorkOrder,
 )
 from app.services.exchange_service import get_latest_rate
-from app.services.search_service import tr_order
+from app.services.search_service import tr_contains, tr_order
 
 api_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
@@ -71,6 +71,7 @@ def _serialize_work_order(wo: WorkOrder) -> dict:
         "apparatus_price": _json_safe(wo.apparatus_price),
         "extra_price": _json_safe(wo.extra_price),
         "total_price": _json_safe(wo.total_price),
+        "is_remake": getattr(wo, "is_remake", False),
         "notes": wo.notes,
     }
 
@@ -105,23 +106,88 @@ def _serialize_treatment(t: Treatment) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Parties
+# Parties & Global Search
 # ---------------------------------------------------------------------------
 
 
 @api_bp.route("/parties")
 @api_permissions_required("clinical.view")
 def list_parties():
-    q = (
-        db.select(Party)
-        .where(
-            Party.party_type == PartyType.DENTIST,
-            Party.is_active.is_(True),
-        )
-        .order_by(tr_order(Party.name))
+    search = request.args.get("q", "").strip()
+    q = db.select(Party).where(
+        Party.party_type == PartyType.DENTIST,
+        Party.is_active.is_(True),
     )
+    if search:
+        q = q.where(db.or_(tr_contains(Party.name, search), Party.phone.contains(search)))
+    q = q.order_by(tr_order(Party.name))
     parties = db.session.execute(q).scalars().all()
     return jsonify([_serialize_party(p) for p in parties])
+
+
+@api_bp.route("/search")
+@api_permissions_required("clinical.view")
+def global_search():
+    """Cmd+K hızlı arama paleti için doktor, hasta ve iş emri araması."""
+    search = request.args.get("q", "").strip()
+    if not search:
+        return jsonify({"items": []})
+
+    parties = (
+        db.session.execute(
+            db.select(Party)
+            .where(
+                Party.party_type == PartyType.DENTIST,
+                Party.is_active.is_(True),
+                db.or_(tr_contains(Party.name, search), Party.phone.contains(search)),
+            )
+            .order_by(tr_order(Party.name))
+            .limit(6)
+        )
+        .scalars()
+        .all()
+    )
+
+    work_orders = (
+        db.session.execute(
+            db.select(WorkOrder)
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                db.or_(
+                    tr_contains(WorkOrder.patient_name, search),
+                    tr_contains(WorkOrder.apparatus_type, search),
+                )
+            )
+            .order_by(WorkOrder.work_date.desc())
+            .limit(6)
+        )
+        .scalars()
+        .all()
+    )
+
+    items = []
+    for p in parties:
+        items.append(
+            {
+                "id": p.id,
+                "type": "Doktor",
+                "name": p.display_name,
+                "subtitle": p.phone or "",
+                "url": f"/parties/{p.id}",
+            }
+        )
+    for wo in work_orders:
+        doc_name = wo.party.display_name if wo.party else ""
+        items.append(
+            {
+                "id": wo.id,
+                "type": "İş Emri",
+                "name": f"{wo.patient_name or 'İsimsiz Hasta'} — {doc_name}",
+                "subtitle": wo.work_date.strftime("%d.%m.%Y"),
+                "url": f"/parties/{wo.party_id}/work-orders/{wo.id}/edit",
+            }
+        )
+    return jsonify({"items": items})
 
 
 @api_bp.route("/parties/<int:party_id>")
@@ -348,5 +414,62 @@ def dashboard_summary():
             "monthly_work_orders": monthly_wo_count,
             "monthly_total_try": _json_safe(monthly_total_try),
             "eur_to_try": _json_safe(get_latest_rate() or Decimal("0")),
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Background PDF Queue Endpoints
+# ---------------------------------------------------------------------------
+
+
+def _generate_makbuz_pdf_for_job(makbuz_id: int) -> bytes:
+    from app.services.makbuz_pdf_service import generate_makbuz_pdf
+    from app.services.makbuz_service import get_work_orders_for_period
+
+    makbuz = db.session.get(Makbuz, makbuz_id)
+    if not makbuz:
+        raise ValueError("Makbuz bulunamadı")
+    work_orders = get_work_orders_for_period(makbuz.party_id, makbuz.year, makbuz.month)
+    return generate_makbuz_pdf(makbuz, work_orders)
+
+
+@api_bp.route("/makbuzlar/<int:makbuz_id>/pdf-job", methods=["POST"])
+@api_permissions_required("billing.view")
+def enqueue_makbuz_pdf(makbuz_id: int):
+    """Arka plan PDF kuyruğuna (PdfQueue) makbuz PDF üretim işi gönder."""
+    from app.services.pdf_queue import PdfQueue
+
+    m = db.session.get(Makbuz, makbuz_id)
+    if not m:
+        return jsonify({"error": "Makbuz bulunamadı"}), 404
+
+    job_id = PdfQueue.submit(_generate_makbuz_pdf_for_job, makbuz_id)
+    return jsonify({"job_id": job_id, "status": "pending"}), 202
+
+
+@api_bp.route("/pdf-jobs/<string:job_id>")
+@api_permissions_required("billing.view")
+def get_pdf_job_status(job_id: str):
+    """Arka plan PDF işinin durumunu sorgula veya tamamlandıysa (?download=1) indir."""
+    from app.services.pdf_queue import PdfQueue
+
+    job = PdfQueue.get_result(job_id)
+    if job is None:
+        return jsonify({"error": "PDF işi bulunamadı"}), 404
+
+    if request.args.get("download") == "1" and job.status == "completed" and job.result:
+        return Response(
+            job.result,
+            mimetype="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="pdf-{job_id}.pdf"'},
+        )
+
+    return jsonify(
+        {
+            "job_id": job.job_id,
+            "status": job.status,
+            "error": job.error,
+            "ready": job.status == "completed" and job.result is not None,
         }
     )

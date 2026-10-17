@@ -3,7 +3,7 @@ from flask_login import login_required, current_user
 from datetime import date
 
 from app.extensions import db
-from app.models.models import Settings, ExchangeRate
+from app.models.models import Settings, ExchangeRate, User
 from app.authz import permissions_required
 
 settings_bp = Blueprint("settings", __name__)
@@ -21,18 +21,22 @@ def index():
     )
 
     smtp_password_configured = bool(settings_dict.get("smtp_password"))
+    luca_password_configured = bool(settings_dict.get("luca_password"))
 
     from app.services.backup_service import list_backups
 
     backups = list_backups()
+    users = db.session.execute(db.select(User).order_by(User.id.asc())).scalars().all()
 
     return render_template(
         "settings/index.html",
         settings=settings_dict,
         smtp_password_configured=smtp_password_configured,
+        luca_password_configured=luca_password_configured,
         exchange_rates=exchange_rates,
         today=date.today(),
         backups=backups,
+        users=users,
         api_token_configured=bool(current_user.api_token_hash),
     )
 
@@ -84,6 +88,14 @@ def update_settings():
         "smtp_port",
         "smtp_username",
         "smtp_password",
+        "luca_enabled",
+        "luca_environment",
+        "luca_vkn",
+        "luca_username",
+        "luca_password",
+        "luca_sender_alias",
+        "whatsapp_auto_send_makbuz",
+        "auto_monthly_dispatch",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]
@@ -94,7 +106,7 @@ def update_settings():
     for key in submitted_keys:
         value = request.form.get(key, "").strip()
 
-        if key == "smtp_password":
+        if key in ("smtp_password", "luca_password"):
             if not value:
                 continue
             if value.startswith("gAAAAA"):
@@ -274,3 +286,109 @@ def fetch_exchange_rate():
     except Exception as e:
         flash(f"Kur çekilirken hata oluştu: {str(e)}", "danger")
     return redirect(url_for("settings.index"))
+
+
+@settings_bp.route("/backup/restore/<filename>", methods=["POST"])
+@login_required
+@permissions_required("settings.manage")
+def restore_backup_route(filename):
+    from app.services.backup_service import get_backup_path, restore_backup
+
+    path = get_backup_path(filename)
+    if not path:
+        flash("Yedek dosyası bulunamadı.", "danger")
+        return redirect(url_for("settings.index") + "#backup")
+    try:
+        restore_backup(path)
+        flash(f"Yedek başarıyla geri yüklendi: {filename}", "success")
+    except Exception as exc:
+        flash(f"Yedek geri yüklenemedi: {exc}", "danger")
+    return redirect(url_for("settings.index") + "#backup")
+
+
+@settings_bp.route("/change-password", methods=["POST"])
+@login_required
+def change_password():
+    import bcrypt
+
+    current_pw = request.form.get("current_password", "")
+    new_pw = request.form.get("new_password", "")
+    confirm_pw = request.form.get("confirm_password", "")
+
+    if not current_pw or not new_pw:
+        flash("Mevcut şifre ve yeni şifre alanları zorunludur.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    if not bcrypt.checkpw(current_pw.encode("utf-8"), current_user.password_hash.encode("utf-8")):
+        flash("Mevcut şifreniz hatalı.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    if len(new_pw) < 8:
+        flash("Yeni şifre en az 8 karakter olmalıdır.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    if new_pw != confirm_pw:
+        flash("Yeni şifre ve tekrarı eşleşmiyor.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    current_user.password_hash = bcrypt.hashpw(new_pw.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    db.session.commit()
+    flash("Şifreniz başarıyla güncellendi.", "success")
+    return redirect(url_for("settings.index") + "#users")
+
+
+@settings_bp.route("/users/add", methods=["POST"])
+@login_required
+@permissions_required("settings.manage")
+def add_user():
+    import bcrypt
+
+    username = request.form.get("username", "").strip()
+    full_name = request.form.get("full_name", "").strip() or username
+    role = request.form.get("role", "staff").strip().lower()
+    password = request.form.get("password", "")
+
+    if not username or not password:
+        flash("Kullanıcı adı ve şifre zorunludur.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    if role not in ("admin", "staff"):
+        role = "staff"
+
+    if len(password) < 8:
+        flash("Şifre en az 8 karakter olmalıdır.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    existing = db.session.execute(db.select(User).where(User.username == username)).scalar_one_or_none()
+    if existing:
+        flash(f"'{username}' kullanıcı adı zaten kayıtlı.", "danger")
+        return redirect(url_for("settings.index") + "#users")
+
+    pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    user = User(
+        username=username,
+        full_name=full_name,
+        password_hash=pw_hash,
+        role=role,
+        is_active=True,
+    )
+    db.session.add(user)
+    db.session.commit()
+    flash(f"'{username}' ({role}) kullanıcısı oluşturuldu.", "success")
+    return redirect(url_for("settings.index") + "#users")
+
+
+@settings_bp.route("/users/<int:user_id>/toggle-active", methods=["POST"])
+@login_required
+@permissions_required("settings.manage")
+def toggle_user_active(user_id: int):
+    user = db.get_or_404(User, user_id)
+    if user.id == current_user.id:
+        flash("Kendi hesabınızı pasife alamazsınız.", "warning")
+        return redirect(url_for("settings.index") + "#users")
+
+    user.is_active = not user.is_active
+    db.session.commit()
+    durum = "aktifleştirildi" if user.is_active else "pasife alındı"
+    flash(f"'{user.username}' hesabı {durum}.", "success")
+    return redirect(url_for("settings.index") + "#users")

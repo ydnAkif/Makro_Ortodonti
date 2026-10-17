@@ -29,11 +29,12 @@
           >
             <i class="bi bi-pencil"></i>
           </a>
+          {% if party.is_active %}
           <form
             method="POST"
             action="{{ url_for('parties.delete_party', party_id=party.id) }}"
             class="d-inline"
-            data-confirm="Bu diş hekimini silmek istediğinize emin misiniz?"
+            data-confirm="Bu diş hekimini pasife almak istediğinize emin misiniz?"
           >
             <button
               type="submit"
@@ -43,11 +44,28 @@
               <i class="bi bi-trash"></i>
             </button>
           </form>
+          {% else %}
+          <form
+            method="POST"
+            action="{{ url_for('parties.activate_party', party_id=party.id) }}"
+            class="d-inline"
+          >
+            <button
+              type="submit"
+              class="btn btn-sm btn-outline-success"
+              aria-label="Diş hekimini yeniden aktifleştir"
+              title="Yeniden Aktifleştir"
+            >
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifleştir
+            </button>
+          </form>
+          {% endif %}
         </div>
       </div>
       <div class="card-body">
         <h5 class="fw-bold mb-1">{{ party.display_name }}</h5>
         <span class="badge badge-soft-aqua mb-2">Diş Hekimi</span>
+        {% if not party.is_active %}<span class="badge bg-secondary ms-1 mb-2">Pasif (Arşiv)</span>{% endif %}
         {% if party.applies_kdv %}<span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1 mb-2"><i class="bi bi-percent me-1"></i>Aylık özetlerde KDV uygulanır</span>{% endif %}
         <hr class="my-2" />
         {% if party.phone %}
@@ -66,13 +84,49 @@
         </p>
         {% endif %} {% if party.tax_id %}
         <p class="text-muted mb-2 small">
-          <i class="bi bi-card-text me-1"></i> {{ party.tax_id }}
+          <i class="bi bi-card-text me-1"></i> {{ party.tax_id }}{% if party.tax_office %} · {{ party.tax_office }}{% endif %}
+        </p>
+        {% endif %} {% if party.billing_title %}
+        <p class="text-muted mb-2 small">
+          <i class="bi bi-building me-1"></i> {{ party.billing_title }}
         </p>
         {% endif %} {% if party.notes %}
         <hr class="my-2" />
         <p class="text-muted small mb-0">
           <i class="bi bi-journal-text me-1"></i> {{ party.notes }}
         </p>
+        {% endif %}
+        {% if current_user.is_authenticated and current_user.role == 'admin' %}
+        <hr class="my-2" />
+        <div class="mb-2">
+          <small class="fw-bold d-block mb-1"><i class="bi bi-person-badge me-1"></i>Hekim Self-Servis Portalı Girişi</small>
+          <form method="POST" action="{{ url_for('parties.manage_portal_account', party_id=party.id) }}" class="row g-1">
+            <div class="col-5">
+              <input type="text" name="portal_username" class="form-control form-control-sm" placeholder="Kullanıcı adı" value="{{ portal_user.username if portal_user is defined and portal_user else '' }}" required>
+            </div>
+            <div class="col-5">
+              <input type="password" name="portal_password" class="form-control form-control-sm" placeholder="Şifre (min 8)" minlength="8" required>
+            </div>
+            <div class="col-2 d-grid">
+              <button type="submit" class="btn btn-sm btn-outline-primary" title="Portal Hesabını Kaydet"><i class="bi bi-check2"></i></button>
+            </div>
+          </form>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="{{ url_for('portal.index', party_id=party.id) }}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Portal Önizle
+          </a>
+          <a href="{{ url_for('privacy.export_party', party_id=party.id) }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-download me-1"></i>KVKK Veri İndir (JSON)
+          </a>
+          {% if party.name != 'SILINDI' %}
+          <form method="POST" action="{{ url_for('privacy.anonymize_party', party_id=party.id) }}" class="d-inline" data-confirm="KVKK kapsamında bu hekimin kişisel verilerini kalıcı olarak anonimleştirmek istediğinize emin misiniz?">
+            <button type="submit" class="btn btn-sm btn-outline-warning">
+              <i class="bi bi-shield-slash me-1"></i>KVKK Anonimleştir
+            </button>
+          </form>
+          {% endif %}
+        </div>
         {% endif %}
       </div>
     </div>

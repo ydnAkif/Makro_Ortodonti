@@ -30,6 +30,55 @@
         </div>
     </details>
 
+    <details class="disclosure-panel" id="luca-integration">
+        <summary><span><i class="bi bi-receipt-cutoff" aria-hidden="true"></i><strong>TÜRMOB Luca e-Entegratör & Ayın 1'i Otomasyonu</strong><small>{% if settings.get('luca_enabled') == 'true' %}Luca Web Servis aktif ({{ settings.get('luca_environment', 'sandbox')|upper }}){% else %}Luca simülasyon/Excel modunda{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <form method="POST" action="{{ url_for('settings.update_settings') }}">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Ayın 1'i Otomatik Gönderim Modu</label>
+                        <select class="form-select" name="whatsapp_auto_send_makbuz">
+                            <option value="false" {% if settings.get('whatsapp_auto_send_makbuz', 'false') != 'true' %}selected{% endif %}>Gözden Geçir & Gönder (Taslak hazırlar, siz onaylayınca gönderir)</option>
+                            <option value="true" {% if settings.get('whatsapp_auto_send_makbuz') == 'true' %}selected{% endif %}>Tam Otomatik Gönder (Her ayın 1'inde 09:30'da otomatik gönderir)</option>
+                        </select>
+                        <div class="form-text">Her iki modda da <strong>Ay Sonu & Fatura Merkezi</strong> ekranından tek tıkla "Gözden Geçir & Tümünü Gönder" yapabilirsiniz.</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">TÜRMOB Luca Web Servis</label>
+                        <select class="form-select" name="luca_enabled">
+                            <option value="false" {% if settings.get('luca_enabled', 'false') != 'true' %}selected{% endif %}>Simülasyon / Excel Aktarım</option>
+                            <option value="true" {% if settings.get('luca_enabled') == 'true' %}selected{% endif %}>Aktif (Web Servis API)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Luca Ortamı</label>
+                        <select class="form-select" name="luca_environment">
+                            <option value="sandbox" {% if settings.get('luca_environment', 'sandbox') == 'sandbox' %}selected{% endif %}>Test (Sandbox)</option>
+                            <option value="production" {% if settings.get('luca_environment') == 'production' %}selected{% endif %}>Canlı (Production)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Luca VKN / TCKN</label>
+                        <input type="text" class="form-control" name="luca_vkn" value="{{ settings.get('luca_vkn', settings.get('tax_id', '')) }}" placeholder="Örn. 30580654720">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Luca Web Servis Kullanıcı Adı</label>
+                        <input type="text" class="form-control" name="luca_username" value="{{ settings.get('luca_username', '') }}" placeholder="TÜRMOB Luca kullanıcı adı">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Luca Web Servis Şifresi</label>
+                        <input type="password" class="form-control" name="luca_password" placeholder="{% if luca_password_configured %}Değiştirmiyorsanız boş bırakın{% else %}Luca şifresi{% endif %}">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">Gönderici Etiketi (Sender Alias - Opsiyonel)</label>
+                        <input type="text" class="form-control" name="luca_sender_alias" value="{{ settings.get('luca_sender_alias', 'urn:mail:defaultgb@luca.com.tr') }}">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Luca & Otomasyon Ayarlarını Kaydet</button>
+            </form>
+        </div>
+    </details>
+
     <details class="disclosure-panel">
         <summary><span><i class="bi bi-envelope" aria-hidden="true"></i><strong>E-posta gönderimi</strong><small>{% if smtp_password_configured %}SMTP bağlantısı yapılandırılmış{% else %}SMTP bağlantısı eksik{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="disclosure-content">
@@ -85,7 +134,7 @@
                         <tr>
                             <th>Tarih / Saat</th>
                             <th class="text-end">Boyut</th>
-                            <th class="text-end">İndir</th>
+                            <th class="text-end">İşlem</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -94,9 +143,16 @@
                             <td>{{ b.label }}</td>
                             <td class="text-end text-muted">{{ b.size_kb }} KB</td>
                             <td class="text-end">
-                                <a href="{{ url_for('settings.download_backup', filename=b.filename) }}" class="btn btn-sm btn-outline-secondary">
-                                    <i class="bi bi-download" aria-hidden="true"></i>
-                                </a>
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{{ url_for('settings.download_backup', filename=b.filename) }}" class="btn btn-sm btn-outline-secondary" title="İndir">
+                                        <i class="bi bi-download" aria-hidden="true"></i>
+                                    </a>
+                                    <form method="POST" action="{{ url_for('settings.restore_backup_route', filename=b.filename) }}" class="d-inline" data-confirm="Bu yedek ({{ b.label }}) geri yüklenecek ve mevcut veritabanının üzerine yazılacak. Devam edilsin mi?">
+                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Bu Yedeği Geri Yükle">
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}
@@ -108,6 +164,98 @@
             {% endif %}
         </div>
     </details>
+
+    <details class="disclosure-panel" id="users">
+        <summary><span><i class="bi bi-people" aria-hidden="true"></i><strong>Kullanıcılar ve Şifre Yönetimi</strong><small>{{ users|length if users is defined else 1 }} kayıtlı kullanıcı · Denetim kayıtları</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <h6 class="fw-bold mb-2">Şifremi Değiştir ({{ current_user.username }})</h6>
+                    <form method="POST" action="{{ url_for('settings.change_password') }}">
+                        <div class="mb-2">
+                            <label class="form-label small">Mevcut şifre</label>
+                            <input type="password" class="form-control form-control-sm" name="current_password" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Yeni şifre (en az 8 karakter)</label>
+                            <input type="password" class="form-control form-control-sm" name="new_password" minlength="8" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Yeni şifre (tekrar)</label>
+                            <input type="password" class="form-control form-control-sm" name="confirm_password" minlength="8" required>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary">Şifreyi Güncelle</button>
+                    </form>
+                </div>
+                <div class="col-md-7">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Yeni Personel / Yönetici Ekle</h6>
+                        <a href="{{ url_for('privacy.audit_index') }}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-shield-check me-1"></i>Denetim Kayıtları (Audit Log)
+                        </a>
+                    </div>
+                    <form method="POST" action="{{ url_for('settings.add_user') }}" class="row g-2 mb-3">
+                        <div class="col-sm-4">
+                            <input type="text" class="form-control form-control-sm" name="username" placeholder="Kullanıcı adı" required>
+                        </div>
+                        <div class="col-sm-3">
+                            <select class="form-select form-select-sm" name="role">
+                                <option value="staff">Personel (staff)</option>
+                                <option value="admin">Yönetici (admin)</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-3">
+                            <input type="password" class="form-control form-control-sm" name="password" placeholder="Şifre (min 8)" minlength="8" required>
+                        </div>
+                        <div class="col-sm-2 d-grid">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Ekle</button>
+                        </div>
+                    </form>
+                    {% if users is defined and users %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Kullanıcı</th>
+                                    <th>Rol</th>
+                                    <th>Durum</th>
+                                    <th class="text-end">İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for u in users %}
+                                <tr>
+                                    <td class="fw-semibold">{{ u.username }}</td>
+                                    <td><span class="badge {% if u.role == 'admin' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ u.role }}</span></td>
+                                    <td>
+                                        {% if u.is_active %}
+                                        <span class="badge bg-success-subtle text-success">Aktif</span>
+                                        {% else %}
+                                        <span class="badge bg-danger-subtle text-danger">Pasif</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if u.id != current_user.id %}
+                                        <form method="POST" action="{{ url_for('settings.toggle_user_active', user_id=u.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                                                {{ 'Pasife Al' if u.is_active else 'Aktifleştir' }}
+                                            </button>
+                                        </form>
+                                        {% else %}
+                                        <span class="text-muted small">Siz</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </details>
+
     <details class="disclosure-panel" id="api-access">
         <summary><span><i class="bi bi-key" aria-hidden="true"></i><strong>API Erişimi</strong><small>{% if api_token_configured %}Token tanımlı{% else %}Token yok{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="disclosure-content">

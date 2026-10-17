@@ -3,143 +3,47 @@
 
 {% block content %}
 <header class="workspace-header">
-    <div><h1>Hesap Özeti</h1><p>Doktorların aylık iş ve cari bakiye özetlerini takip edin, WhatsApp'tan bilgilendirin.</p></div>
-    <div class="workspace-actions">
-        <a href="{{ url_for('makbuzlar.export_makbuzlar_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, status_filter=status_filter) }}" class="btn btn-outline-secondary btn-sm me-1" target="_blank">
+    <div><h1>Ay Sonu & Fatura Merkezi (Hesap Özeti)</h1><p>Doktorların aylık iş ve cari bakiye özetlerini gözden geçirin, WhatsApp/E-posta ile gönderin ve TÜRMOB Luca e-Faturalarını kesin.</p></div>
+    <div class="workspace-actions d-flex flex-wrap gap-1">
+        <a href="{{ url_for('makbuzlar.export_luca_xlsx_route', year=year, month=month) }}" class="btn btn-outline-primary btn-sm" title="TÜRMOB Luca Portalına toplu fatura yükleme şablonu">
+            <i class="bi bi-cloud-arrow-down me-1" aria-hidden="true"></i>Luca Fatura Excel
+        </a>
+        <a href="{{ url_for('makbuzlar.export_makbuzlar_excel', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, status_filter=status_filter) }}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel İndir
+        </a>
+        <a href="{{ url_for('makbuzlar.export_makbuzlar_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, status_filter=status_filter) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Özet Listesi PDF
         </a>
+        <form method="POST" action="{{ url_for('makbuzlar.issue_bulk_luca_route') }}" class="d-inline" data-confirm="Bu dönemdeki KDV'li (Faturalı) doktorlar için TÜRMOB Luca resmi faturası kesilsin mi?">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <button type="submit" class="btn btn-warning btn-sm">
+                <i class="bi bi-receipt-cutoff me-1" aria-hidden="true"></i>Faturalı Doktorlara Luca Faturası Kes
+            </button>
+        </form>
+        <form method="POST" action="{{ url_for('makbuzlar.dispatch_period_summaries') }}" class="d-inline" data-confirm="Dönemdeki tüm doktorların hesap özetleri oluşturulup tercih ettikleri kanaldan (WhatsApp / E-posta) gönderilsin mi?">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-send-check me-1" aria-hidden="true"></i>Gözden Geçir & Tümünü Gönder
+            </button>
+        </form>
     </div>
 </header>
 
 <style>
-/* Premium Modern Smart Table & Dashboard Styles */
-.work-panel {
-    border-radius: 16px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03) !important;
-    border: 1px solid #e2e8f0 !important;
-    background: #ffffff !important;
-}
-
-.work-panel__header {
-    background: #ffffff !important;
-    border-bottom: 1px solid #f1f5f9 !important;
-    padding: 1.25rem 1.5rem !important;
-}
-
-.work-panel__header h2 {
-    font-weight: 700 !important;
-    color: #0f172a !important;
-    font-size: 1.1rem !important;
-    letter-spacing: -0.01em !important;
-}
-
-.summary-line {
-    border-radius: 16px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02) !important;
-    border: 1px solid #e2e8f0 !important;
-    background: #ffffff !important;
-    overflow: hidden;
-}
-
-.summary-line > div {
-    padding: 1rem 1.25rem !important;
-    border-right: 1px solid #f1f5f9 !important;
-}
-
-.summary-line > div:last-child {
-    border-right: none !important;
-}
-
-.summary-line span {
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    color: #64748b !important;
+.makbuz-table thead th {
+    font-size: 0.68rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
+    padding: 0.65rem 0.35rem;
+    white-space: nowrap;
 }
-
-.summary-line strong {
-    font-size: 1.25rem !important;
-    font-weight: 700 !important;
-    color: #0f172a !important;
-    display: block;
-    margin-top: 0.25rem;
-}
-
-.table thead th {
-    background-color: #f8fafc !important;
-    color: #475569 !important;
-    font-size: 0.65rem !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.02em !important;
-    padding: 0.65rem 0.35rem !important;
-    border-bottom: 1px solid #e2e8f0 !important;
-    white-space: nowrap !important;
-}
-
-.table tbody td {
-    padding: 0.75rem 0.35rem !important;
-    border-bottom: 1px solid #f1f5f9 !important;
-    font-size: 0.8rem !important;
-}
-
-.table tbody tr {
-    transition: background-color 0.15s ease !important;
-}
-
-.table tbody tr:hover {
-    background-color: #f8fafc !important;
-}
-
-.table tfoot td {
-    background-color: #f8fafc !important;
-    padding: 0.75rem 0.35rem !important;
-    border-top: 2px solid #e2e8f0 !important;
-    font-size: 0.8rem !important;
-}
-
-.badge-tint-info {
-    background-color: #f1f5f9 !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
-    font-weight: 600 !important;
-    padding: 0.25rem 0.45rem !important;
-    border-radius: 6px !important;
-    font-size: 0.75rem !important;
-}
-
-.badge-kdv {
-    background-color: #eff6ff !important;
-    color: #1d4ed8 !important;
-    border: 1px solid #bfdbfe !important;
-    font-weight: 600 !important;
-    padding: 0.2rem 0.45rem !important;
-    border-radius: 6px !important;
-    font-size: 0.75rem !important;
-}
-
-.btn-whatsapp-bulk {
-    background-color: #10b981 !important;
-    border-color: #10b981 !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
-    border-radius: 10px !important;
-    padding: 0.5rem 1rem !important;
-    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25) !important;
-    transition: all 0.2s ease !important;
-}
-
-.btn-whatsapp-bulk:hover:not(:disabled) {
-    background-color: #059669 !important;
-    border-color: #059669 !important;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35) !important;
-}
-
-.btn-whatsapp-bulk:disabled {
-    opacity: 0.5 !important;
-    box-shadow: none !important;
+.makbuz-table tbody td,
+.makbuz-table tfoot td {
+    padding: 0.75rem 0.35rem;
+    font-size: 0.8rem;
 }
 </style>
 
@@ -220,7 +124,7 @@
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0 makbuz-table">
                     <thead>
                         <tr>
                             <th class="col-w-checkbox text-center" style="width: 30px;">
@@ -249,6 +153,12 @@
                                 <div class="d-flex align-items-center">
                                     <div>
                                         <a href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) }}" class="fw-bold text-decoration-none text-dark text-nowrap">{{ d.party.name if d.party else '-' }}</a>
+                                        {% if d.party and d.party.applies_kdv %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:0.65rem;" title="TÜRMOB Luca Resmi Fatura Mükellefi">Faturalı</span>
+                                        {% endif %}
+                                        {% if m and m.luca_invoice_no %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size:0.65rem;" title="Luca Fatura No: {{ m.luca_invoice_no }}"><i class="bi bi-check2-all"></i> {{ m.luca_invoice_no }}</span>
+                                        {% endif %}
                                         {% if d.party and d.party.phone %}<br><small class="text-muted text-nowrap"><i class="bi bi-telephone me-1"></i>{{ d.party.phone|phone_display }}</small>{% endif %}
                                         {% if d.carried_over_balance > 0 %}<br><small class="text-muted text-nowrap" style="font-size:0.75rem;"><i class="bi bi-clock-history me-1"></i>Devreden borç: ₺{{ "{:,.2f}".format(d.carried_over_balance) }}</small>{% endif %}
                                     </div>
@@ -318,6 +228,21 @@
                 </table>
             </div>
         </div>
+        {% if total_pages is defined and total_pages > 1 %}
+        <div class="card-footer d-flex justify-content-between align-items-center py-2 px-3">
+            <small class="text-muted">Sayfa {{ page }} / {{ total_pages }} (Toplam {{ total_doctors }} doktor)</small>
+            <nav aria-label="Sayfalama">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ page_url(page - 1) if page > 1 else '#' }}">Önceki</a>
+                    </li>
+                    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ page_url(page + 1) if page < total_pages else '#' }}">Sonraki</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
     </div>
 </form>
 

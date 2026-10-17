@@ -39,22 +39,41 @@
                             <label for="address" class="form-label">Adres</label>
                             <textarea class="form-control" id="address" name="address" rows="2" autocomplete="street-address">{{ party.address|default('', true) }}</textarea>
                         </div>
-                        <div class="col-md-6">
-                            <label for="tax_id" class="form-label">Vergi No</label>
-                            <input type="text" class="form-control" id="tax_id" name="tax_id" value="{{ party.tax_id|default('', true) }}" inputmode="numeric">
+                        <div class="col-md-4">
+                            <label for="tax_id" class="form-label">Vergi No / TCKN</label>
+                            <input type="text" class="form-control" id="tax_id" name="tax_id" value="{{ party.tax_id|default('', true) }}" inputmode="numeric" placeholder="10 veya 11 haneli">
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <label for="tax_office" class="form-label">Vergi Dairesi</label>
+                            <input type="text" class="form-control" id="tax_office" name="tax_office" value="{{ party.tax_office|default('', true) }}" placeholder="Örn: Şişli VD">
+                        </div>
+                        <div class="col-md-4">
                             <label for="previous_balance" class="form-label">Önceden devreden borç (₺)</label>
                             <input type="number" class="form-control" id="previous_balance" name="previous_balance" value="{{ party.previous_balance|default('0.00', true) }}" step="0.01" min="0" inputmode="decimal">
                         </div>
-                        <div class="col-md-6 d-flex align-items-end">
-                            <div class="form-check form-switch mb-2 me-4">
+                        <div class="col-md-6">
+                            <label for="billing_title" class="form-label">Resmi Fatura Ünvanı <small class="text-muted">(Boşsa doktor adı kullanılır)</small></label>
+                            <input type="text" class="form-control" id="billing_title" name="billing_title" value="{{ party.billing_title|default('', true) }}" placeholder="Luca faturasında görünecek resmi ünvan">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="notification_channel" class="form-label">Aylık Hesap Özeti Gönderim Tercihi</label>
+                            {% set ch = party.notification_channel if party and party.notification_channel else 'whatsapp' %}
+                            <select class="form-select" id="notification_channel" name="notification_channel">
+                                <option value="whatsapp" {% if ch == 'whatsapp' %}selected{% endif %}>WhatsApp üzerinden PDF gönder</option>
+                                <option value="email" {% if ch == 'email' %}selected{% endif %}>E-posta üzerinden PDF gönder</option>
+                                <option value="both" {% if ch == 'both' %}selected{% endif %}>Hem WhatsApp hem E-posta gönder</option>
+                            </select>
+                        </div>
+                        <div class="col-12 d-flex align-items-center flex-wrap gap-4 pt-2">
+                            <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="is_active" name="is_active" {% if not party or party.is_active %}checked{% endif %}>
                                 <label class="form-check-label" for="is_active">Aktif kayıt</label>
                             </div>
-                            <div class="form-check form-switch mb-2">
+                            <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="applies_kdv" name="applies_kdv" {% if party and party.applies_kdv %}checked{% endif %}>
-                                <label class="form-check-label fw-bold text-primary" for="applies_kdv">Aylık özetlerde KDV uygulanır</label>
+                                <label class="form-check-label fw-bold text-primary" for="applies_kdv">
+                                    Resmi Fatura Kesilir (Luca e-Fatura / e-Arşiv · Aylık özetlerde KDV uygulanır)
+                                </label>
                             </div>
                         </div>
                     </div>

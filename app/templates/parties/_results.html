@@ -15,6 +15,7 @@
           <div>
             <h3 class="party-card-title">
               <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="text-decoration-none text-reset">{{ p.display_name }}</a>
+              {% if not p.is_active %}<span class="badge bg-secondary ms-1 small">Pasif</span>{% endif %}
             </h3>
             {% if p.phone %}
             <a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" class="party-card-phone phone-wa-link" title="WhatsApp Mesajı Gönder">
@@ -43,9 +44,17 @@
       </div>
 
       <div class="party-card-footer">
+        {% if p.is_active %}
         <a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary flex-grow-1">
           <i class="bi bi-clipboard2-plus me-1"></i>İş Emri Gir
         </a>
+        {% else %}
+        <form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}" class="flex-grow-1 d-flex">
+          <button type="submit" class="btn btn-sm btn-outline-success flex-grow-1">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifleştir
+          </button>
+        </form>
+        {% endif %}
         <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary">
           <i class="bi bi-person me-1"></i>Detay
         </a>
@@ -79,7 +88,10 @@
               <div class="d-flex align-items-center gap-3">
                 <div class="party-avatar" style="width:36px;height:36px;font-size:0.8rem;">{{ initials }}</div>
                 <div>
-                  <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="fw-bold text-decoration-none text-reset d-block">{{ p.display_name }}</a>
+                  <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="fw-bold text-decoration-none text-reset d-block">
+                    {{ p.display_name }}
+                    {% if not p.is_active %}<span class="badge bg-secondary ms-1 small">Pasif</span>{% endif %}
+                  </a>
                   {% if p.phone %}
                   <a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" class="small phone-wa-link text-decoration-none d-inline-block mt-1" title="WhatsApp Mesajı Gönder">
                     <i class="bi bi-whatsapp text-success me-1"></i>{{ p.phone|phone_display }}
@@ -105,9 +117,17 @@
             <td class="text-start small text-muted font-monospace">{{ p.tax_id or '—' }}</td>
             <td class="text-end col-w-actions">
               <div class="d-inline-flex gap-1 align-items-center justify-content-end text-nowrap">
+                {% if p.is_active %}
                 <a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary text-nowrap" title="İş Emri Gir">
                   <i class="bi bi-clipboard2-plus me-1"></i>İş Emri
                 </a>
+                {% else %}
+                <form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}" class="d-inline">
+                  <button type="submit" class="btn btn-sm btn-outline-success text-nowrap" title="Yeniden Aktifleştir">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifleştir
+                  </button>
+                </form>
+                {% endif %}
                 <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary text-nowrap" title="Detay">
                   <i class="bi bi-person me-1"></i>Detay
                 </a>

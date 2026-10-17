@@ -1,4 +1,10 @@
 <nav class="sidebar-nav" aria-label="Uygulama bölümleri">
+    {% if current_user.is_authenticated and current_user.role == 'dentist' %}
+    <div class="nav-section-label">Hekim Portalı</div>
+    <ul class="nav flex-column">
+        <li class="nav-item"><a class="nav-link {% if 'portal' in request.endpoint|default('') %}active{% endif %}" href="{{ url_for('portal.index') }}"><i class="bi bi-journal-medical" aria-hidden="true"></i><span>Hesabım & İşlerim</span></a></li>
+    </ul>
+    {% else %}
     <div class="nav-section-label">Çalışma alanı</div>
     <ul class="nav flex-column">
         <li class="nav-item"><a class="nav-link {% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}active{% endif %}" href="{{ url_for('parties.list_parties') }}" {% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i><span>Doktorlar</span></a></li>
@@ -19,4 +25,5 @@
         <li class="nav-item"><a class="nav-link {% if 'whatsapp' in request.endpoint|default('') %}active{% endif %}" href="{{ url_for('whatsapp.index') }}" {% if 'whatsapp' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span><span class="wa-status-dot wa-status-{{ whatsapp_state|default('disconnected') }}" title="WhatsApp: {{ {'connected': 'Bağlı', 'connecting': 'Bağlanıyor'}.get(whatsapp_state, 'Bağlı değil') }}" role="img" aria-label="WhatsApp durumu: {{ {'connected': 'Bağlı', 'connecting': 'Bağlanıyor'}.get(whatsapp_state, 'Bağlı değil') }}"></span></a></li>
         {% if current_user.role == 'admin' %}<li class="nav-item"><a class="nav-link {% if 'settings' in request.endpoint|default('') %}active{% endif %}" href="{{ url_for('settings.index') }}" {% if 'settings' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-sliders" aria-hidden="true"></i><span>Ayarlar</span></a></li>{% endif %}
     </ul>
+    {% endif %}
 </nav>

@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Hekim Portalı · {{ party.display_name }} - {{ clinic_name }}{% endblock %}
+
+{% block content %}
+<header class="workspace-header">
+    <div>
+        <h1>Sayın {{ party.display_name }}</h1>
+        <p>{{ clinic_name }} · Hekim İş Emirleri, Aylık Hesap Özeti ve Cari Bakiye Ekranı</p>
+    </div>
+    <div class="workspace-actions">
+        {% if makbuz %}
+        <a href="{{ url_for('portal.pdf_makbuz', makbuz_id=makbuz.id) }}" target="_blank" class="btn btn-primary btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Bu Ayın Ekstresini (PDF) İndir
+        </a>
+        {% endif %}
+    </div>
+</header>
+
+<!-- Summary Metrics -->
+<div class="summary-line summary-line--four mb-4">
+    <div>
+        <span><i class="bi bi-clipboard2-check text-primary me-1"></i>Seçili Ay İş Sayısı</span>
+        <strong>{{ work_orders|length }} iş</strong>
+    </div>
+    <div>
+        <span><i class="bi bi-cash-stack text-info me-1"></i>Seçili Ay İş Toplamı</span>
+        <strong>₺{{ "{:,.2f}".format(period_total) }}</strong>
+    </div>
+    <div>
+        <span><i class="bi bi-check2-circle text-success me-1"></i>Toplam Ödenen</span>
+        <strong class="text-success">₺{{ "{:,.2f}".format(account_summary.total_paid if account_summary else 0) }}</strong>
+    </div>
+    <div>
+        <span><i class="bi bi-exclamation-circle text-danger me-1"></i>Güncel Kalan Bakiye</span>
+        <strong class="text-danger">₺{{ "{:,.2f}".format(account_summary.outstanding_balance if account_summary else 0) }}</strong>
+    </div>
+</div>
+
+<!-- Period Filter -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body py-2">
+        <form method="GET" action="{{ url_for('portal.index') }}" class="row g-2 align-items-center">
+            {% if current_user.role != 'dentist' %}
+            <input type="hidden" name="party_id" value="{{ party.id }}">
+            {% endif %}
+            <div class="col-auto">
+                <span class="fw-semibold small text-muted"><i class="bi bi-calendar3 me-1"></i>Dönem Seçimi:</span>
+            </div>
+            <div class="col-auto">
+                <select name="month" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for m_num, m_name in months %}
+                    <option value="{{ m_num }}" {% if m_num == month %}selected{% endif %}>{{ m_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <select name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for y in range(2024, 2031) %}
+                    <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="work-panel">
+            <div class="work-panel__header">
+                <div>
+                    <h2>{{ months[month - 1][1] }} {{ year }} · Yapılan İşlemler</h2>
+                    <p>Laboratuvarımızda hastalarınız için tamamlanan aparey ve işlemler</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Hasta Adı</th>
+                            <th>Yapılan İşlem / Aparey</th>
+                            <th class="text-end">Tutar (₺)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for wo in work_orders %}
+                        <tr>
+                            <td>{{ wo.work_date.strftime('%d.%m.%Y') }}</td>
+                            <td class="fw-semibold">{{ wo.patient_name }}</td>
+                            <td>
+                                {% set items = wo.apparatus_type|fromjson %}
+                                {% if items is iterable and items is not string and items|length > 0 %}
+                                    {% for item in items %}
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ item.name if item is mapping else item }}</span>
+                                    {% endfor %}
+                                {% else %}
+                                    {{ wo.apparatus_type }}
+                                {% endif %}
+                                {% if wo.is_repair %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Tamir</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end fw-bold">₺{{ "{:,.2f}".format(wo.total_price) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-4">Bu dönemde kayıtlı iş emri bulunmuyor.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if work_orders %}
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="3" class="fw-bold">DÖNEM İŞ TOPLAMI ({{ work_orders|length }} işlem)</td>
+                            <td class="text-end fw-bold fs-6">₺{{ "{:,.2f}".format(period_total) }}</td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="work-panel mb-4">
+            <div class="work-panel__header">
+                <div>
+                    <h2>Aylık Ekstreler (PDF)</h2>
+                    <p>Geçmiş dönem hesap özetleriniz</p>
+                </div>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for m in all_makbuzlar %}
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ months[m.month - 1][1] }} {{ m.year }}</strong>
+                        <div class="small text-muted">
+                            Toplam: ₺{{ "{:,.2f}".format(m.grand_total) }}
+                            {% if m.luca_invoice_no %} · <span class="text-success">Fatura: {{ m.luca_invoice_no }}</span>{% endif %}
+                        </div>
+                    </div>
+                    <a href="{{ url_for('portal.pdf_makbuz', makbuz_id=m.id) }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>PDF
+                    </a>
+                </div>
+                {% else %}
+                <div class="p-3 text-muted small">Henüz oluşturulmuş aylık hesap özeti bulunmuyor.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

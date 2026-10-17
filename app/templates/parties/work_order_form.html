@@ -97,6 +97,14 @@
 
                     <div class="row g-3 mt-2">
                         <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="is_remake" name="is_remake" {% if work_order and work_order.is_remake %}checked{% endif %}>
+                                <label class="form-check-label fw-medium" for="is_remake">
+                                    <i class="bi bi-tools text-warning me-1"></i>Tamir / Garanti (Ücretsiz Yeniden Yapım)
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12">
                             <label for="notes" class="form-label">Notlar</label>
                             <textarea class="form-control" id="notes" name="notes" rows="2">{{ work_order.notes|default('', true) }}</textarea>
                         </div>
@@ -201,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let extraBlurTimer = null;
 
     function normalizeText(value) {
-        return (value || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return (value || '').toString().toLowerCase().replace(/i\u0307/g, 'i').replace(/\u0131/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
     function formatPrice(price, currency) {

@@ -1,10 +1,26 @@
-# Makro Ortodonti (v3.1.2) 🌟
+# Makro Ortodonti (v3.1.2 / v4.0 Mimari) 🌟
 
 [![Python Version](https://img.shields.io/badge/python-3.13%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![Flask Version](https://img.shields.io/badge/flask-3.x-green.svg)](https://flask.palletsprojects.com/)
 [![Test Suite](https://img.shields.io/badge/pytest-passing-success.svg)]()
 
-Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve aparey takiplerini, **TRY (₺)**, **EUR (€)** ve **USD ($)** çoklu para birimli fiyatlandırmayı, bilgilendirme amaçlı hesap özetlerini, devreden borç takibini, WhatsApp bildirimlerini ve klinik raporlamayı tek noktadan yöneten Flask tabanlı klinik operasyon yazılımıdır. Uygulamadaki hesap özetleri resmi fatura veya makbuz değildir; e-fatura süreçleri uygulama dışında yürütülür.
+Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve aparey takiplerini, **TRY (₺)**, **EUR (€)** ve **USD ($)** çoklu para birimli fiyatlandırmayı, bilgilendirme amaçlı hesap özetlerini, devreden borç takibini, WhatsApp/E-posta bildirimlerini, **TÜRMOB Luca e-Entegratör (`luca.com.tr`)** resmi e-Fatura/e-Arşiv entegrasyonunu ve **Hekim Self-Servis Portalını (`/portal`)** tek noktadan yöneten Flask tabanlı ortodonti laboratuvarı operasyon yazılımıdır.
+
+---
+
+## 🚀 v4.0 Hızlı İş Defteri, TÜRMOB Luca e-Entegratör & Hekim Portalı
+
+- **⚡ Hızlı İş Defteri Girişi (`/parties/work-orders/quick-add`)**: Defter/Excel hızında tek satırdan (`Tarih | Doktor | Hasta | İşlem/Aparey | TL Tutar | Tamir | Kaydet`) iş emri girişi. Katalogdaki EUR/USD bazlı ürünler güncel TCMB/ECB kuruyla otomatik **TL (`₺`)** tutarına çevrilir ve o ayın hesap özetine anında yansır.
+- **🧾 TÜRMOB Luca e-Entegratör (`luca.com.tr`) Entegrasyonu**:
+  - Doktor kartında **Resmi Fatura & KDV (`applies_kdv`)**, **Fatura Ünvanı (`billing_title`)**, **Vergi Dairesi (`tax_office`)** ve **Tercih Edilen Bildirim Kanalı (`whatsapp` / `email` / `both`)** tanımları.
+  - KDV'li/Faturalı doktorlar için UBL-TR 2.1 standardında e-Fatura / e-Arşiv faturası oluşturma (`POST /makbuzlar/<id>/luca-invoice` ve toplu `POST /makbuzlar/luca-bulk`) ve `luca_invoice_no` / `luca_ettn` takibi.
+  - Tek tıkla **Luca Fatura Excel Şablonu (`/makbuzlar/luca-export.xlsx`)** indirme.
+- **📅 Ayın 1'i Otomasyonu & "Gözden Geçir Gönder" Merkezi (`/makbuzlar/dispatch-period`)**:
+  - Hem **Tam Otomatik Gönderim** (her ayın 1'inde 09:30) hem de **Gözden Geçir & Tümünü Gönder** modu.
+  - Fatura kesilmeyen doktorlara dahi yapılan tüm işlemleri, devreden bakiyeyi ve ödemeleri içeren detaylı PDF Hesap Özeti WhatsApp veya E-posta üzerinden gönderilir.
+- **👨‍⚕️ Hekim Self-Servis Portalı (`/portal`)**:
+  - Doktorlara özel giriş hesabı (`User.role = 'dentist'`, `POST /parties/<id>/portal-account`).
+  - Doktor sisteme girdiğinde yalnızca kendi hastalarını, yapılan işlemleri, aylık PDF ekstrelerini ve kalan bakiyesini görür.
 
 ---
 
@@ -309,7 +325,9 @@ Makro_Ortodonti/
 │   └── templates/                # Jinja2 HTML şablonları & bileşenler
 ├── data/                         # SQLite veritabanı ve oturum dosyaları
 ├── migrations/                   # Alembic şema taşıma geçmişi
-├── tests/                        # Pytest test suitleri (560+ test)
+├── tests/                        # Pytest test suitleri (524 birim/entegrasyon + 7 e2e test)
 ├── run.py                        # Uygulama başlatıcı
+├── TODO.md                       # Sürüm geçmişi ve yapılacaklar listesi
+├── PROJE_ANALIZ_VE_YOL_HARITASI.md # Kapsamlı teknik analiz ve geliştirme yol haritası
 └── README.md                     # Proje dokümantasyonu
 ```

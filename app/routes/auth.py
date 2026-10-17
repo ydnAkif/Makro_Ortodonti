@@ -31,6 +31,8 @@ def login():
     - purge-old-login-logs CLI komutu veya scheduler ile eski kayıtlar temizlenir
     """
     if current_user.is_authenticated:
+        if getattr(current_user, "role", None) == User.ROLE_DENTIST:
+            return redirect(url_for("portal.index"))
         return redirect(url_for("dashboard.index"))
 
     if request.method == "POST":
@@ -84,6 +86,8 @@ def login():
         if is_success:
             next_page = request.args.get("next")
             flash("Giriş başarılı!", "success")
+            if getattr(current_user, "role", None) == User.ROLE_DENTIST:
+                return redirect(url_for("portal.index"))
             if next_page and _is_safe_redirect_url(next_page):
                 return redirect(next_page)
             return redirect(url_for("dashboard.index"))
