@@ -62,8 +62,16 @@ def _reset_whatsapp_state(tmp_path_factory, monkeypatch):
         WhatsAppService._process_lock_handle = None
 
 
+@pytest.fixture(scope="session")
+def test_password_hashes():
+    return {
+        "admin": bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode("utf-8"),
+        "staff": bcrypt.hashpw(b"staff-pass", bcrypt.gensalt()).decode("utf-8"),
+    }
+
+
 @pytest.fixture()
-def app(tmp_path):
+def app(tmp_path, test_password_hashes):
     class IsolatedTestConfig(TestConfig):
         SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'test.db'}"
         SQLALCHEMY_ENGINE_OPTIONS = {"poolclass": NullPool}
@@ -89,13 +97,10 @@ def app(tmp_path):
         for key, value in default_settings.items():
             db.session.add(Settings(key=key, value=value))
 
-        admin_hash = bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode("utf-8")
-        staff_hash = bcrypt.hashpw(b"staff-pass", bcrypt.gensalt()).decode("utf-8")
-
         db.session.add(
             User(
                 username="admin",
-                password_hash=admin_hash,
+                password_hash=test_password_hashes["admin"],
                 full_name="Admin User",
                 role=User.ROLE_ADMIN,
             )
@@ -103,7 +108,7 @@ def app(tmp_path):
         db.session.add(
             User(
                 username="staff",
-                password_hash=staff_hash,
+                password_hash=test_password_hashes["staff"],
                 full_name="Staff User",
                 role=User.ROLE_STAFF,
             )
@@ -153,7 +158,7 @@ def login(client, username: str, password: str):
 
 
 @pytest.fixture(scope="session")
-def live_server_url(tmp_path_factory):
+def live_server_url(tmp_path_factory, test_password_hashes):
     db_path = tmp_path_factory.mktemp("e2e") / "makro.db"
 
     class E2EConfig:
@@ -178,7 +183,7 @@ def live_server_url(tmp_path_factory):
                 username="admin",
                 full_name="E2E Admin",
                 role="admin",
-                password_hash=bcrypt.hashpw(b"admin-pass", bcrypt.gensalt()).decode(),
+                password_hash=test_password_hashes["admin"],
             )
         )
         db.session.add(

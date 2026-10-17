@@ -35,11 +35,11 @@ api_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
 
 def _json_safe(obj):
-    """JSON güvenli dönüştürme (Decimal, date, None)."""
+    """JSON güvenli dönüştürme; Decimal değerleri hassasiyet için metin tutar."""
     if obj is None:
         return None
     if isinstance(obj, Decimal):
-        return float(obj)
+        return format(obj, "f")
     if isinstance(obj, date):
         return obj.isoformat()
     return obj
@@ -290,7 +290,7 @@ def get_exchange_rate():
     rate = get_latest_rate()
     if rate is None:
         return jsonify({"error": "Döviz kuru bulunamadı"}), 404
-    return jsonify({"eur_to_try": float(rate)})
+    return jsonify({"eur_to_try": _json_safe(rate)})
 
 
 # ---------------------------------------------------------------------------
@@ -327,24 +327,26 @@ def dashboard_summary():
         or 0
     )
 
-    monthly_eur_total = (
+    monthly_work_order_prices = (
         db.session.execute(
-            db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0))
+            db.select(WorkOrder.total_price)
             .join(Party, WorkOrder.party_id == Party.id)
             .where(
                 WorkOrder.work_date >= month_start,
                 WorkOrder.work_date < next_month,
                 Party.is_active.is_(True),
             )
-        ).scalar()
-        or 0
+        )
+        .scalars()
+        .all()
     )
+    monthly_total_try = sum(monthly_work_order_prices, Decimal("0.00"))
 
     return jsonify(
         {
             "active_dentists": active_dentists,
             "monthly_work_orders": monthly_wo_count,
-            "monthly_total_try": float(monthly_eur_total),
-            "eur_to_try": float(get_latest_rate() or 0),
+            "monthly_total_try": _json_safe(monthly_total_try),
+            "eur_to_try": _json_safe(get_latest_rate() or Decimal("0")),
         }
     )

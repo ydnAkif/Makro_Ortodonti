@@ -12,6 +12,8 @@ Makro Ortodonti; hasta ve diş hekimi müşteri kayıtlarını, iş emri ve apar
 
 - **🗑️ Legacy EUR fatura modelleri kaldırıldı**: `Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment` ile `invoice_service.py`/`pdf_service.py` silindi; aktif akış yalnızca **WorkOrder → Makbuz → MakbuzPayment/PartyPayment**. Legacy tablolar `20261016_02` migration'ı ile düşürülür (tablo boş değilse işlem durur — sessiz veri kaybı yok). Hasta kayıtları artık `Party` modelinde `party_type = PATIENT` ile tutulur; `/patients/*` yalnızca `/parties/`'e yönlendirir.
 - **📚 Tedavi kataloğu tek kaynakta**: `ANA_ISLEMLER` / `EKSTRA_ISLEMLER` / `TREATMENT_CATALOG` artık yalnızca `app/constants.py`'da tanımlı; hem `seeds.py` hem de `20260720_02` migration'ı buradan beslenir. `Z Zemberek` fiyatı ve ekstra işlem para birimleri üretim verisiyle hizalandı; migration **idempotent ve yıkıcı olmayan** hâle getirildi — hiçbir tedavi satırı silinmez, kliniğin eklediği özel tedaviler ve mevcut satır kimlikleri korunur.
+- **💰 API para hassasiyeti**: `/api/v1/` yanıtlarındaki Decimal tabanlı tutarlar JSON string olarak, ondalık hassasiyetleri korunarak döner (ör. `"1250.40"`). İstemciler bu alanları kayan noktalı sayılara çevirmeden decimal destekli biçimde işlemelidir.
+- **⚡ Daha hızlı testler**: Test fixture'ı admin/staff bcrypt parolalarını oturum başına bir kez üretip izole test veritabanlarında tekrar kullanır. Yerel birim/entegrasyon paketi coverage ile 5:46'dan 2:08'e indi; 524 test ve %91 coverage korundu.
 
 ---
 

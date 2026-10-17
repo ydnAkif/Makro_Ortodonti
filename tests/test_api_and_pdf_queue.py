@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 
 from app.extensions import db
 from app.models.models import Party, PartyType
@@ -87,6 +89,12 @@ class TestPdfQueue:
 # ---------------------------------------------------------------------------
 
 
+def test_json_safe_preserves_decimal_precision():
+    from app.routes.api import _json_safe
+
+    assert _json_safe(Decimal("12345678901234567890.12")) == "12345678901234567890.12"
+
+
 class TestApiParties:
     def test_list_parties(self, client, app):
         login(client, "admin", "admin-pass")
@@ -166,7 +174,7 @@ class TestApiExchangeRate:
         assert res.status_code == 200
         data = res.get_json()
         assert "eur_to_try" in data
-        assert data["eur_to_try"] > 0
+        assert data["eur_to_try"] == "40.0000"
 
 
 class TestApiDashboard:
@@ -177,8 +185,8 @@ class TestApiDashboard:
         data = res.get_json()
         assert "active_dentists" in data
         assert "monthly_work_orders" in data
-        assert "monthly_total_try" in data
-        assert "eur_to_try" in data
+        assert data["monthly_total_try"] == "0.00"
+        assert data["eur_to_try"] == "40.0000"
 
 
 class TestApiBearerTokenAuth:

@@ -1,7 +1,15 @@
 # Makro Ortodonti — Yapılacaklar (TODO) ve Yol Haritası
 
-> **Sürüm**: v3.1.1
-> **Test Durumu**: Pytest birim ve entegrasyon paketiyle doğrulanır | %90+ Coverage bariyeri (560+ test) | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
+> **Sürüm**: v3.1.2
+> **Test Durumu**: 524 birim/entegrasyon testi ve 7 e2e testi geçti | %91 coverage | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
+
+---
+
+## ✅ v3.1.2 Sürümünde Tamamlananlar
+
+- [x] **API Para Hassasiyeti**: JSON API'de Decimal tutarlar kayan noktalı sayıya çevrilmek yerine tam ondalık gösterimle string olarak döndürülür. Dashboard toplamı da Decimal değerler üzerinden toplanır.
+- [x] **Test Hızı**: Admin/staff bcrypt parolaları session-scoped fixture ile bir kez üretilir; tam birim/entegrasyon koşusu yerelde 5:46'dan 2:08'e indi.
+- [x] **Doğrulama**: 524 birim/entegrasyon testi (%91 coverage), 7 e2e testi, Ruff lint/format ve mypy başarılı.
 
 ---
 
@@ -44,8 +52,6 @@
   testi Temmuz 2026'ya sabitlenmişti, ancak `/parties/` üzerindeki "Bu Ayki İş Hacmi"
   kartı yalnızca içinde bulunulan dönemi sayıyor — test yalnızca gerçek takvim Eylül
   2026 iken geçiyordu. Dönem artık `date.today()`'den türetiliyor.
-- [x] **Coverage Barajı**: `app/services/invoice_service.py` için 20 yeni test ile
-  kapsam %89,27 → **%90,45** seviyesine çıkarıldı (%90 CI barajı geçiyor).
 - [x] **Kurulum Dokümantasyonu**: `libmagic` sistem bağımlılığı ve `db upgrade`
   adımı README'ye eklendi; `.venv/` ve yerel veritabanı yedekleri `.gitignore`'a alındı.
 
