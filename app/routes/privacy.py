@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from flask import Blueprint, Response, abort, render_template, request
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from app.authz import permissions_required
@@ -12,6 +12,48 @@ from app.models.models import AuditLog, Makbuz, Party, PartyPayment, WorkOrder
 
 
 privacy_bp = Blueprint("privacy", __name__)
+
+
+def mask_identifier(value: str | None, keep_start: int = 2, keep_end: int = 2) -> str | None:
+    """TCKN / VKN gibi kimlik numaralarını yıldızlayarak maskeler (Örn: 52534527362 -> 52*******62)."""
+    if not value or not value.strip():
+        return None
+    val = value.strip()
+    if len(val) <= keep_start + keep_end:
+        return val[:1] + ("*" * max(3, len(val) - 1))
+    middle_len = len(val) - keep_start - keep_end
+    return f"{val[:keep_start]}{'*' * middle_len}{val[-keep_end:]}"
+
+
+def mask_phone(value: str | None) -> str | None:
+    """Telefon numarasını maskeler (Örn: 05554796484 -> 055******84)."""
+    return mask_identifier(value, keep_start=3, keep_end=2)
+
+
+def mask_name(value: str | None) -> str:
+    """Ad Soyad veya metin ifadelerini kelime bazında maskeler (Örn: Ahmet Yılmaz -> Ah*** Yı****)."""
+    if not value or not value.strip():
+        return "AN****"
+    words = value.strip().split()
+    masked_words = []
+    for w in words:
+        if len(w) <= 2:
+            masked_words.append(w[:1] + "**")
+        else:
+            masked_words.append(w[:2] + ("*" * max(3, len(w) - 2)))
+    return " ".join(masked_words)
+
+
+def mask_email(value: str | None) -> str | None:
+    """E-posta adresini maskeler (Örn: doktor@klinik.com -> do****@klinik.com)."""
+    if not value or not value.strip():
+        return None
+    val = value.strip()
+    if "@" not in val:
+        return mask_identifier(val, 2, 1)
+    local, domain = val.split("@", 1)
+    masked_local = (local[:2] if len(local) >= 2 else local[:1]) + "****"
+    return f"{masked_local}@{domain}"
 
 
 @privacy_bp.get("/audit")
@@ -140,17 +182,49 @@ def anonymize_party(party_id: int):
         .first()
     )
     if unpaid or party.previous_balance_outstanding > 0:
-        abort(409, "Finansal kayıtları bulunan kişi doğrudan anonimleştirilemez; saklama süresini doğrulayın.")
-    token = f"ANON-{party.id}"
-    party.name = token
-    party.phone = None
-    party.email = None
-    party.address = None
-    party.tax_id = None
+        msg = "Finansal kayıtları bulunan kişi doğrudan anonimleştirilemez; saklama süresini doğrulayın."
+        if request.is_json:
+            abort(409, msg)
+        flash(msg, "warning")
+        return redirect(url_for("parties.detail", party_id=party.id))
+
+    party.name = mask_name(party.name) if party.name else f"AN****-{party.id}"
+    party.tax_id = mask_identifier(party.tax_id, keep_start=2, keep_end=2)
+    party.phone = mask_phone(party.phone)
+    party.email = mask_email(party.email)
+    party.address = mask_name(party.address) if party.address else None
+    if getattr(party, "billing_title", None):
+        party.billing_title = mask_name(party.billing_title)
     party.notes = None
     for optional_attr in ("first_name", "last_name", "date_of_birth", "contact_person", "contact_phone"):
-        if hasattr(party, optional_attr):
-            setattr(party, optional_attr, None)
+        if hasattr(party, optional_attr) and getattr(party, optional_attr):
+            val = getattr(party, optional_attr)
+            if isinstance(val, str):
+                setattr(party, optional_attr, mask_name(val))
+            else:
+                setattr(party, optional_attr, None)
+
+    work_orders = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == party.id)).scalars().all()
+    for wo in work_orders:
+        if wo.patient_name:
+            wo.patient_name = mask_name(wo.patient_name)
+
     party.is_active = False
     db.session.commit()
-    return {"ok": True, "party_id": party.id}
+
+    if request.is_json:
+        return {
+            "ok": True,
+            "party_id": party.id,
+            "masked_name": party.name,
+            "masked_tax_id": party.tax_id,
+            "masked_phone": party.phone,
+        }
+
+    flash(
+        f"Kişisel veriler KVKK kapsamında yıldızlanarak maskelendi ({party.name}"
+        + (f" · TC/VKN: {party.tax_id}" if party.tax_id else "")
+        + ").",
+        "success",
+    )
+    return redirect(url_for("parties.detail", party_id=party.id))

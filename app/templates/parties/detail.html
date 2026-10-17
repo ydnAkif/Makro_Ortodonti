@@ -98,6 +98,7 @@
         {% endif %}
         {% if current_user.is_authenticated and current_user.role == 'admin' %}
         <hr class="my-2" />
+        {% if portal_enabled %}
         <div class="mb-2">
           <small class="fw-bold d-block mb-1"><i class="bi bi-person-badge me-1"></i>Hekim Self-Servis Portalı Girişi</small>
           <form method="POST" action="{{ url_for('parties.manage_portal_account', party_id=party.id) }}" class="row g-1">
@@ -112,17 +113,20 @@
             </div>
           </form>
         </div>
+        {% endif %}
         <div class="d-flex gap-2 flex-wrap">
+          {% if portal_enabled %}
           <a href="{{ url_for('portal.index', party_id=party.id) }}" class="btn btn-sm btn-outline-primary">
             <i class="bi bi-box-arrow-up-right me-1"></i>Portal Önizle
           </a>
+          {% endif %}
           <a href="{{ url_for('privacy.export_party', party_id=party.id) }}" class="btn btn-sm btn-outline-secondary">
             <i class="bi bi-download me-1"></i>KVKK Veri İndir (JSON)
           </a>
-          {% if party.name != 'SILINDI' %}
-          <form method="POST" action="{{ url_for('privacy.anonymize_party', party_id=party.id) }}" class="d-inline" data-confirm="KVKK kapsamında bu hekimin kişisel verilerini kalıcı olarak anonimleştirmek istediğinize emin misiniz?">
+          {% if party.name != 'SILINDI' and not ('*' in (party.name or '')) %}
+          <form method="POST" action="{{ url_for('privacy.anonymize_party', party_id=party.id) }}" class="d-inline" data-confirm="KVKK kapsamında bu hekimin kişisel verilerini (TC/VKN: 52*******62, Telefon, İsim, E-posta) yıldızlayarak (****) maskelemek istediğinize emin misiniz?">
             <button type="submit" class="btn btn-sm btn-outline-warning">
-              <i class="bi bi-shield-slash me-1"></i>KVKK Anonimleştir
+              <i class="bi bi-shield-slash me-1"></i>KVKK Maskele (****)
             </button>
           </form>
           {% endif %}

@@ -75,6 +75,14 @@ def login():
                 password_matches = False
 
             if password_matches:
+                from app import _get_cached_setting
+
+                if (
+                    getattr(user, "role", None) == User.ROLE_DENTIST
+                    and _get_cached_setting("portal_enabled", "false") != "true"
+                ):
+                    flash("Hekim portal girişi şu anda pasif durumdadır.", "warning")
+                    return render_template("auth/login.html")
                 is_success = True
                 login_user(user)
 

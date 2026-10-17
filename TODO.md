@@ -1,22 +1,28 @@
 # Makro Ortodonti — Yapılacaklar (TODO) ve Yol Haritası
 
-> **Sürüm**: v3.1.2 (v4.0 Mimari Güncellemesi Tamamlandı)
+> **Sürüm**: v4.1 (Modern SaaS UX, Seri İş Defteri & Fatura Merkezi Tamamlandı)
 > **Test Durumu**: 533 birim/entegrasyon testi ve 7 e2e testi geçti | `ruff check`, `ruff format --check` ve `mypy app` CI'da zorunlu
 
 ---
 
-## ✅ v4.0 Mimari Dönüşümünde Tamamlananlar (İş Defteri, TÜRMOB Luca & Hekim Portalı)
+## ✅ v4.1 Modern SaaS Tasarım, Seri Giriş & KVKK Güncellemesinde Tamamlananlar
 
-- [x] **Hızlı İş Defteri Girişi (`/parties/work-orders/quick-add`)**: İş emirleri ekranının üstüne Excel hızında tek satırlık hızlı giriş çubuğu eklendi; EUR ve USD bazlı katalog kalemleri güncel kurdan otomatik TL (`₺`) olarak hesaplanıp kaydedilir.
-- [x] **Doktor Kartı Fatura & Bildirim Ayarları**: `Party` modeline ve doktor formuna `billing_title` (Fatura Ünvanı), `tax_office` (Vergi Dairesi), `notification_channel` (`whatsapp`, `email`, `both`) ve resmi fatura (`applies_kdv`) anahtarı eklendi (`20261017_02` migration).
-- [x] **TÜRMOB Luca e-Entegratör (`luca.com.tr`) Entegrasyonu (`luca_service.py`)**:
-  - UBL-TR 2.1 XML şablonu ve SOAP Web Servis istemcisi (`issue_luca_invoice`, `issue_bulk_luca_invoices`).
-  - Tek tıkla Luca toplu fatura aktarım Excel'i (`/makbuzlar/luca-export.xlsx`).
-  - `Makbuz` üzerinde `luca_invoice_no`, `luca_ettn`, `luca_status`, `luca_sent_at`, `luca_error` takibi.
+- [x] **Sayfa Yenilenmeden (Zero-Reload AJAX) Seri İş Defteri (`/parties/work-orders/quick-add`)**:
+  - Doktor seçimi sabit kalır (`Sticky Doctor`), `Enter` ile kayıt anında tabloya eklenir, sadece Hasta Adı alanı temizlenip yeniden odaklanır.
+  - **Tek Tıkla Hızlı İşlem Çipleri (Chips):** Sık kullanılan aparey/işlemler tek tıkla seçilir, EUR/USD fiyatları güncel kurdan otomatik TL (`₺`) tutarına çevrilir.
+- [x] **Modern Başlık & Liste Ergonomisi (`/` Ana Masa, `/makbuzlar` Fatura Merkezi, `/parties/work-orders` İş Defteri)**:
+  - Karmaşık çok renkli buton yığınları kaldırılarak sade 2 ana buton + `⋮` açılır menü yapısına geçildi.
+  - **Anında Canlı Arama (`/` Kısayolu) & Tek Tık Filtre Sekmeleri (`Tümü | Borcu Olanlar | Faturalı (+KDV) | Faturasız`)** eklendi.
+  - **Tablo Üzerinden Tek Tıkla `Faturalı (+%10)` / `Faturasız` Değiştirme (`POST /parties/<id>/toggle-kdv`)** eklendi.
+  - **Tablo Üzerinden Tek Tıkla `Hızlı Tahsilat Al` Modalı (`POST /payments/quick-collect`)** eklendi — sayfadan ayrılmadan tam veya kısmi tahsilat girilir.
+- [x] **KVKK Yıldızlı (`****`) Veri Maskeleme (`POST /privacy/parties/<id>/anonymize`)**:
+  - Kişisel veriler silinip kaybedilmek yerine yıldızlanarak maskelenir: TCKN/VKN `52534527362` ➔ `52*******62`, Telefon `05554796484` ➔ `055******84`, İsim `Ahmet Yılmaz` ➔ `Ah*** Yı****` (iş emirlerindeki hasta adları dahil).
+- [x] **Hekim Self-Servis Portalı Varsayılan Pasif & Ayarlar Anahtarı (`portal_enabled`)**:
+  - Hekim portal girişi varsayılan olarak pasif (`false`) yapıldı; doktor detay ekranından gizlendi ve **Ayarlar** menüsüne açıp kapatma seçeneği eklendi.
+- [x] **Toplu Fatura Excel İndirme (Birincil) & Opsiyonel e-Fatura API**:
+  - Faturalı (`+%10 KDV`) doktorlar için **Fatura Excel İndir (`/makbuzlar/luca-export.xlsx`)** birincil dışa aktarım yöntemi yapıldı; e-Fatura API entegrasyonu (`luca_service.py`) opsiyonel olarak hazır tutuldu.
 - [x] **Ay Sonu "Gözden Geçir & Gönder" Merkezi (`/makbuzlar/dispatch-period`)**:
-  - Ayın 1'inde hem otomatik gönderim hem de tek tıkla "Gözden Geçir & Tümünü Gönder" desteği (faturasız doktorlara detaylı işlem ekstresi PDF'i, faturalı doktorlara resmi Luca faturası + PDF ekstre).
-- [x] **Hekim Self-Servis Portalı (`/portal`)**:
-  - `User.ROLE_DENTIST` (`dentist`) rolü ve `User.party_id` bağlantısı ile doktorların yalnızca kendi iş emirlerini, aylık PDF ekstrelerini ve cari bakiyelerini görebildiği izole portal.
+  - Ayın 1'inde hem otomatik gönderim hem de tek tıkla "Gözden Geçir & Tümünü Gönder" desteği.
 
 ---
 

@@ -677,7 +677,13 @@ class TestPrivacyRoutes:
 
         login(client, "admin", "admin-pass")
         with app.app_context():
-            party = Party(party_type=PartyType.COMPANY_CUSTOMER, name="Anon Co", phone="5559990000")
+            party = Party(
+                party_type=PartyType.COMPANY_CUSTOMER,
+                name="Ahmet Yılmaz",
+                phone="05559990000",
+                tax_id="52534527362",
+                email="ahmet@example.com",
+            )
             db.session.add(party)
             db.session.commit()
             pid = party.id
@@ -686,6 +692,9 @@ class TestPrivacyRoutes:
         assert response.status_code == 200
         data = response.get_json()
         assert data["ok"] is True
+        assert data["masked_tax_id"] == "52*******62"
+        assert data["masked_phone"] == "055******00"
+        assert data["masked_name"] == "Ah*** Yı****"
 
     def test_anonymize_409_with_active_invoices(self, client, app):
         from app.extensions import db

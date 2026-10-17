@@ -167,6 +167,7 @@ def create_app(config_class=Config) -> Flask:
         from .services.exchange_service import get_rate_health
 
         clinic_name = _get_cached_setting("clinic_name", "Makro Ortodonti")
+        portal_enabled = _get_cached_setting("portal_enabled", "false") == "true"
 
         now_mono = time.monotonic()
         if not app.testing and _rate_health_cache["val"] is not None and (now_mono - _rate_health_cache["ts"]) < 60:
@@ -190,6 +191,7 @@ def create_app(config_class=Config) -> Flask:
         return {
             "app_version": f"v{__version__}",
             "clinic_name": clinic_name,
+            "portal_enabled": portal_enabled,
             "rate_health": rate_health,
             "page_url": _page_url,
             "whatsapp_state": whatsapp_state,

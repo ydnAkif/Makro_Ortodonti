@@ -5,12 +5,22 @@ from flask import Blueprint, abort, flash, make_response, redirect, render_templ
 from flask_login import current_user, login_required
 from sqlalchemy import extract
 
+from app import _get_cached_setting
 from app.constants import MONTHS
 from app.extensions import db
 from app.models.models import Makbuz, Party, PartyPayment, User, WorkOrder, money
 from app.services.makbuz_account_service import account_statement
 
 portal_bp = Blueprint("portal", __name__)
+
+
+@portal_bp.before_request
+def _require_portal_enabled():
+    if _get_cached_setting("portal_enabled", "false") != "true":
+        flash("Hekim self-servis portalı şu anda pasif durumdadır. Ayarlar menüsünden aktif edebilirsiniz.", "warning")
+        if current_user.is_authenticated and getattr(current_user, "role", None) != User.ROLE_DENTIST:
+            return redirect(url_for("dashboard.index"))
+        return redirect(url_for("auth.login"))
 
 
 def _build_portal_account_summary(party: Party) -> dict[str, Decimal]:

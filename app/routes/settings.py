@@ -96,6 +96,7 @@ def update_settings():
         "luca_sender_alias",
         "whatsapp_auto_send_makbuz",
         "auto_monthly_dispatch",
+        "portal_enabled",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]

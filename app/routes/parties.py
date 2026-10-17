@@ -353,9 +353,12 @@ def list_work_orders():
 @login_required
 @permissions_required("clinical.edit")
 def quick_add_work_order():
-    """Hızlı İş Defteri: Tek satırdan seri iş kaydı oluşturur (EUR/USD katalog kalemlerini otomatik TL'ye çevirir)."""
+    """Hızlı İş Defteri: Tek satırdan seri iş kaydı oluşturur (AJAX veya standart form destekler)."""
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json
     party_id = request.form.get("party_id", type=int)
     if not party_id:
+        if is_ajax:
+            return {"ok": False, "error": "Lütfen bir doktor seçin."}, 400
         flash("Lütfen bir doktor seçin.", "danger")
         return redirect(url_for("parties.list_work_orders"))
 
@@ -366,9 +369,12 @@ def quick_add_work_order():
     if item_name and not payload.get("apparatus_type"):
         payload["apparatus_type"] = item_name
 
-    if not raw_price and item_name:
+    if (not raw_price or raw_price in ("0", "0.0", "0.00")) and item_name and not payload.get("is_remake"):
+        lookup_name = item_name
+        if lookup_name.startswith("[Ekstra] "):
+            lookup_name = lookup_name.replace("[Ekstra] ", "", 1).strip()
         matched_t = db.session.execute(
-            db.select(Treatment).where(Treatment.name == item_name, Treatment.is_active.is_(True)).limit(1)
+            db.select(Treatment).where(Treatment.name == lookup_name, Treatment.is_active.is_(True)).limit(1)
         ).scalar_one_or_none()
         if matched_t:
             currency = (matched_t.currency or "TL").upper()
@@ -385,15 +391,48 @@ def quick_add_work_order():
                     payload["exchange_rate_applied"] = str(usd_rate)
             else:
                 raw_price = str(money(base_price))
+            payload["apparatus_price"] = raw_price
 
     if raw_price and not payload.get("apparatus_price"):
         payload["apparatus_price"] = raw_price
 
     try:
         wo = PartyService.create_work_order(party_id, payload)
+        if is_ajax:
+            import json as _json
+
+            item_label = wo.apparatus_type or "-"
+            try:
+                parsed = _json.loads(wo.apparatus_type or "")
+                if isinstance(parsed, list) and parsed:
+                    first = parsed[0]
+                    item_label = first.get("name", item_label) if isinstance(first, dict) else str(first)
+            except Exception:
+                pass
+            return {
+                "ok": True,
+                "message": f"Kaydedildi: {wo.patient_name} (₺{wo.total_price:,.2f})",
+                "work_order": {
+                    "id": wo.id,
+                    "party_id": wo.party_id,
+                    "doctor_name": wo.party.display_name if wo.party else "-",
+                    "doctor_url": url_for("parties.detail_party", party_id=wo.party_id),
+                    "work_date": wo.work_date.strftime("%d.%m.%Y"),
+                    "patient_name": wo.patient_name,
+                    "item_label": item_label,
+                    "total_price": float(wo.total_price),
+                    "total_price_fmt": f"₺{wo.total_price:,.2f}",
+                    "is_remake": bool(wo.is_remake),
+                },
+            }
         flash(f"İş kaydı deftere eklendi: {wo.patient_name} (₺{wo.total_price:,.2f}).", "success")
     except (ValueError, PermissionError) as exc:
+        if is_ajax:
+            return {"ok": False, "error": str(exc)}, 400
         flash(str(exc), "danger")
+
+    if request.form.get("return_to") == "dashboard":
+        return redirect(url_for("dashboard.index"))
 
     return_view = request.form.get("return_view", "month")
     if return_view == "day":
@@ -412,6 +451,29 @@ def quick_add_work_order():
             month=request.form.get("return_month", date.today().month, type=int),
         )
     )
+
+
+@parties_bp.route("/<int:party_id>/toggle-kdv", methods=["POST"])
+@login_required
+@permissions_required("clinical.edit")
+def toggle_party_kdv(party_id: int):
+    """Doktorun Faturalı (+%10 KDV) / Faturasız durumunu tablo üzerinden tek tıkla değiştirir."""
+    party = db.get_or_404(Party, party_id)
+    party.applies_kdv = not bool(party.applies_kdv)
+    db.session.commit()
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+        return {
+            "ok": True,
+            "party_id": party.id,
+            "applies_kdv": bool(party.applies_kdv),
+            "label": "Faturalı (+%10 KDV)" if party.applies_kdv else "Faturasız (KDV Yok)",
+        }
+    flash(
+        f"{party.display_name} fatura durumu güncellendi: "
+        + ("Faturalı (+%10 KDV)" if party.applies_kdv else "Faturasız"),
+        "success",
+    )
+    return redirect(request.referrer or url_for("dashboard.index"))
 
 
 @parties_bp.route("/work-orders/export.xlsx")

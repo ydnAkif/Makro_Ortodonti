@@ -30,28 +30,36 @@
         </div>
     </details>
 
-    <details class="disclosure-panel" id="luca-integration">
-        <summary><span><i class="bi bi-receipt-cutoff" aria-hidden="true"></i><strong>TÜRMOB Luca e-Entegratör & Ayın 1'i Otomasyonu</strong><small>{% if settings.get('luca_enabled') == 'true' %}Luca Web Servis aktif ({{ settings.get('luca_environment', 'sandbox')|upper }}){% else %}Luca simülasyon/Excel modunda{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+    <details class="disclosure-panel" id="luca-integration" open>
+        <summary><span><i class="bi bi-receipt-cutoff" aria-hidden="true"></i><strong>Fatura, Hekim Portalı & Ayın 1'i Otomasyonu</strong><small>{% if settings.get('portal_enabled') == 'true' %}Hekim Portalı: Açık{% else %}Hekim Portalı: Pasif{% endif %} · {% if settings.get('luca_enabled') == 'true' %}E-Fatura API: Aktif{% else %}Toplu Excel Fatura Modu{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="disclosure-content">
             <form method="POST" action="{{ url_for('settings.update_settings') }}">
                 <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Ayın 1'i Otomatik Gönderim Modu</label>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Hekim Self-Servis Portalı Girişi</label>
+                        <select class="form-select" name="portal_enabled">
+                            <option value="false" {% if settings.get('portal_enabled', 'false') != 'true' %}selected{% endif %}>Pasif (Kapalı - Hekim Girişi Yok)</option>
+                            <option value="true" {% if settings.get('portal_enabled') == 'true' %}selected{% endif %}>Aktif (Hekimler Kendi Şifresiyle Girebilir)</option>
+                        </select>
+                        <div class="form-text">Pasif olduğunda hekim portal girişi ve doktor kartındaki portal şifre alanı kapatılır.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Ayın 1'i Otomatik Gönderim Modu</label>
                         <select class="form-select" name="whatsapp_auto_send_makbuz">
                             <option value="false" {% if settings.get('whatsapp_auto_send_makbuz', 'false') != 'true' %}selected{% endif %}>Gözden Geçir & Gönder (Taslak hazırlar, siz onaylayınca gönderir)</option>
                             <option value="true" {% if settings.get('whatsapp_auto_send_makbuz') == 'true' %}selected{% endif %}>Tam Otomatik Gönder (Her ayın 1'inde 09:30'da otomatik gönderir)</option>
                         </select>
                         <div class="form-text">Her iki modda da <strong>Ay Sonu & Fatura Merkezi</strong> ekranından tek tıkla "Gözden Geçir & Tümünü Gönder" yapabilirsiniz.</div>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label">TÜRMOB Luca Web Servis</label>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Fatura Yöntemi</label>
                         <select class="form-select" name="luca_enabled">
-                            <option value="false" {% if settings.get('luca_enabled', 'false') != 'true' %}selected{% endif %}>Simülasyon / Excel Aktarım</option>
-                            <option value="true" {% if settings.get('luca_enabled') == 'true' %}selected{% endif %}>Aktif (Web Servis API)</option>
+                            <option value="false" {% if settings.get('luca_enabled', 'false') != 'true' %}selected{% endif %}>Toplu Excel (.xlsx)</option>
+                            <option value="true" {% if settings.get('luca_enabled') == 'true' %}selected{% endif %}>E-Fatura API Aktif</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label">Luca Ortamı</label>
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">API Ortamı</label>
                         <select class="form-select" name="luca_environment">
                             <option value="sandbox" {% if settings.get('luca_environment', 'sandbox') == 'sandbox' %}selected{% endif %}>Test (Sandbox)</option>
                             <option value="production" {% if settings.get('luca_environment') == 'production' %}selected{% endif %}>Canlı (Production)</option>

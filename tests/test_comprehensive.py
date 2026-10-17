@@ -1393,8 +1393,23 @@ def test_v4_dentist_self_service_portal_isolation(client, app):
     )
     assert acct_resp.status_code == 200
 
-    # Logout admin and login as dentist
+    # Logout admin and try login as dentist while portal is passive (default)
     client.post("/logout")
+    blocked_resp = login(client, "drportal1", "portalpassword1")
+    assert blocked_resp.status_code == 200
+    assert "pasif durumdadır" in blocked_resp.get_data(as_text=True).lower()
+
+    # Admin enables portal in settings
+    login(client, "admin", "admin-pass")
+    enable_resp = client.post(
+        "/settings/update",
+        data={"portal_enabled": "true"},
+        follow_redirects=True,
+    )
+    assert enable_resp.status_code == 200
+    client.post("/logout")
+
+    # Now dentist can login and see only their own records
     login_resp = login(client, "drportal1", "portalpassword1")
     assert login_resp.status_code == 200
     body = login_resp.get_data(as_text=True)
