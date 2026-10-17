@@ -162,6 +162,11 @@ class Treatment(Base, TimestampMixin):
         self.price_eur = value
 
     @property
+    def price(self) -> Decimal:
+        """Alias for base_price so templates can uniformly access t.price."""
+        return self.price_eur
+
+    @property
     def price_formatted(self) -> str:
         """Return formatted price with correct currency symbol."""
         if self.currency == "USD":

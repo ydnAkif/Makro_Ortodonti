@@ -255,7 +255,7 @@
                                     <i class="bi bi-cash-coin me-1"></i>Tahsilat Al
                                 </button>
                                 {% endif %}
-                                <a href="{{ url_for('makbuzlar.pdf_by_party_period', party_id=d.party_id, year=year, month=month) }}" target="_blank" class="btn btn-sm btn-light border" title="PDF Hesap Özeti İndir / Yazdır">
+                                <a href="{{ url_for('parties.export_party_summary_pdf', party_id=d.party_id, view='month', year=year, month=month) }}" target="_blank" class="btn btn-sm btn-light border" title="PDF Hesap Özeti İndir / Yazdır">
                                     <i class="bi bi-file-earmark-pdf text-danger"></i>
                                 </a>
                                 <a href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) }}" class="btn btn-sm btn-light border" title="Detay & WhatsApp Gönder">
