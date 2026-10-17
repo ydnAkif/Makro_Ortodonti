@@ -391,3 +391,16 @@ def test_doctor_pagination_is_rendered_once_in_both_views(client, app):
         assert 'id="partiesGridView"' in html
         assert 'id="partiesTableView"' in html
         assert "pagination justify-content-center" not in html
+
+
+def test_unsent_statement_has_collection_action(client, app, account):
+    pid, mid = account
+    login(client, "admin", "admin-pass")
+    with app.app_context():
+        assert db.session.get(Makbuz, mid).status == Makbuz.STATUS_DRAFT
+    html = client.get(f"/makbuzlar/{pid}?year=2026&month=6").get_data(as_text=True)
+    assert f"/payments/{mid}/mark-paid" in html
+    response = client.post(f"/payments/{mid}/mark-paid", data={"paid_amount": "200", "payment_method": "cash"})
+    assert response.status_code == 302
+    with app.app_context():
+        assert db.session.get(Makbuz, mid).outstanding_amount == Decimal("1010.00")

@@ -1,30 +1,26 @@
-# Yapılacaklar
+# Yapılacaklar · V5
 
-Son güncelleme: 17 Ekim 2026.
+Son güncelleme: 17 Ekim 2026. Masaüstü kullanımına odaklanılır. [Ekranlar ve kullanım](docs/V5.md).
 
-## Tamamlanan temizlik
+## Tamamlandı
 
-- [x] İstenmeyen hızlı iş emri, tek tık KDV değiştirme ve hızlı tahsilat uç noktalarını kaldır.
-- [x] Doktor kartlarını varsayılan olarak koru; isteğe bağlı tablo görünümünü ve canlı aramada görünüm tercihini destekle.
-- [x] Ana ekrandaki numaralı akışı ve tekrarlanan işlem düğmelerini kaldır.
-- [x] Hesap özeti tablosunu sadeleştir; net/KDV, devreden borç ve tahsilat bilgisini koru.
-- [x] Liste başlıklarını, menü adlarını ve ortak stilleri tutarlı hâle getir; sayfaya özel stil yığınını kaldır.
-- [x] Hesap özeti sayfalamasını görünür yap ve özet tutarlarını tüm filtrelenmiş sonuçlardan hesapla.
-- [x] Aylık gönderimi yalnızca ay görünümünde sun; diğer dönemlerde yanlış aya gönderim riskini kaldır.
-- [x] Doğrulanmamış Luca adaptörünü, API ayarlarını ve silinen rotalara giden bağlantıları kaldır.
-- [x] Sağlayıcıdan bağımsız fatura Excel listesini ayrı serviste tut; resmi fatura düzenlenmediğini açıkla.
-- [x] Kullanılmayan ana ekran sorgularını ve mobil hızlı eylem menüsünü kaldır; doktorların kart/tablo tercihini koru.
-- [x] README'yi mevcut işleyişe göre kısalt; eski sürümlere ait tekrarları ve geçersiz özellik iddialarını kaldır.
+- [x] Genel bakışı son işler, tahsilat bekleyenler ve dört hesap göstergesiyle sadeleştir.
+- [x] Doktor kartlarını ve görünüm tercihini koru; hafif animasyonları geri getir.
+- [x] Doktor hesabında geniş iş listesi, tutarlı dönem filtreleri ve açılır ayrıntılar sun.
+- [x] Devreden borç düzenleme ve tam/kısmi tahsilatı doktor hesabından erişilebilir yap.
+- [x] Ayarları dört bölüme indir; gereksiz API token ve toplu veri sıfırlama panellerini kaldır.
+- [x] KVKK işlem düğmelerini doktor detayından kaldır; tekrarlanan sayfalamayı tek bileşende tut.
+- [x] Genel arama/sayfa açma, liste arama, yeni kayıt ve form kaydetme kısayollarını ekle.
+- [x] Aparey/ekstra seçimlerini klavyeyle kullanılabilir yap; form düğmelerini erişilebilir tut.
+- [x] İstenmeyen hızlı iş emri girişini ve doğrulanmamış Luca adaptörünü kaldır; Excel aktarımını sağlayıcıdan bağımsız tut.
+- [x] Dış API hizmeti/token üretimini kaldır; dış sağlayıcıya e-Fatura bağlantısının kapsamını açıkla.
+- [x] README ve V5 kullanım notlarını kurgusal masaüstü ekran görüntüleriyle güncelle.
 
-- [x] Ayarları Genel, Gönderim, Kullanıcılar, Yedekleme ve Gelişmiş bölümlerine ayır; alan etiketlerini ve bölüm bağlantılarını düzelt.
-- [x] Doktor kartından veri indirme/maskeleme düğmelerini kaldır; tekrarlanan sayfalamayı tek bileşene indir.
-- [x] Portal açılışındaki çoklu kayıt hatasını ve anonimleştirme yönlendirmesini düzelt; dışa aktarım, SMTP, yedekten dönüş ve kullanıcı yönetimini test et.
-
-17 Ekim doğrulaması: 544 birim/entegrasyon testi ve 13 tarayıcı testi geçti. Toplam kapsam %91,74; %90 CI eşiği değiştirilmedi. `ruff check`, `ruff format --check` ve `mypy app` temiz.
+17 Ekim doğrulaması: masaüstü ekranları, klavye ve borç/tahsilat akışları kontrol edildi. Birim/entegrasyon ve tarayıcı kontrolleri geçti; toplam kapsam **%91,74**, mevcut %90 eşiği korundu. Ruff ve mypy temiz.
 
 ## Sonraki işler
 
-- [ ] E-fatura gerekiyorsa önce sağlayıcıyı ve resmi API belgelerini belirle; test ortamında doğrulama olmadan canlı fatura oluşturma özelliği ekleme.
-- [ ] İş emri aparey/ekstra alanlarını geriye uyumlu, veri kaybettirmeyen bir migration ile yapılandırılmış JSON depolamaya taşımanın gerekliliğini değerlendir.
+- [ ] Kullanıcının geliştireceği e-Fatura modülü için seçilen sağlayıcının resmi API belgeleriyle bağlantıyı kur; test ortamında doğrula.
+- [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 
-Yeni özellikler açık bir ihtiyaç olduğunda eklenir. Hızlı giriş, yeni gösterge kartları veya yeni ekran adları varsayılan olarak kapsamda değildir. CI kapsam eşiği %90 olarak korunur; test sonuçlarının kaynağı CI çıktısıdır.
+Yeni ayar, gösterge veya hızlı giriş ekranı yalnızca somut kullanım ihtiyacıyla eklenir. Mevcut %90 CI kapsam eşiği korunur; V5 için yeni bir test yığını oluşturulmaz.

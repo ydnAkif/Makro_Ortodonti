@@ -39,7 +39,7 @@
                         </div>
                         <div class="col-md-4">
                             <label for="patient_name" class="form-label">Hasta Adı Soyadı <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="patient_name" name="patient_name" value="{{ work_order.patient_name|default('', true) }}" required placeholder="Hasta adı soyadı">
+                            <input type="text" class="form-control" id="patient_name" {% if not work_order %}autofocus{% endif %} name="patient_name" value="{{ work_order.patient_name|default('', true) }}" required placeholder="Hasta adı soyadı">
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Aparey Türü <span class="text-danger">*</span></label>
@@ -111,7 +111,7 @@
                     </div>
 
                     <hr>
-                    <div class="d-flex justify-content-between">
+                    <div class="form-actions">
                         {% if request.args.get('return_to') == 'party_detail' %}
                         <a href="{{ url_for('parties.detail_party', party_id=party.id, view=request.args.get('return_view', 'month'), year=request.args.get('return_year'), month=request.args.get('return_month'), search=request.args.get('return_search')) }}" class="btn btn-outline-secondary">
                         {% elif request.args.get('return_to') == 'work_orders' %}
@@ -381,6 +381,36 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('extra-addons-dropdown').style.display = 'none';
             document.getElementById('extra-addons-search').setAttribute('aria-expanded', 'false');
         }, 250);
+    });
+
+    // Keep focus in the combobox while choosing with arrows and Enter.
+    ['apparatus', 'extra-addons'].forEach(function(prefix) {
+        const search = document.getElementById(prefix + '-search');
+        const menu = document.getElementById(prefix + '-dropdown');
+        let activeIndex = -1;
+        search.addEventListener('input', function() { activeIndex = -1; });
+        search.addEventListener('keydown', function(event) {
+            if (event.metaKey || event.ctrlKey || event.altKey) return;
+            const options = Array.from(menu.querySelectorAll('button'));
+            if (event.key === 'Escape') { menu.style.display = 'none'; search.setAttribute('aria-expanded', 'false'); activeIndex = -1; return; }
+            if (menu.style.display === 'none' || !options.length) return;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                activeIndex = activeIndex < 0 ? (step > 0 ? 0 : options.length - 1) : (activeIndex + step + options.length) % options.length;
+                options.forEach(function(option, index) {
+                    option.id = prefix + '-option-' + index;
+                    option.classList.toggle('is-keyboard-active', index === activeIndex);
+                    option.setAttribute('aria-selected', String(index === activeIndex));
+                });
+                search.setAttribute('aria-activedescendant', options[activeIndex].id);
+                options[activeIndex].scrollIntoView({block: 'nearest'});
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                options[activeIndex < 0 ? 0 : activeIndex].dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}));
+                activeIndex = -1; search.removeAttribute('aria-activedescendant');
+            }
+        });
     });
 
     function loadExistingItems(existingStr, treatments) {

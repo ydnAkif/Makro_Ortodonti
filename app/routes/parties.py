@@ -780,10 +780,42 @@ def detail_party(party_id):
         db.select(User).where(User.party_id == party_id, User.role == User.ROLE_DENTIST)
     ).scalar_one_or_none()
 
+    account_summaries = list(db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party_id)).scalars())
+    period_summaries = [
+        m for m in account_summaries if view == "all" or (m.year == year and (view == "year" or m.month == month))
+    ]
+    account_outstanding = money(
+        party.previous_balance_outstanding
+        + sum((m.outstanding_amount for m in account_summaries if m.affects_balance), Decimal("0.00"))
+    )
+    period_collected = money(sum((m.collected_amount for m in period_summaries), Decimal("0.00")))
+    period_grand_total = money(total_overall + sum((m.vat_amount for m in period_summaries), Decimal("0.00")))
+    open_summary = next(
+        (
+            m
+            for m in sorted(account_summaries, key=lambda m: (m.year, m.month), reverse=True)
+            if m.outstanding_amount > 0 and m.affects_balance
+        ),
+        None,
+    )
+    collection_url = (
+        url_for("payments.mark_paid", makbuz_id=open_summary.id)
+        if open_summary
+        else (
+            url_for("payments.pay_previous_balance", party_id=party.id)
+            if party.previous_balance_outstanding > 0
+            else None
+        )
+    )
+
     return render_template(
         "parties/detail.html",
         party=party,
         portal_user=portal_user,
+        account_outstanding=account_outstanding,
+        period_collected=period_collected,
+        period_grand_total=period_grand_total,
+        collection_url=collection_url,
         today=today,
         work_orders=work_orders,
         period_work_order_count=len(period_work_orders),

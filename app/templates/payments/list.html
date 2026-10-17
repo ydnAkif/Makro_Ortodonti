@@ -12,23 +12,7 @@
         <span>Tahsil edilen</span>
         <strong class="text-success">₺{{ "{:,.2f}".format(grand_paid) }}</strong>
     </div>
-    <div class="summary-card-clickable"
-         data-bs-toggle="modal"
-         data-bs-target="#pendingBalancesModal"
-         role="button"
-         tabindex="0"
-         title="Açık bakiyesi olan doktorları ve detayları görmek için tıklayın">
-        <div class="d-flex align-items-center justify-content-between">
-            <span>Bekleyen bakiye</span>
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-0.5 small fw-bold">
-                <i class="bi bi-people-fill me-1"></i>{{ pending_doctors|length if pending_doctors is defined else 0 }} Doktor
-            </span>
-        </div>
-        <div class="d-flex align-items-baseline justify-content-between mt-1">
-            <strong class="text-danger">₺{{ "{:,.2f}".format(grand_outstanding) }}</strong>
-            <span class="small text-primary fw-bold hover-underline">Kimden? <i class="bi bi-chevron-right ms-0.5"></i></span>
-        </div>
-    </div>
+    <div><span>Açık bakiye</span><strong>₺{{ "{:,.2f}".format(grand_outstanding) }}</strong><small>{{ pending_doctors|length }} doktor</small></div>
 </div>
 
 <!-- Section Tabs -->
@@ -78,12 +62,12 @@
                         <tbody>
                             {% for m in pending_makbuzlar %}
                             <tr>
-                                <td class="fw-bold">{{ m.party.name if m.party else '-' }}</td>
+                                <td class="fw-semibold"><a href="{{ url_for('parties.detail_party', party_id=m.party_id) }}">{{ m.party.name if m.party else '-' }}</a></td>
                                 <td>{{ m.month }}/{{ m.year }}</td>
                                 <td>{{ m.sent_at.strftime('%d.%m.%Y') if m.sent_at else '-' }}</td>
                                 <td class="text-end">₺{{ "{:,.2f}".format(m.grand_total) }}</td>
                                 <td class="text-end text-success">₺{{ "{:,.2f}".format(m._payment_total if m._payment_total is defined else m.collected_amount) }}</td>
-                                <td class="text-end fw-bold text-danger">
+                                <td class="text-end fw-semibold">
                                     {% if m.outstanding_amount > 0 %}
                                     ₺{{ "{:,.2f}".format(m.outstanding_amount) }}
                                     {% if m.is_partially_paid %}<span class="badge bg-warning text-dark ms-1">Kısmi ödendi</span>{% endif %}
@@ -98,8 +82,8 @@
                                     {% endif %}
                                 </td>
                                 <td class="text-end">
-                                    <a href="{{ url_for('payments.mark_paid', makbuz_id=m.id) }}" class="btn btn-sm btn-primary">
-                                        <i class="bi bi-plus-circle"></i> Ödeme Kaydet
+                                    <a href="{{ url_for('payments.mark_paid', makbuz_id=m.id) }}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-plus-circle"></i> Tahsilat kaydet
                                     </a>
                                 </td>
                             </tr>
@@ -111,10 +95,10 @@
                                 <td>-</td>
                                 <td class="text-end text-muted">-</td>
                                 <td class="text-end text-muted">-</td>
-                                <td class="text-end fw-bold text-danger">₺{{ "{:,.2f}".format(row.outstanding) }}</td>
+                                <td class="text-end fw-semibold">₺{{ "{:,.2f}".format(row.outstanding) }}</td>
                                 <td class="text-end">
-                                    <a href="{{ url_for('payments.pay_previous_balance', party_id=row.party.id) }}" class="btn btn-sm btn-primary">
-                                        <i class="bi bi-plus-circle"></i> Ödeme Kaydet
+                                    <a href="{{ url_for('payments.pay_previous_balance', party_id=row.party.id) }}" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-plus-circle"></i> Tahsilat kaydet
                                     </a>
                                 </td>
                             </tr>
@@ -290,97 +274,4 @@
     </div>
 </div>
 
-<!-- 📊 Bekleyen Bakiye Dağılımı Modalı -->
-<div class="modal fade" id="pendingBalancesModal" tabindex="-1" aria-labelledby="pendingBalancesModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header bg-surface-raised border-bottom">
-                <div>
-                    <h5 class="modal-title fw-bold" id="pendingBalancesModalLabel">
-                        <i class="bi bi-wallet2 text-danger me-2"></i>Bekleyen Bakiye Dağılımı (Kimden Alacak Var?)
-                    </h5>
-                    <p class="text-muted small mb-0 mt-1">
-                        Toplam <strong>₺{{ "{:,.2f}".format(grand_outstanding) }}</strong> açık bakiye bulunan <strong>{{ pending_doctors|length if pending_doctors is defined else 0 }}</strong> doktor aşağıda listelenmiştir.
-                    </p>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
-            </div>
-            <div class="modal-body p-0">
-                {% if pending_doctors %}
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light text-uppercase small text-muted">
-                            <tr>
-                                <th class="ps-4">Doktor / İletişim</th>
-                                <th class="text-end">Devreden / Aylık Özet</th>
-                                <th class="text-end">Ödenmemiş Bakiye</th>
-                                <th class="text-end pe-4">Hızlı İşlem</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for r in pending_doctors %}
-                            {% set party = r.party %}
-                            {% set initials = (party.display_name[:2] if party.display_name else 'DH')|upper %}
-                            <tr>
-                                <td class="ps-4">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="party-avatar" style="width:36px;height:36px;font-size:0.8rem;">{{ initials }}</div>
-                                        <div>
-                                            <a href="{{ url_for('parties.detail_party', party_id=party.id) }}" class="fw-bold text-decoration-none text-reset d-block">
-                                                {{ party.display_name }}
-                                            </a>
-                                            {% if party.phone %}
-                                            <a href="{{ url_for('whatsapp.index', message_party_id=party.id, _anchor='message-compose') }}" class="small phone-wa-link text-decoration-none d-inline-block mt-0.5" title="WhatsApp Mesajı Gönder">
-                                                <i class="bi bi-whatsapp text-success me-1"></i>{{ party.phone|phone_display }}
-                                            </a>
-                                            {% else %}
-                                            <span class="small text-muted">Telefon yok</span>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="text-end small">
-                                    {% if r.previous_balance > 0 %}
-                                    <span class="badge bg-warning-subtle text-dark border border-warning-subtle mb-1 d-block ms-auto" style="width: fit-content;">
-                                        Devreden: ₺{{ "{:,.2f}".format(r.previous_balance) }}
-                                    </span>
-                                    {% endif %}
-                                    <span class="text-muted">{{ r.makbuz_count }} Özet</span>
-                                </td>
-                                <td class="text-end">
-                                    <span class="fw-bold text-danger tabular-nums" style="font-size: 1.05rem;">
-                                        ₺{{ "{:,.2f}".format(r.outstanding) }}
-                                    </span>
-                                </td>
-                                <td class="text-end pe-4">
-                                    <div class="d-flex justify-content-end gap-1">
-                                        {% if party.phone %}
-                                        <a href="{{ url_for('whatsapp.index', message_party_id=party.id, _anchor='message-compose') }}" class="btn btn-sm btn-outline-success" title="WhatsApp Mesajı Gönder">
-                                            <i class="bi bi-whatsapp"></i> Mesaj
-                                        </a>
-                                        {% endif %}
-                                        <a href="{{ url_for('parties.detail_party', party_id=party.id) }}" class="btn btn-sm btn-primary">
-                                            <i class="bi bi-person me-1"></i>Detay
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <i class="bi bi-check-circle-fill text-success display-4 d-block mb-3"></i>
-                    <h5 class="fw-bold">Harika! Bekleyen Bakiye Yok</h5>
-                    <p class="text-muted small">Şu an için açık bakiyesi bulunan doktor bulunmamaktadır.</p>
-                </div>
-                {% endif %}
-            </div>
-            <div class="modal-footer bg-surface-raised border-top py-2">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}

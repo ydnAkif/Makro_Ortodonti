@@ -189,71 +189,31 @@ class TestApiDashboard:
         assert data["eur_to_try"] == "40.0000"
 
 
-class TestApiBearerTokenAuth:
-    """/api/v1/* used to redirect (302) an unauthenticated caller to the
-    HTML login page — useless for a script or mobile client. It now
-    returns 401/403 JSON, and accepts a per-user Bearer token as an
-    alternative to a browser session."""
-
-    def test_no_credentials_returns_401_json(self, client, app):
+class TestInternalJsonSessionAuth:
+    def test_no_session_returns_401_json(self, client):
         res = client.get("/api/v1/parties")
         assert res.status_code == 401
         assert res.get_json() == {"error": "unauthorized"}
 
-    def test_garbage_bearer_token_returns_401_json(self, client, app):
-        res = client.get(
-            "/api/v1/parties",
-            headers={"Authorization": "Bearer not-a-real-token"},
-        )
-        assert res.status_code == 401
-
-    def test_valid_bearer_token_grants_access(self, client, app):
-        from app.authz import hash_api_token
+    def test_old_bearer_token_does_not_grant_access(self, client, app):
+        import hashlib
         from app.models.models import User
 
-        raw_token = "test-token-abc123"
+        raw_token = "old-test-token"
         with app.app_context():
-            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
-            admin.api_token_hash = hash_api_token(raw_token)
+            user = db.session.scalar(db.select(User).where(User.username == "admin"))
+            user.api_token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
             db.session.commit()
+        assert client.get("/api/v1/parties", headers={"Authorization": f"Bearer {raw_token}"}).status_code == 401
 
-        res = client.get(
-            "/api/v1/parties",
-            headers={"Authorization": f"Bearer {raw_token}"},
-        )
-        assert res.status_code == 200
-        assert isinstance(res.get_json(), list)
+    def test_staff_session_can_use_internal_search(self, client):
+        login(client, "staff", "staff-pass")
+        assert client.get("/api/v1/parties").status_code == 200
 
-    def test_bearer_token_respects_role_permissions(self, client, app):
-        """A staff token should still work for clinical.view but be denied
-        wherever authz.STAFF_PERMISSIONS doesn't include the permission."""
-        from app.authz import hash_api_token
-        from app.models.models import User
-
-        raw_token = "staff-token-xyz789"
-        with app.app_context():
-            staff = db.session.execute(db.select(User).where(User.username == "staff")).scalar_one()
-            staff.api_token_hash = hash_api_token(raw_token)
-            db.session.commit()
-
-        headers = {"Authorization": f"Bearer {raw_token}"}
-        res = client.get("/api/v1/parties", headers=headers)
-        assert res.status_code == 200
-
-    def test_generate_and_revoke_api_token(self, client, app):
-        from app.models.models import User
-
+    def test_external_api_token_management_removed(self, client):
         login(client, "admin", "admin-pass")
-        resp = client.post("/settings/api-token/generate", follow_redirects=True)
-        assert resp.status_code == 200
-        assert "Yeni API token".encode() in resp.data
-
-        with app.app_context():
-            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
-            assert admin.api_token_hash is not None
-
-        resp = client.post("/settings/api-token/revoke", follow_redirects=True)
-        assert "iptal edildi".encode() in resp.data
-        with app.app_context():
-            admin = db.session.execute(db.select(User).where(User.username == "admin")).scalar_one()
-            assert admin.api_token_hash is None
+        assert client.post("/settings/api-token/generate").status_code == 404
+        assert client.post("/settings/api-token/revoke").status_code == 404
+        html = client.get("/settings/").get_data(as_text=True)
+        assert "Token Oluştur" not in html
+        assert "API erişimi" not in html

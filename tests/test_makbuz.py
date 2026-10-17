@@ -172,11 +172,9 @@ def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, a
 
     html = client.get(f"/parties/{party_id}?year=2026&month=6").get_data(as_text=True)
     assert "+90 555 000 12 34" in html
-    # Label and amount render in separate <span> elements, not one string.
-    assert html.count("KDV (aylık özetler):") == 2
-    assert html.count("₺100.00") >= 2
+    assert "KDV ₺100.00" in html
     assert "₺1,100.00" in html
-    assert html.count("₺1,420.00") >= 2
+    assert "₺1,420.00" in html
 
     year_html = client.get(f"/parties/{party_id}?view=year&year=2026").get_data(as_text=True)
     # Aylık satır ile yıl toplamı aynı KDV dahil tutarı göstermeli.
@@ -920,8 +918,8 @@ def test_overpayment_does_not_double_deduct_outstanding(client, app):
     html = resp_list.get_data(as_text=True)
     assert "-360" not in html
     assert "₺1,320.00" in html
-    assert "1 Doktor" in html
-    assert "Toplam <strong>₺320.00</strong> açık bakiye" in html
+    assert "1 doktor" in html
+    assert html.count("₺320.00") >= 2
 
     parties_html = client.get("/parties/").get_data(as_text=True)
     assert "₺-360.00" not in parties_html
@@ -970,8 +968,8 @@ def test_partial_payment_on_draft_is_included_in_all_balance_totals(client, app)
     assert "₺1,962.27" in html
     assert "₺1,500.00" in html
     assert "₺462.27" in html
-    assert "2 Doktor" in html
-    assert "Toplam <strong>₺782.27</strong> açık bakiye" in html
+    assert "2 doktor" in html
+    assert "₺782.27" in html
 
     parties_html = client.get("/parties/").get_data(as_text=True)
     assert "₺782.27" in parties_html

@@ -10,7 +10,7 @@ It is not a generic clinic or hospital system. There are no appointment slots, n
 - **Ortodonti hastası (orthodontic patient)** — `patient_name` text field on `WorkOrder`; the dentist's patient, not the lab's direct customer
 - **Admin / Staff** — internal users operating the system
 
-> **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); e-fatura is handled outside the application. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history).
+> **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); official e-fatura is planned through an external provider API selected by the owner, and is not connected yet. The owner's API request means consuming that provider API, not offering this application as an API service or issuing access tokens. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history).
 
 ---
 
@@ -190,14 +190,15 @@ Admin-only: deleting parties, makbuz and individual payment entries, un-marking 
 1. Complete monthly cycle for a Turkish orthodontic lab: work order entry → monthly account statement → WhatsApp delivery → collection recording → carried-over debt
 2. TRY statements with correct KDV/carried-over maths; EUR/USD catalogue pricing with live rates
 3. KVKK compliance: audit log on all mutations, data export per person, anonymisation with open-balance guard
-4. Operate reliably for a small team on SQLite without external services beyond SMTP/WhatsApp
+4. Operate reliably for a small team on SQLite; preserve doctor debt entry, partial collection, and the existing card interactions
+5. Integrate e-fatura through the owner-selected external provider API once its documentation is supplied. Internal `/api/v1` calls require a browser session; no public token service.
 
 **Non-goals:**
 - Multi-clinic / multi-tenant
 - PostgreSQL / high-concurrency scale
 - Appointment scheduling or clinical workflow beyond treatment cataloguing
 - Paid WhatsApp Business API
-- Official e-fatura / e-makbuz issuance
+- Issuing application access tokens or selling a public API service
 
 ---
 

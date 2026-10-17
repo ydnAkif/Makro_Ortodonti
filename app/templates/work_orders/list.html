@@ -9,7 +9,7 @@
             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF İndir
         </a>
         <a href="{{ url_for('parties.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm">Excel indir</a>
-        <a href="{{ url_for('parties.list_parties') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni iş emri</a>
+        <a href="{{ url_for('parties.list_parties') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni iş emri</a>
     </div>
 </header>
 

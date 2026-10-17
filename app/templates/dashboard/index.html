@@ -1,167 +1,24 @@
-{% extends "base.html" %} {% block title %}Genel Bakış - {{ clinic_name }}{%
-endblock %} {% block content %} {% if whatsapp_state != 'connected' %}
-<div
-  id="wa-connect-banner"
-  class="notice-strip mb-3"
-  role="status"
->
-  <i class="bi bi-whatsapp text-warning" aria-hidden="true"></i>
-  <span><strong>WhatsApp bağlı değil.</strong> Aylık hesap özeti göndermek için bağlantıyı kurun.</span>
-  <a
-    href="{{ url_for('whatsapp.index') }}"
-    class="btn btn-sm btn-outline-warning ms-auto"
-    >Bağlan</a
-  >
+{% extends 'base.html' %}
+{% block title %}Genel bakış - {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="workspace-header"><div><span class="workspace-date">{{ today.strftime('%d.%m.%Y') }}</span><h1>Genel bakış</h1><p>İşler, hesaplar ve günün akışı.</p></div><div class="workspace-actions"><a href="{{ url_for('parties.list_parties') }}" class="btn btn-outline-secondary btn-sm">Doktorlar</a><a href="{{ url_for('parties.add_party') }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>Doktor ekle</a></div></header>
+<div class="summary-line summary-line--four dashboard-metrics" aria-label="Bu ayın özeti">
+  <div><span>Bu ay iş emri</span><strong>{{ monthly_work_orders }}</strong><small>{{ total_dentists }} aktif doktor</small></div>
+  <div><span>Bu ay iş tutarı</span><strong>₺{{ "{:,.2f}".format(monthly_total_try) }}</strong><small>KDV hariç</small></div>
+  <div><span>Bu ay tahsilat</span><strong>₺{{ "{:,.2f}".format(kasa_total_payment) }}</strong><small>Aylık hesaplara kaydedilen</small></div>
+  <div class="balance-metric"><span>Toplam açık bakiye</span><strong>₺{{ "{:,.2f}".format(total_alacak_try) }}</strong><small>Tüm dönemler · {{ doctor_balances|length }} doktor</small></div>
 </div>
-{% endif %}
-<header class="workspace-header">
-  <div><h1>Genel bakış</h1><p>{{ today.strftime('%d.%m.%Y') }} · Laboratuvar özeti</p></div>
-</header>
-<div class="summary-line summary-line--four" aria-label="Bu ayın özeti">
-  <div><span>Aktif doktor</span><strong>{{ total_dentists }}</strong></div>
-  <div><span>Bu ay iş emri</span><strong>{{ monthly_work_orders }}</strong></div>
-  <div><span>Bu ay iş tutarı · KDV hariç</span><strong>₺{{ "{:,.2f}".format(monthly_total_try) }}</strong></div>
-  <div><span>Toplam açık bakiye</span><strong>₺{{ "{:,.2f}".format(total_alacak_try) }}</strong></div>
+<div class="overview-grid">
+<section class="work-panel" aria-labelledby="recent-workorders-title"><div class="work-panel__header"><div><h2 id="recent-workorders-title">Son iş emirleri</h2><p>En son eklenen kayıtlar</p></div><a href="{{ url_for('parties.list_work_orders', view='month') }}" class="text-link">Tümünü gör <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+<div class="table-responsive"><table class="table align-middle overview-orders"><thead><tr><th>Hasta / doktor</th><th>İşlem</th><th class="text-end">Tutar</th></tr></thead><tbody>
+{% for wo in recent_work_orders %}<tr><td><a href="{{ url_for('parties.edit_work_order', party_id=wo.party_id, wo_id=wo.id) }}" class="record-name">{{ wo.patient_name }}</a><small class="record-meta">{{ wo.party.display_name }} · {{ wo.work_date.strftime('%d.%m') }}</small></td><td>{% set items=wo.apparatus_type|fromjson %}{% if items %}{{ items[0].name if items[0] is mapping else items[0] }}{% if items|length > 1 %}<small class="record-meta">+{{ items|length - 1 }} işlem</small>{% endif %}{% else %}—{% endif %}</td><td class="text-end num-cell">₺{{ "{:,.2f}".format(wo.total_price) }}</td></tr>
+{% else %}<tr><td colspan="3"><div class="empty-state-card"><i class="bi bi-clipboard2" aria-hidden="true"></i><h5>İlk işinizle başlayın</h5><p>Bir doktor seçip iş emri ekleyin.</p><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('parties.list_parties') }}">Doktor seç</a></div></td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="work-panel" aria-labelledby="receivables-title"><div class="work-panel__header"><div><h2 id="receivables-title">Tahsilat bekleyenler</h2><p>En yüksek açık bakiyeler</p></div><a class="text-link" href="{{ url_for('payments.list_payments') }}">Tümü <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+<div class="receivable-list">{% for row in doctor_balances[:6] %}<div class="receivable-row"><div><a class="record-name" href="{{ url_for('parties.detail_party', party_id=row.party.id) }}">{{ row.party.display_name }}</a><small class="record-meta">₺{{ "{:,.2f}".format(row.balance) }}</small></div><a href="{{ row.collection_url }}" class="collection-link" aria-label="{{ row.party.display_name }} tahsilat kaydet">Tahsilat <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>{% else %}<div class="empty-state-card"><i class="bi bi-check2-circle" aria-hidden="true"></i><h5>Açık bakiye yok</h5><p>Bekleyen bir tahsilat bulunmuyor.</p></div>{% endfor %}</div>
+</section></div>
+<div class="workspace-statusline">
+  <span>{% if whatsapp_state == 'connected' %}<span class="status-pulse-dot success" aria-hidden="true"></span>WhatsApp bağlı{% else %}<span class="status-pulse-dot warning" aria-hidden="true"></span><a id="wa-connect-banner" href="{{ url_for('whatsapp.index') }}">WhatsApp bağlı değil · Bağlan</a>{% endif %}</span>
+  {% if current_rate %}<span>Kur · EUR ₺{{ "{:,.4f}".format(current_rate.eur_to_try) }}{% if current_usd_rate %}<span class="status-divider">/</span>USD ₺{{ "{:,.4f}".format(current_usd_rate) }}{% endif %}<small> · {{ current_rate.rate_date.strftime('%d.%m.%Y') }}</small></span>{% endif %}
 </div>
-{% if current_rate %}
-<div class="rate-line">
-  <i class="bi bi-currency-exchange" aria-hidden="true"></i
-  ><span>Güncel kur</span
-  ><strong>1 EUR = ₺{{ "{:,.4f}".format(current_rate.eur_to_try) }}</strong
-  ><strong
-    >1 USD = {% if current_usd_rate %}₺{{ "{:,.4f}".format(current_usd_rate)
-    }}{% else %}—{% endif %}</strong
-  ><small>{{ current_rate.rate_date.strftime('%d.%m.%Y') }}</small>
-</div>
-{% endif %}
-<section class="work-panel" aria-labelledby="recent-workorders-title">
-  <div class="work-panel__header">
-    <div>
-      <h2 id="recent-workorders-title">Son iş emirleri</h2>
-      <p>En son eklenen beş kayıt</p>
-    </div>
-    <a
-      href="{{ url_for('parties.list_work_orders', view='month') }}"
-      class="text-link"
-      >Tüm iş emirleri <i class="bi bi-arrow-right" aria-hidden="true"></i
-    ></a>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle compact-table">
-      <thead>
-        <tr>
-          <th class="text-start col-w-date">Tarih</th>
-          <th class="text-start">Doktor</th>
-          <th class="text-start">Hasta</th>
-          <th class="text-start">İşlem</th>
-          <th class="text-end">Tutar</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for wo in recent_work_orders %}
-        <tr>
-          <td>{{ wo.work_date.strftime('%d.%m.%Y') }}</td>
-          <td>
-            <a
-              href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}"
-              >{{ wo.party.name if wo.party else '-' }}</a
-            >
-          </td>
-          <td>{{ wo.patient_name }}</td>
-          <td>
-            {% set items = wo.apparatus_type|fromjson %}{% if items is iterable
-            and items is not string and items|length > 0 %}{{ items[0].name if
-            items[0] is mapping else items[0] }}{% if items|length > 1 %} +{{
-            items|length - 1 }}{% endif %}{% else %}{{ wo.apparatus_type }}{%
-            endif %}
-          </td>
-          <td class="text-end">
-            <strong>₺{{ "{:,.2f}".format(wo.total_price) }}</strong>
-          </td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="5" class="empty-state">
-            <strong>Henüz iş emri yok.</strong><br /><a
-              href="{{ url_for('parties.list_parties') }}"
-              >İlk iş emrini girin</a
-            >
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<section class="work-panel mt-4" aria-labelledby="kasa-title">
-  <div class="work-panel__header">
-    <div>
-      <h2 id="kasa-title">Bu ayın hesapları</h2>
-      <p>Bu ay doktor bazlı tahsilat ve bakiye özeti</p>
-    </div>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('payments.list_payments') }}" class="text-link"
-        >Tahsilat ekranı <i class="bi bi-arrow-right" aria-hidden="true"></i
-      ></a>
-    </div>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle compact-table">
-      <thead>
-        <tr>
-          <th class="text-start">Doktor Adı</th>
-          <th class="text-end">Dönem toplamı</th>
-          <th class="text-end">KDV</th>
-          <th class="text-end">Tahsilat</th>
-          <th class="text-end">Bakiye</th>
-          <th class="text-start col-w-phone">Telefon</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in kasa_rows %}
-        <tr>
-          <td><strong>{{ row.doctor_name }}</strong></td>
-          <td class="text-end">₺{{ "{:,.2f}".format(row.work_total) }}</td>
-          <td class="text-end">
-            {% if row.vat_total is not none %}₺{{
-            "{:,.2f}".format(row.vat_total) }}{% else %}-{% endif %}
-          </td>
-          <td class="text-end">
-            ₺{{ "{:,.2f}".format(row.payment_total) }}
-          </td>
-          <td
-            class="text-end fw-semibold"
-          >
-            ₺{{ "{:,.2f}".format(row.balance) }}
-          </td>
-          <td>{{ row.phone or '-' }}</td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="6" class="empty-state">
-            Bu ay için hesap özeti bulunmuyor.
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-      {% if kasa_rows %}
-      <tfoot>
-        <tr class="fw-semibold">
-          <td>Toplam</td>
-          <td class="text-end">₺{{ "{:,.2f}".format(kasa_total_work) }}</td>
-          <td class="text-end">-</td>
-          <td class="text-end">
-            ₺{{ "{:,.2f}".format(kasa_total_payment) }}
-          </td>
-          <td class="text-end fw-semibold">
-            ₺{{ "{:,.2f}".format(kasa_total_balance) }}
-          </td>
-          <td></td>
-        </tr>
-      </tfoot>
-      {% endif %}
-    </table>
-  </div>
-</section>
 {% endblock %}

@@ -1,0 +1,323 @@
+        <form
+          method="GET"
+          action="{{ url_for('parties.detail_party', party_id=party.id) }}"
+          class="doctor-workorder-toolbar"
+        >
+          <nav class="period-switch" aria-label="Görünüm">
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view='month', year=year, month=month or (today.month if today is defined else 1), search=search) }}"
+              class="{% if view == 'month' %}active{% endif %}"
+              >Ay</a
+            >
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view='year', year=year, search=search) }}"
+              class="{% if view == 'year' %}active{% endif %}"
+              >Yıl</a
+            >
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view='all', search=search) }}"
+              class="{% if view == 'all' %}active{% endif %}"
+              >Tümü</a
+            >
+          </nav>
+          {% if view == 'all' %}
+          <div class="period-stepper-group">
+            <span class="px-3 text-muted fw-semibold" style="font-size: 13px;">Tüm Zamanlar</span>
+          </div>
+          {% else %}
+          <div class="period-stepper-group">
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view=view, year=previous_year, month=previous_month, search=search) }}"
+              class="btn-stepper"
+              title="Önceki dönem"
+              aria-label="Önceki dönem"
+              ><i class="bi bi-chevron-left" aria-hidden="true"></i
+            ></a>
+            <div class="stepper-divider"></div>
+            {% if view == 'month' %}
+            <div>
+              <label class="visually-hidden" for="doctor-workorder-month"
+                >Ay</label
+              >
+              <select
+                class="form-select form-select-sm"
+                id="doctor-workorder-month"
+                name="month"
+                onchange="this.form.submit()"
+              >
+                {% for month_number, month_name in months %}
+                <option
+                  value="{{ month_number }}"
+                  {% if month_number == month %}selected{% endif %}
+                >
+                  {{ month_name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
+            <div>
+              <label class="visually-hidden" for="doctor-workorder-year"
+                >Yıl</label
+              >
+              <select
+                class="form-select form-select-sm"
+                id="doctor-workorder-year"
+                name="year"
+                onchange="this.form.submit()"
+              >
+                {% for option_year in years %}
+                <option
+                  value="{{ option_year }}"
+                  {% if option_year == year %}selected{% endif %}
+                >
+                  {{ option_year }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="stepper-divider"></div>
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view=view, year=next_year, month=next_month, search=search) }}"
+              class="btn-stepper"
+              title="Sonraki dönem"
+              aria-label="Sonraki dönem"
+              ><i class="bi bi-chevron-right" aria-hidden="true"></i
+            ></a>
+          </div>
+          {% endif %}
+          <input type="hidden" name="view" value="{{ view }}" />
+          <div class="doctor-workorder-search ms-auto">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <label class="visually-hidden" for="doctor-workorder-query"
+              >İş emirlerinde ara</label
+            >
+            <input
+              type="search"
+              class="form-control form-control-sm"
+              id="doctor-workorder-query"
+              name="search"
+              value="{{ search }}"
+              placeholder="Hasta veya aparey ara..."
+              autocomplete="off"
+            />
+            {% if search %}
+            <a
+              href="{{ url_for('parties.detail_party', party_id=party.id, view=view, year=year, month=month or 1) }}"
+              class="search-clear-btn"
+              title="Aramayı Temizle"
+              aria-label="Temizle"
+              ><i class="bi bi-x-lg"></i
+            ></a>
+            {% endif %}
+          </div>
+        </form>
+
+        <!-- Desktop Table View -->
+        <div class="table-responsive d-none d-md-block">
+          <table
+            class="table table-hover align-middle mb-0 doctor-order-table"
+            id="work-orders-table"
+          >
+            <thead class="table-light">
+              <tr>
+                <th>Tarih</th>
+                <th>Hasta</th>
+                <th>Aparey Türü</th>
+                <th class="text-end">Toplam (₺)</th>
+                <th class="text-end pe-3">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for wo in work_orders %}
+              <tr
+                class="wo-row"
+                data-wo-id="{{ wo.id }}"
+                tabindex="0" aria-expanded="false" aria-controls="wo-detail-{{ wo.id }}"
+              >
+                <td class="text-nowrap">
+                  {{ wo.work_date.strftime('%d.%m.%Y') }}
+                </td>
+                <td class="fw-semibold">{{ wo.patient_name }}</td>
+                <td>
+                  {{ macros.badge_list(wo.apparatus_type, "apparatus-display badge badge-soft-aqua") }}
+                </td>
+                <td class="text-end text-nowrap fw-semibold">
+                  ₺{{ "{:,.2f}".format(wo.total_price) }}
+
+                </td>
+                <td class="text-end pe-3">
+                  <div class="btn-group btn-group-sm">
+                    <a
+                      href="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
+                      class="btn btn-outline-secondary"
+                      onclick="event.stopPropagation()"
+                      title="Düzenle"
+                      aria-label="Düzenle"
+                    >
+                      <i class="bi bi-pencil"></i>
+                    </a>
+                    <form
+                      method="POST"
+                      action="{{ url_for('parties.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
+                      class="d-inline"
+                      data-confirm="Bu iş emrini silmek istediğinize emin misiniz?"
+                      onclick="event.stopPropagation()"
+                    >
+                      <input
+                        type="hidden"
+                        name="return_to"
+                        value="party_detail"
+                      />
+                      <input
+                        type="hidden"
+                        name="return_view"
+                        value="{{ view }}"
+                      />
+                      <input
+                        type="hidden"
+                        name="return_year"
+                        value="{{ year }}"
+                      />
+                      <input
+                        type="hidden"
+                        name="return_month"
+                        value="{{ month or 1 }}"
+                      />
+                      <input
+                        type="hidden"
+                        name="return_search"
+                        value="{{ search }}"
+                      />
+                      <button
+                        type="submit"
+                        class="btn btn-outline-danger"
+                        title="Sil"
+                        aria-label="Sil"
+                      >
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              <tr class="wo-detail d-none" id="wo-detail-{{ wo.id }}">
+                <td colspan="5" class="bg-light">
+                  <div class="p-3">
+                    <div class="row">
+                      <div class="col-md-6">
+                        <strong
+                          ><i class="bi bi-person me-1"></i> Hasta:</strong
+                        >
+                        {{ wo.patient_name }}<br />
+                        <strong
+                          ><i class="bi bi-calendar me-1"></i> Tarih:</strong
+                        >
+                        {{ wo.work_date.strftime('%d.%m.%Y') }}<br />
+                        <strong
+                          ><i class="bi bi-tools me-1"></i> Aparey:</strong
+                        >
+                        {{ macros.badge_list(wo.apparatus_type) }}
+                      </div>
+                      <div class="col-md-6">
+                        <strong>Aparey Fiyatı:</strong> ₺{{
+                        "{:,.2f}".format(wo.apparatus_price) }}<br />
+                        <strong>Ekstra Fiyatı:</strong> ₺{{
+                        "{:,.2f}".format(wo.extra_price) }}<br />
+                        <strong class="text-primary">Toplam:</strong>
+                        <span class="text-primary fw-bold"
+                          >₺{{ "{:,.2f}".format(wo.total_price) }}</span
+                        >
+                      </div>
+                    </div>
+                    {% set extra_value = wo.extra_addons|clean_optional %} {% if
+                    extra_value %}
+                    <div class="mt-2">
+                      <strong>Ekstra Eklentiler:</strong>
+                      <div class="mt-1">
+                        {{ macros.badge_list(extra_value, "text-muted") }}
+                      </div>
+                    </div>
+                    {% endif %} {% set note_value = wo.notes|clean_optional %}
+                    {% if note_value %}
+                    <div class="mt-2">
+                      <strong>Notlar:</strong>
+                      <span class="text-muted">{{ note_value }}</span>
+                    </div>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="empty-state">
+                  {% if search %}"{{ search }}" için {{ period_label }}
+                  döneminde iş emri bulunamadı.{% else %}{{ period_label }}
+                  döneminde iş emri yok.{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card View -->
+        <div class="d-md-none work-order-cards">
+          {% for wo in work_orders %}
+          <div class="work-order-card">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-semibold">{{ wo.patient_name }}</div>
+                <div class="text-muted small">{{ wo.work_date.strftime('%d.%m.%Y') }}</div>
+              </div>
+              <div class="text-end">
+                <div class="fw-bold text-primary">₺{{ "{:,.2f}".format(wo.total_price) }}</div>
+              </div>
+            </div>
+            <div class="mt-2">{{ macros.badge_list(wo.apparatus_type, "apparatus-display badge badge-soft-aqua") }}</div>
+            <div class="d-flex justify-content-between small text-muted mt-2">
+              <span>Aparey: ₺{{ "{:,.2f}".format(wo.apparatus_price) }}</span>
+              <span>Ekstra: ₺{{ "{:,.2f}".format(wo.extra_price) }}</span>
+            </div>
+            {% set extra_value = wo.extra_addons|clean_optional %}
+            {% if extra_value %}
+            <div class="mt-2 small">
+              <strong>Ekstra Eklentiler:</strong>
+              {{ macros.badge_list(extra_value, "text-muted") }}
+            </div>
+            {% endif %}
+            {% set note_value = wo.notes|clean_optional %}
+            {% if note_value %}
+            <div class="mt-2 small text-muted">{{ note_value }}</div>
+            {% endif %}
+            <div class="d-flex gap-2 mt-3">
+              <a
+                href="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
+                class="btn btn-outline-secondary btn-sm flex-fill"
+              >
+                <i class="bi bi-pencil" aria-hidden="true"></i> Düzenle
+              </a>
+              <form
+                method="POST"
+                action="{{ url_for('parties.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
+                class="flex-fill"
+                data-confirm="Bu iş emrini silmek istediğinize emin misiniz?"
+              >
+                <input type="hidden" name="return_to" value="party_detail" />
+                <input type="hidden" name="return_view" value="{{ view }}" />
+                <input type="hidden" name="return_year" value="{{ year }}" />
+                <input type="hidden" name="return_month" value="{{ month or 1 }}" />
+                <input type="hidden" name="return_search" value="{{ search }}" />
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                  <i class="bi bi-trash" aria-hidden="true"></i> Sil
+                </button>
+              </form>
+            </div>
+          </div>
+          {% else %}
+          <p class="empty-state">
+            {% if search %}"{{ search }}" için {{ period_label }} döneminde iş emri bulunamadı.
+            {% else %}{{ period_label }} döneminde iş emri yok.{% endif %}
+          </p>
+          {% endfor %}
+        </div>

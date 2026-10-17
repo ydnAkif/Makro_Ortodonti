@@ -253,7 +253,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     if (themeToggle) {
         themeToggle.addEventListener('click', function() {
-            var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            var isDark = (document.documentElement.getAttribute('data-bs-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
             var icon = themeToggle.querySelector('i');
             if (isDark) {
                 document.documentElement.setAttribute('data-bs-theme', 'light');
@@ -403,85 +403,88 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // ── Command Palette (Cmd + K / Ctrl + K) ───────────────────
-    document.addEventListener('keydown', function(e) {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-            e.preventDefault();
-            var modalEl = document.getElementById('commandPaletteModal');
-            if (modalEl) {
-                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.toggle();
+    document.querySelectorAll('[data-select-on-focus]').forEach(function(input) {
+        input.addEventListener('focus', function() { input.select(); });
+        if (document.activeElement === input) input.select();
+    });
+
+    // Global navigation and form shortcuts avoid text fields and confirmation actions.
+    document.addEventListener('keydown', function(event) {
+        var editing = event.target.matches('input, textarea, select, [contenteditable="true"]');
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+            var palette = document.getElementById('commandPaletteModal');
+            if (palette) { event.preventDefault(); bootstrap.Modal.getOrCreateInstance(palette).toggle(); }
+        } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && editing) {
+            var form = event.target.closest('form');
+            if (form && !form.hasAttribute('data-confirm') && !form.querySelector('[data-confirm]')) { event.preventDefault(); form.requestSubmit(); }
+        } else if (!editing && !document.querySelector('.modal.show')) {
+            if (event.key === '/') {
+                var search = document.querySelector('#doctor-search, #doctor-workorder-query, #workorder-search, #catalog-search, input[name="search"]');
+                if (search) { event.preventDefault(); search.focus(); search.select(); }
+            } else if (event.altKey && event.code === 'KeyN') {
+                var action = document.querySelector('[data-shortcut-new]');
+                if (action) { event.preventDefault(); action.click(); }
+            } else if (event.key === '?') {
+                var help = document.getElementById('shortcutsModal');
+                if (help) { event.preventDefault(); bootstrap.Modal.getOrCreateInstance(help).show(); }
             }
         }
     });
 
     var cmdModal = document.getElementById('commandPaletteModal');
     if (cmdModal) {
-        cmdModal.addEventListener('shown.bs.modal', function() {
-            var input = document.getElementById('cmdPaletteInput');
-            if (input) {
-                input.focus();
-            }
-        });
-
         var cmdInput = document.getElementById('cmdPaletteInput');
         var cmdResults = document.getElementById('cmdPaletteResults');
-        if (cmdInput && cmdResults) {
-            var debounceTimer = null;
-            cmdInput.addEventListener('input', function() {
-                clearTimeout(debounceTimer);
-                var query = cmdInput.value.trim();
-                if (!query) {
-                    cmdResults.innerHTML = '<div class="text-center text-muted py-3"><small>Doktor, hasta veya iş emri ara...</small></div>';
-                    return;
-                }
-                debounceTimer = setTimeout(function() {
-                    cmdResults.innerHTML = '<div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm me-2"></div>Aranıyor...</div>';
-                    fetch('/api/v1/search?q=' + encodeURIComponent(query))
-                        .then(function(res) { return res.json(); })
-                        .then(function(data) {
-                            var items = data.items || data.data || data;
-                            cmdResults.innerHTML = '';
-                            if (Array.isArray(items) && items.length > 0) {
-                                var group = document.createElement('div');
-                                group.className = 'list-group list-group-flush';
-                                items.slice(0, 10).forEach(function(item) {
-                                    var a = document.createElement('a');
-                                    a.className = 'list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2';
-                                    a.href = item.url || (item.id ? '/parties/' + item.id : '#');
-
-                                    var leftDiv = document.createElement('div');
-                                    var strong = document.createElement('strong');
-                                    strong.textContent = item.name || item.display_name || 'Kayıt';
-                                    leftDiv.appendChild(strong);
-                                    if (item.subtitle) {
-                                        var sub = document.createElement('small');
-                                        sub.className = 'text-muted ms-2';
-                                        sub.textContent = item.subtitle;
-                                        leftDiv.appendChild(sub);
-                                    }
-
-                                    var badge = document.createElement('span');
-                                    badge.className = 'badge bg-secondary-subtle text-secondary small';
-                                    badge.textContent = item.type || 'Doktor';
-
-                                    a.appendChild(leftDiv);
-                                    a.appendChild(badge);
-                                    group.appendChild(a);
-                                });
-                                cmdResults.appendChild(group);
-                            } else {
-                                cmdResults.innerHTML = '<div class="text-center text-muted py-3"><small>Sonuç bulunamadı</small></div>';
-                            }
-                        })
-                        .catch(function() {
-                            cmdResults.innerHTML = '<div class="text-center text-danger py-3"><small>Arama sırasında bir hata oluştu.</small></div>';
+        var defaultDestinations = cmdResults.innerHTML;
+        var destinationLinks = Array.from(cmdResults.querySelectorAll('a')).map(function(link) { return link.cloneNode(true); });
+        var debounceTimer;
+        var commandRequest;
+        var requestNumber = 0;
+        cmdModal.addEventListener('shown.bs.modal', function() { cmdInput.focus(); });
+        cmdModal.addEventListener('keydown', function(event) {
+            var links = Array.from(cmdResults.querySelectorAll('a'));
+            if (!links.length) return;
+            var index = links.indexOf(document.activeElement);
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var step = event.key === 'ArrowDown' ? 1 : -1;
+                links[index < 0 ? (step > 0 ? 0 : links.length - 1) : (index + step + links.length) % links.length].focus();
+            } else if (event.key === 'Enter' && document.activeElement === cmdInput) {
+                event.preventDefault(); links[0].click();
+            }
+        });
+        cmdInput.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            if (commandRequest) commandRequest.abort();
+            var number = ++requestNumber;
+            var query = cmdInput.value.trim();
+            if (!query) { cmdResults.innerHTML = defaultDestinations; return; }
+            debounceTimer = setTimeout(function() {
+                commandRequest = new AbortController();
+                cmdResults.textContent = 'Aranıyor…';
+                fetch('/api/v1/search?q=' + encodeURIComponent(query), {signal: commandRequest.signal})
+                    .then(function(response) { if (!response.ok) throw new Error('search'); return response.json(); })
+                    .then(function(data) {
+                        if (number !== requestNumber) return;
+                        var items = data.items || data.data || [];
+                        cmdResults.replaceChildren();
+                        var group = document.createElement('div'); group.className = 'list-group list-group-flush';
+                        destinationLinks.filter(function(link) { return normalizeText(link.textContent).includes(normalizeText(query)); }).forEach(function(link) { group.appendChild(link.cloneNode(true)); });
+                        items.slice(0, 10).forEach(function(item) {
+                            var link = document.createElement('a');
+                            link.className = 'list-group-item list-group-item-action d-flex align-items-center justify-content-between';
+                            link.href = item.url;
+                            var title = document.createElement('span'); title.textContent = item.name || item.display_name || 'Kayıt';
+                            if (item.subtitle) { var sub = document.createElement('small'); sub.textContent = item.subtitle; title.appendChild(sub); }
+                            var type = document.createElement('small'); type.className = 'ms-3'; type.textContent = {'dentist': 'Doktor', 'party': 'Doktor', 'work_order': 'İş emri', 'patient': 'Hasta'}[item.type] || item.type || '';
+                            link.append(title, type); group.appendChild(link);
                         });
-                }, 250);
-            });
-        }
+                        if (group.childElementCount) cmdResults.appendChild(group);
+                        else { var empty = document.createElement('p'); empty.className = 'text-muted p-3 mb-0 small'; empty.textContent = 'Sonuç bulunamadı. Farklı bir ad veya hasta adı deneyin.'; cmdResults.appendChild(empty); }
+                    }).catch(function(error) { if (error.name !== 'AbortError' && number === requestNumber) cmdResults.textContent = 'Arama tamamlanamadı. Yeniden deneyin.'; });
+            }, 180);
+        });
     }
-
 
     // Settings sections retain deep links used by save and backup actions.
     var settingsRoot = document.querySelector('[data-settings]');

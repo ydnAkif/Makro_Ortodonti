@@ -24,7 +24,7 @@
                 <form method="POST" action="{{ url_for('parties.edit_party', party_id=party.id) if party else url_for('parties.add_party') }}">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label for="name" class="form-label">Ünvan / Firma Adı <span class="text-danger">*</span></label>
+                            <label for="name" class="form-label">Doktor adı <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" id="name" name="name" value="{{ party.name|default('', true) }}" required>
                         </div>
                         <div class="col-md-6">
@@ -49,7 +49,8 @@
                         </div>
                         <div class="col-md-4">
                             <label for="previous_balance" class="form-label">Önceden devreden borç (₺)</label>
-                            <input type="number" class="form-control" id="previous_balance" name="previous_balance" value="{{ party.previous_balance|default('0.00', true) }}" step="0.01" min="0" inputmode="decimal">
+                            <input type="number" class="form-control" id="previous_balance" name="previous_balance" value="{{ party.previous_balance|default('0.00', true) }}" step="0.01" min="{{ party.previous_balance_collected if party else 0 }}" inputmode="decimal" aria-describedby="previous-balance-help">
+                            <div class="form-text" id="previous-balance-help">İş emirlerinden önce devreden toplam borç. Yapılan tahsilatlar bu tutardan düşülür.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="billing_title" class="form-label">Resmi Fatura Ünvanı <small class="text-muted">(Boşsa doktor adı kullanılır)</small></label>
@@ -87,7 +88,7 @@
                     </div>
 
                     <hr>
-                    <div class="d-flex justify-content-between">
+                    <div class="form-actions">
                         <a href="{{ url_for('parties.list_parties') }}" class="btn btn-outline-secondary">
                             <i class="bi bi-arrow-left"></i> İptal
                         </a>

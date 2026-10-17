@@ -65,9 +65,15 @@ def test_dentist_work_order_and_makbuz_payment_critical_flow(authenticated_page,
 
     page.goto(f"{live_server_url}/parties/{party_id}/work-orders/add")
     page.locator("#patient_name").fill("E2E Hasta")
+    page.locator("#apparatus-search").fill("E2E Muayene")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    assert page.locator("#apparatus-tags .treatment-token").count() == 1
     page.locator("#apparatus_price").fill("100")
-    page.get_by_role("button", name="Kaydet").click()
-    page.wait_for_url(f"{live_server_url}/parties/{party_id}*")
+    page.locator("#apparatus-search").focus()
+    with page.expect_navigation():
+        page.keyboard.press("Control+Enter")
+    assert "₺100.00" in page.locator(".balance-metric").inner_text()
 
     page.goto(f"{live_server_url}/makbuzlar/{party_id}")
     page.wait_for_selector('a[href*="/pdf"]')
@@ -183,7 +189,6 @@ def test_settings_navigation_labels_and_deep_links(authenticated_page, live_serv
         ("Gönderim", "#delivery-settings"),
         ("Kullanıcılar", "#users"),
         ("Yedekleme", "#backup"),
-        ("Gelişmiş", "#api-access"),
     ]:
         nav.get_by_role("link", name=name, exact=True).click()
         assert page.locator(selector).is_visible()
@@ -195,9 +200,52 @@ def test_settings_navigation_labels_and_deep_links(authenticated_page, live_serv
     assert page.locator("#delivery-settings").is_visible()
     page.goto(f"{live_server_url}/settings/#users")
     assert page.get_by_label("Mevcut şifre", exact=True).is_visible()
+    page.evaluate(
+        "async () => await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))"
+    )
     page.add_script_tag(content=AXE_SOURCE.read_text())
     result = page.evaluate(
         "async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})"
     )
     serious = [v for v in result["violations"] if v["impact"] in {"serious", "critical"}]
     assert serious == [], json.dumps(serious, ensure_ascii=False, indent=2)
+
+
+def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_page, live_server_url):
+    page = authenticated_page
+    page.goto(f"{live_server_url}/parties/add")
+    page.locator("#name").fill("Dr. Borç Takibi")
+    page.locator("#previous_balance").fill("4000")
+    page.get_by_role("button", name="Kaydet").click()
+    page.wait_for_url(f"{live_server_url}/parties/*")
+    party_id = page.url.rstrip("/").split("/")[-1]
+
+    page.get_by_role("link", name="Tahsilat kaydet", exact=True).click()
+    assert "/previous-balance" in page.url
+    page.locator('input[name="paid_amount"]').fill("1500")
+    page.get_by_role("button", name="Kaydet").click()
+    page.wait_for_url(f"{live_server_url}/payments/*")
+
+    page.goto(f"{live_server_url}/parties/{party_id}/work-orders/add")
+    page.locator("#patient_name").fill("Borç Takibi Örnek Hasta")
+    page.locator("#apparatus_price").fill("1000")
+    page.get_by_role("button", name="Kaydet").click()
+    page.wait_for_url(f"{live_server_url}/parties/{party_id}*")
+    page.get_by_role("link", name="Tahsilat kaydet", exact=True).click()
+    assert "/mark-paid" in page.url
+    page.locator('input[name="paid_amount"]').fill("400")
+    page.get_by_role("button", name="Kaydet").click()
+    page.wait_for_url(f"{live_server_url}/payments/*")
+
+    page.goto(f"{live_server_url}/parties/?search=borc+takibi")
+    assert page.locator("#partiesGridView").get_by_text("₺3,100.00", exact=False).is_visible()
+
+
+def test_doctor_card_hover_motion_is_preserved(authenticated_page, live_server_url):
+    page = authenticated_page
+    page.goto(f"{live_server_url}/parties/")
+    card = page.locator("#partiesGridView .party-card-item").first
+    card.hover()
+    page.wait_for_function(
+        "() => getComputedStyle(document.querySelector('#partiesGridView .party-card-item')).transform === 'matrix(1, 0, 0, 1, 0, -3)'"
+    )

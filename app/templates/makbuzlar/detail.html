@@ -169,7 +169,7 @@
                     <button type="submit" class="btn btn-outline-primary" {% if not party.email %}disabled title="Doktorun e-posta adresi kayıtlı değil"{% endif %}><i class="bi bi-envelope"></i> E-posta Gönder</button>
                 </form>
 
-                {% if makbuz.status == 'sent' %}
+                {% if makbuz.outstanding_amount > 0 %}
                 <a href="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Ödeme Kaydet</a>
                 {% elif makbuz.status == 'paid' %}
                 <form method="POST" action="{{ url_for('payments.unmark_paid', makbuz_id=makbuz.id) }}" data-confirm="Ödeme kaydı geri alınsın mı?">

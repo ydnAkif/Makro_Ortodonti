@@ -130,6 +130,31 @@ def index():
         )
     )
 
+    doctor_balances = []
+    for doctor in active_doctors:
+        summaries = makbuz_by_party.get(doctor.id, [])
+        balance = money(
+            doctor.previous_balance_outstanding
+            + sum((m.outstanding_amount for m in summaries if m.affects_balance), Decimal("0.00"))
+        )
+        if balance <= 0:
+            continue
+        open_summary = next(
+            (
+                m
+                for m in sorted(summaries, key=lambda m: (m.year, m.month), reverse=True)
+                if m.outstanding_amount > 0 and m.affects_balance
+            ),
+            None,
+        )
+        collection_url = (
+            url_for("payments.mark_paid", makbuz_id=open_summary.id)
+            if open_summary
+            else url_for("payments.pay_previous_balance", party_id=doctor.id)
+        )
+        doctor_balances.append({"party": doctor, "balance": balance, "collection_url": collection_url})
+    doctor_balances.sort(key=lambda row: row["balance"], reverse=True)
+
     return render_template(
         "dashboard/index.html",
         today=today,
@@ -146,4 +171,5 @@ def index():
         current_rate=current_rate,
         current_usd_rate=current_rate.usd_to_try if current_rate else None,
         total_alacak_try=total_alacak_try,
+        doctor_balances=doctor_balances,
     )

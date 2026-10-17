@@ -256,7 +256,7 @@ class TestReportsRoutes:
         response = client.get("/reports/?period=this_month")
         assert response.status_code == 200
         html = response.get_data(as_text=True)
-        assert "Muhasebe Raporları" in html
+        assert "<h1>Raporlar</h1>" in html
 
     def test_index_all_periods(self, client, app):
         login(client, "admin", "admin-pass")

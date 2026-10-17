@@ -3237,7 +3237,7 @@ textarea.form-control {
     border-radius: var(--radius-md);
     padding: 1.1rem;
     box-shadow: var(--shadow-sm);
-    transition: all .2s ease;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -3341,7 +3341,6 @@ textarea.form-control {
 #partiesContainer[data-view="grid"] #partiesTableView,
 #partiesContainer[data-view="table"] #partiesGridView { display: none; }
 #partiesContainer:not(:has(#partiesGridView)) #partiesTableView { display: block; }
-.party-card-item:hover { transform: none; box-shadow: var(--shadow-sm); }
 .party-avatar { background: var(--aqua-100); color: var(--aqua-700); box-shadow: none; }
 .party-card-balance { font-size: .78rem; color: var(--ink-600); white-space: nowrap; }
 .party-card-stat-label { text-transform: none; font-size: .74rem; }

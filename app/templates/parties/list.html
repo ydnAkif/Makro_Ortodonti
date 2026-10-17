@@ -5,7 +5,7 @@
   <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="workspace-actions">
     <a href="{{ url_for('parties.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
-    <a href="{{ url_for('parties.add_party') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
+    <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
   </div>
 </header>
 <div class="summary-line" aria-label="Genel hesap bilgileri">

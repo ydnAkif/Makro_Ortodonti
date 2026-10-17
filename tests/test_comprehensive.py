@@ -683,7 +683,7 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
 
     report = client.get("/reports/").get_data(as_text=True)
     assert "Tahsil edilen" in report
-    assert "Muhasebe Raporları" in report
+    assert "<h1>Raporlar</h1>" in report
     assert "<span>Tahsil edilen (₺)</span><strong>₺0.00</strong>" in report
     assert "<span>Açık bakiye (₺)</span><strong>₺2,000.00</strong>" in report
 
