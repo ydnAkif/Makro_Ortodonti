@@ -2,6 +2,14 @@
 {% block title %}Ana Masa & Hızlı İş Defteri - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% if whatsapp_state != 'connected' %}
+<div id="wa-connect-banner" class="notice-strip notice-strip--glass mb-3" role="status">
+    <span class="status-pulse-dot warning"></span>
+    <i class="bi bi-whatsapp text-warning" aria-hidden="true"></i>
+    <span><strong>WhatsApp bağlı değil.</strong> Aylık hesap özeti göndermek için bağlantıyı kurun.</span>
+    <a href="{{ url_for('whatsapp.index') }}" class="btn btn-sm btn-outline-warning ms-auto">Bağlan</a>
+</div>
+{% endif %}
 <header class="workspace-header">
     <div>
         <h1>Ana Masa & Hızlı İş Defteri</h1>
@@ -20,6 +28,15 @@
         </form>
     </div>
 </header>
+
+{% if current_rate %}
+<div class="rate-line">
+    <i class="bi bi-currency-exchange" aria-hidden="true"></i><span>Güncel kur</span>
+    <strong>1 EUR = ₺{{ "{:,.4f}".format(current_rate.eur_to_try) }}</strong>
+    <strong>1 USD = {% if current_usd_rate %}₺{{ "{:,.4f}".format(current_usd_rate) }}{% else %}—{% endif %}</strong>
+    <small>{{ current_rate.rate_date.strftime('%d.%m.%Y') }}</small>
+</div>
+{% endif %}
 
 <!-- 1. SERİ HIZLI İŞ DEFTERİ GİRİŞ PANELİ (Zero-Reload AJAX + Tek Tık İşlem Çipleri) -->
 <section class="fast-entry-card mb-3" aria-label="Hızlı İş Defteri Girişi">
