@@ -1258,100 +1258,60 @@ def test_reports_no_double_counting_and_party_payments(app):
         assert overview.outstanding_try == Decimal("2400.00")
 
 
-def test_v4_quick_add_work_order_and_fx_conversion(client, app):
-    from app.models.models import ExchangeRate, Treatment
-
+def test_removed_quick_actions_cannot_create_records(client, app):
     login(client, "admin", "admin-pass")
-    today = date.today()
     with app.app_context():
-        p = Party(party_type=PartyType.DENTIST, name="Dr. Hızlı Defter", applies_kdv=True)
-        t_eur = Treatment(name="Şeffaf Plak (EUR)", price_eur=Decimal("50.00"), currency="EUR", is_active=True)
-        existing_rate = db.session.execute(
-            db.select(ExchangeRate).where(ExchangeRate.rate_date == today)
-        ).scalar_one_or_none()
-        if existing_rate:
-            existing_rate.eur_to_try = Decimal("38.0000")
-            existing_rate.usd_to_try = Decimal("34.0000")
-        else:
-            db.session.add(
-                ExchangeRate(
-                    rate_date=today,
-                    eur_to_try=Decimal("38.0000"),
-                    usd_to_try=Decimal("34.0000"),
-                    source="ecb",
-                )
-            )
-        db.session.add_all([p, t_eur])
-        db.session.commit()
-        pid = p.id
-
-    resp = client.post(
+        before = db.session.scalar(db.select(db.func.count(WorkOrder.id)))
+    for path in (
         "/parties/work-orders/quick-add",
-        data={
-            "party_id": str(pid),
-            "work_date": today.isoformat(),
-            "patient_name": "Zeynep Kaya",
-            "item_name": "Şeffaf Plak (EUR)",
-            "price_tl": "",  # empty -> auto-calculate 50 EUR * 38.00 = 1900.00 TL
-        },
-        follow_redirects=True,
-    )
-    assert resp.status_code == 200
+        "/parties/1/toggle-kdv",
+        "/payments/quick-collect",
+        "/makbuzlar/luca-bulk",
+    ):
+        assert client.post(path).status_code == 404
     with app.app_context():
-        wo = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == pid)).scalar_one()
-        assert wo.patient_name == "Zeynep Kaya"
-        assert wo.total_price == Decimal("1900.00")
+        assert db.session.scalar(db.select(db.func.count(WorkOrder.id))) == before
 
 
-def test_v4_luca_invoice_and_excel_export(client, app):
+def test_provider_independent_invoice_export_and_kdv_detail(client, app):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
     login(client, "admin", "admin-pass")
     today = date.today()
     with app.app_context():
-        p = Party(
-            party_type=PartyType.DENTIST,
-            name="Dr. Luca Faturalı",
-            billing_title="Dr. Luca Ortodonti Kliniği Ltd. Şti.",
-            tax_id="1234567890",
-            tax_office="Şişli",
-            applies_kdv=True,
-            notification_channel="email",
-            email="luca@example.com",
-        )
+        p = Party(party_type=PartyType.DENTIST, name="Dr. Fatura Örnek", applies_kdv=True)
         db.session.add(p)
         db.session.flush()
-        wo = WorkOrder(
-            party_id=p.id,
-            work_date=today,
-            patient_name="Ali Demir",
-            apparatus_type="Hawley",
-            apparatus_price=Decimal("1500.00"),
-            extra_price=Decimal("0.00"),
-            total_price=Decimal("1500.00"),
-        )
-        db.session.add(wo)
-        db.session.commit()
         pid = p.id
+        db.session.add(
+            WorkOrder(
+                party_id=pid,
+                work_date=today,
+                patient_name="Örnek Hasta",
+                apparatus_type="Hawley",
+                apparatus_price=Decimal("1500.00"),
+                extra_price=Decimal("0.00"),
+                total_price=Decimal("1500.00"),
+            )
+        )
+        db.session.commit()
 
-    # Bulk Luca invoice issuance for the period
-    bulk_resp = client.post(
-        "/makbuzlar/luca-bulk",
-        data={"year": str(today.year), "month": str(today.month)},
-        follow_redirects=True,
-    )
-    assert bulk_resp.status_code == 200
-
+    client.post(f"/makbuzlar/{pid}/generate", data={"year": today.year, "month": today.month, "vat_applied": "on"})
+    resp = client.get(f"/makbuzlar/fatura-listesi.xlsx?year={today.year}&month={today.month}")
+    assert resp.status_code == 200
+    workbook = load_workbook(BytesIO(resp.data))
+    rows = list(workbook.active.values)
+    assert rows[1][8:12] == (1500, 10, 150, 1650)
+    assert rows[1][0] in (None, "")
+    workbook.close()
     with app.app_context():
-        m = db.session.execute(
-            db.select(Makbuz).where(Makbuz.party_id == pid, Makbuz.year == today.year, Makbuz.month == today.month)
-        ).scalar_one()
-        assert m.luca_status == "sent"
-        assert m.luca_invoice_no is not None
-        assert m.luca_ettn is not None
-
-    # Luca Excel export
-    xlsx_resp = client.get(f"/makbuzlar/luca-export.xlsx?year={today.year}&month={today.month}")
-    assert xlsx_resp.status_code == 200
-    assert "spreadsheetml" in xlsx_resp.content_type
+        m = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == pid)).scalar_one()
+        assert m.luca_status != "sent"
+        assert m.luca_invoice_no is None
+    detail = client.get(f"/makbuzlar/{pid}?year={today.year}&month={today.month}")
+    assert detail.status_code == 200
+    assert "Luca e-Fatura" not in detail.get_data(as_text=True)
 
 
 def test_v4_dentist_self_service_portal_isolation(client, app):

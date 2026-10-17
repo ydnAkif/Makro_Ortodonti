@@ -51,7 +51,7 @@ def _resolve_portal_party() -> Party:
     if party_id:
         return db.get_or_404(Party, party_id)
     first_party = db.session.execute(
-        db.select(Party).where(Party.is_active.is_(True)).order_by(Party.id.asc())
+        db.select(Party).where(Party.is_active.is_(True)).order_by(Party.id.asc()).limit(1)
     ).scalar_one_or_none()
     if not first_party:
         abort(404)

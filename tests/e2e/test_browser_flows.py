@@ -123,3 +123,81 @@ def test_parties_live_search_without_page_reload(authenticated_page, live_server
     assert page.evaluate("document.activeElement.name") == "search"
     # Adres çubuğu aramayla senkron (yenile/yer imi çalışsın)
     assert "search=pinar" in page.url
+
+
+def test_statement_selection_requires_month_view(authenticated_page, live_server_url):
+    from datetime import date
+
+    page = authenticated_page
+    today = date.today()
+    page.goto(f"{live_server_url}/makbuzlar/?view=month&year={today.year}&month={today.month}")
+    assert page.locator("#bulk-send-button").is_disabled()
+    page.locator("#select-all-parties").check()
+    assert page.locator("#bulk-send-button").is_enabled()
+    page.goto(f"{live_server_url}/makbuzlar/?view=year&year={today.year}")
+    assert page.locator("#select-all-parties").is_disabled()
+    assert page.locator("#bulk-send-button").is_disabled()
+
+
+@pytest.mark.parametrize("path", ["/parties/", "/parties/work-orders", "/makbuzlar/"])
+def test_minimal_lists_remain_usable_on_mobile_and_dark_mode(authenticated_page, live_server_url, path):
+    page = authenticated_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server_url}{path}")
+    page.locator(".theme-toggle").click()
+    page.evaluate(
+        "async () => await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))"
+    )
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.locator("#partiesGridView" if path == "/parties/" else "table").first.is_visible()
+    page.add_script_tag(content=AXE_SOURCE.read_text())
+    result = page.evaluate(
+        "async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})"
+    )
+    serious = [v for v in result["violations"] if v["impact"] in {"serious", "critical"}]
+    assert serious == [], json.dumps(serious, ensure_ascii=False, indent=2)
+
+
+def test_doctor_card_and_table_preference_survives_live_search(authenticated_page, live_server_url):
+    page = authenticated_page
+    page.goto(f"{live_server_url}/parties/")
+    assert page.locator("#partiesGridView").is_visible()
+    page.get_by_role("button", name="Tablo görünümü").click()
+    assert page.locator("#partiesTableView").is_visible()
+    page.locator("#doctor-search").fill("pinar")
+    page.wait_for_function("() => document.querySelectorAll('#partiesTableView tbody tr').length === 1")
+    assert page.locator("#partiesTableView").is_visible()
+    page.get_by_role("button", name="Kart görünümü").click()
+    assert page.locator("#partiesGridView .party-card-item").count() == 1
+    page.reload()
+    assert page.locator("#partiesGridView").is_visible()
+
+
+def test_settings_navigation_labels_and_deep_links(authenticated_page, live_server_url):
+    page = authenticated_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{live_server_url}/settings/")
+    assert page.get_by_label("Laboratuvar adı", exact=True).is_visible()
+    nav = page.get_by_role("navigation", name="Ayar bölümleri")
+    for name, selector in [
+        ("Gönderim", "#delivery-settings"),
+        ("Kullanıcılar", "#users"),
+        ("Yedekleme", "#backup"),
+        ("Gelişmiş", "#api-access"),
+    ]:
+        nav.get_by_role("link", name=name, exact=True).click()
+        assert page.locator(selector).is_visible()
+        assert not page.locator("#general-settings").is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    nav.get_by_role("link", name="Gönderim", exact=True).click()
+    page.locator("#delivery-settings").get_by_role("button", name="Kaydet", exact=True).click()
+    page.wait_for_url(f"{live_server_url}/settings/#delivery-settings")
+    assert page.locator("#delivery-settings").is_visible()
+    page.goto(f"{live_server_url}/settings/#users")
+    assert page.get_by_label("Mevcut şifre", exact=True).is_visible()
+    page.add_script_tag(content=AXE_SOURCE.read_text())
+    result = page.evaluate(
+        "async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})"
+    )
+    serious = [v for v in result["violations"] if v["impact"] in {"serious", "critical"}]
+    assert serious == [], json.dumps(serious, ensure_ascii=False, indent=2)

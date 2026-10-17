@@ -1,14 +1,11 @@
-{# Diş hekimi sonuç görünümü (Kart Grid & Modern Tablo). Canlı arama desteği ile. #}
-<div id="partiesContainer" class="parties-view-grid">
-  {% if parties %}
-  
-  <!-- 🎴 1. KART GRID GÖRÜNÜMÜ -->
+<div id="partiesContainer" data-view="grid">
+{% if parties %}
   <div class="parties-cards-grid" id="partiesGridView">
     {% for p in parties %}
     {% set finance = kasa_by_party.get(p.id) %}
-    {% set initials = (p.display_name[:2] if p.display_name else 'DH')|upper %}
+    {% set initials = (p.display_name|replace('Dr. ', ''))[:2]|upper %}
     {% set bal = finance.balance if finance else 0 %}
-    <div class="party-card-item">
+    <article class="party-card-item">
       <div class="party-card-header">
         <div class="d-flex align-items-center gap-3">
           <div class="party-avatar">{{ initials }}</div>
@@ -26,19 +23,19 @@
           </div>
         </div>
         {% if bal > 0 %}
-        <span class="badge-tint badge-tint-warning" title="Ödenmemiş Bakiye"><i class="bi bi-exclamation-circle"></i> ₺{{ "{:,.2f}".format(bal) }}</span>
+        <span class="party-card-balance" title="Açık bakiye · tüm dönemler"><i class="bi bi-exclamation-circle"></i> ₺{{ "{:,.2f}".format(bal) }}</span>
         {% else %}
-        <span class="badge-tint badge-tint-success"><i class="bi bi-check-circle-fill"></i> Borçsuz</span>
+        <span class="party-card-balance"><i class="bi bi-check-circle-fill"></i> Borçsuz</span>
         {% endif %}
       </div>
 
-      <div class="party-card-body">
+      <div class="party-card-body" aria-label="Bu ayın tutarları">
         <div class="party-card-stat">
-          <span class="party-card-stat-label">İŞ TOPLAMI</span>
+          <span class="party-card-stat-label">Bu ay toplam</span>
           <span class="party-card-stat-val">₺{{ "{:,.2f}".format(finance.work_total if finance else 0) }}</span>
         </div>
         <div class="party-card-stat text-end">
-          <span class="party-card-stat-label">TAHSİLAT</span>
+          <span class="party-card-stat-label">Bu ay tahsilat</span>
           <span class="party-card-stat-val text-success">₺{{ "{:,.2f}".format(finance.payment_total if finance else 0) }}</span>
         </div>
       </div>
@@ -46,11 +43,11 @@
       <div class="party-card-footer">
         {% if p.is_active %}
         <a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary flex-grow-1">
-          <i class="bi bi-clipboard2-plus me-1"></i>İş Emri Gir
+          <i class="bi bi-clipboard2-plus me-1"></i>İş emri ekle
         </a>
         {% else %}
         <form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}" class="flex-grow-1 d-flex">
-          <button type="submit" class="btn btn-sm btn-outline-success flex-grow-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm btn-outline-success flex-grow-1">
             <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifleştir
           </button>
         </form>
@@ -59,99 +56,39 @@
           <i class="bi bi-person me-1"></i>Detay
         </a>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
 
-  <!-- 📑 2. MODERN TABLO GÖRÜNÜMÜ -->
-  <div class="work-panel d-none" id="partiesTableView">
-    <div class="table-responsive">
-      <table class="table party-table-modern align-middle mb-0">
-        <thead>
-          <tr>
-            <th class="text-start">Doktor / İletişim</th>
-            <th class="text-end">İş Toplamı</th>
-            <th class="text-end">KDV</th>
-            <th class="text-end">Tahsilat</th>
-            <th class="text-center col-w-balance">Bakiye Durumu</th>
-            <th class="text-start">Vergi No / TC</th>
-            <th class="text-end col-w-actions">İşlem</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for p in parties %}
-          {% set finance = kasa_by_party.get(p.id) %}
-          {% set initials = (p.display_name[:2] if p.display_name else 'DH')|upper %}
-          {% set bal = finance.balance if finance else 0 %}
-          <tr>
-            <td class="text-start">
-              <div class="d-flex align-items-center gap-3">
-                <div class="party-avatar" style="width:36px;height:36px;font-size:0.8rem;">{{ initials }}</div>
-                <div>
-                  <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="fw-bold text-decoration-none text-reset d-block">
-                    {{ p.display_name }}
-                    {% if not p.is_active %}<span class="badge bg-secondary ms-1 small">Pasif</span>{% endif %}
-                  </a>
-                  {% if p.phone %}
-                  <a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" class="small phone-wa-link text-decoration-none d-inline-block mt-1" title="WhatsApp Mesajı Gönder">
-                    <i class="bi bi-whatsapp text-success me-1"></i>{{ p.phone|phone_display }}
-                  </a>
-                  {% endif %}
-                </div>
-              </div>
-            </td>
-            <td class="text-end num-cell fw-semibold">₺{{ "{:,.2f}".format(finance.work_total if finance else 0) }}</td>
-            <td class="text-end num-cell text-muted small">
-              {% if p.applies_kdv %}
-              {% if finance and finance.vat_total is not none %}₺{{ "{:,.2f}".format(finance.vat_total) }}{% else %}₺0.00{% endif %}
-              {% else %}-{% endif %}
-            </td>
-            <td class="text-end num-cell text-success fw-semibold">₺{{ "{:,.2f}".format(finance.payment_total if finance else 0) }}</td>
-            <td class="text-center col-w-balance">
-              {% if bal > 0 %}
-              <span class="badge-tint badge-tint-warning"><i class="bi bi-exclamation-circle me-1"></i>₺{{ "{:,.2f}".format(bal) }}</span>
-              {% else %}
-              <span class="badge-tint badge-tint-success"><i class="bi bi-check-circle-fill me-1"></i>Borçsuz</span>
-              {% endif %}
-            </td>
-            <td class="text-start small text-muted font-monospace">{{ p.tax_id or '—' }}</td>
-            <td class="text-end col-w-actions">
-              <div class="d-inline-flex gap-1 align-items-center justify-content-end text-nowrap">
-                {% if p.is_active %}
-                <a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary text-nowrap" title="İş Emri Gir">
-                  <i class="bi bi-clipboard2-plus me-1"></i>İş Emri
-                </a>
-                {% else %}
-                <form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}" class="d-inline">
-                  <button type="submit" class="btn btn-sm btn-outline-success text-nowrap" title="Yeniden Aktifleştir">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifleştir
-                  </button>
-                </form>
-                {% endif %}
-                <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary text-nowrap" title="Detay">
-                  <i class="bi bi-person me-1"></i>Detay
-                </a>
-              </div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+{% endif %}
+<section class="work-panel" id="partiesTableView" aria-label="Doktor tablosu">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 doctor-table">
+      <thead><tr>
+        <th>Doktor</th><th class="text-end">Bu ay toplam</th><th class="text-end">Bu ay tahsilat</th><th class="text-end">Açık bakiye</th><th class="text-end">İşlemler</th>
+      </tr></thead>
+      <tbody>
+        {% for p in parties %}
+        {% set finance = kasa_by_party.get(p.id) %}
+        <tr>
+          <td><a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="record-name">{{ p.display_name }}</a>
+            {% if not p.is_active %}<span class="badge bg-secondary ms-1">Pasif</span>{% endif %}
+            <small class="record-meta">{% if p.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" title="WhatsApp mesajı gönder">{{ p.phone|phone_display }}</a>{% else %}Telefon kayıtlı değil{% endif %}{% if p.applies_kdv %} · KDV uygulanır{% endif %}</small>
+          </td>
+          <td class="text-end num-cell">₺{{ "{:,.2f}".format(finance.work_total if finance else 0) }}</td>
+          <td class="text-end num-cell">₺{{ "{:,.2f}".format(finance.payment_total if finance else 0) }}</td>
+          <td class="text-end num-cell fw-semibold">₺{{ "{:,.2f}".format(finance.balance if finance else 0) }}</td>
+          <td class="text-end"><div class="row-actions">
+            {% if p.is_active %}<a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-outline-secondary btn-sm">İş emri ekle</a>
+            {% else %}<form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary btn-sm">Aktifleştir</button></form>{% endif %}
+            <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="{{ p.display_name }} detayları">Detay</a>
+          </div></td>
+        </tr>
+        {% else %}<tr><td colspan="5" class="empty-state">{% if search %}Aramanıza uygun doktor bulunamadı.{% else %}Bu listede doktor kaydı yok.{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
   </div>
-
-  {% else %}
-  <div class="work-panel">
-    <div class="empty-state-card text-center py-5">
-      <div class="empty-state-icon mb-3 fs-1 text-muted"><i class="bi bi-person-x"></i></div>
-      <h5>{% if search %}"{{ search }}" için sonuç bulunamadı{% else %}Henüz Doktor Eklenmemiş{% endif %}</h5>
-      <p>{% if search %}Farklı bir arama terimi deneyin.{% else %}Doktor kayıtlarını oluşturarak başlayın.{% endif %}</p>
-      {% if not search and current_user.is_authenticated %}
-      <a href="{{ url_for('parties.add_party') }}" class="btn btn-primary btn-sm mt-2"><i class="bi bi-plus-lg me-1"></i>İlk Kaydı Ekle</a>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
+</section>
+<p class="list-note">Bu ay toplam tutarına KDV dahildir. Açık bakiye, devreden borçlar dahil tüm dönemleri kapsar.</p>
 </div>
-
 {% include "components/pagination.html" %}

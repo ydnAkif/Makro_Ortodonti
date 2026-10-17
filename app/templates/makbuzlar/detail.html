@@ -125,13 +125,13 @@
                 {% if makbuz.luca_invoice_no %}
                 <div class="mt-2 p-2 rounded bg-success-subtle border border-success-subtle small">
                     <i class="bi bi-patch-check-fill text-success me-1"></i>
-                    <strong>TÜRMOB Luca Resmi Fatura:</strong> <code>{{ makbuz.luca_invoice_no }}</code>
+                    <strong>Kayıtlı fatura numarası:</strong> <code>{{ makbuz.luca_invoice_no }}</code>
                     {% if makbuz.luca_ettn %}<span class="text-muted ms-1">(ETTN: {{ makbuz.luca_ettn[:8] }}…)</span>{% endif %}
                 </div>
                 {% elif makbuz.luca_error %}
                 <div class="mt-2 p-2 rounded bg-danger-subtle border border-danger-subtle small text-danger">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                    <strong>Luca Hatası:</strong> {{ makbuz.luca_error }}
+                    <strong>Önceki entegrasyon kaydı:</strong> {{ makbuz.luca_error }}
                 </div>
                 {% endif %}
                 {% if makbuz.sent_at %}<small class="text-muted">Gönderildi: {{ makbuz.sent_at.strftime('%d.%m.%Y %H:%M') }}</small><br>{% endif %}
@@ -168,13 +168,7 @@
                 <form method="POST" action="{{ url_for('makbuzlar.send_makbuz_email_route', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti PDF'i doktorun e-posta adresine gönderilsin mi?">
                     <button type="submit" class="btn btn-outline-primary" {% if not party.email %}disabled title="Doktorun e-posta adresi kayıtlı değil"{% endif %}><i class="bi bi-envelope"></i> E-posta Gönder</button>
                 </form>
-                {% if party.applies_kdv or makbuz.vat_applied %}
-                <form method="POST" action="{{ url_for('makbuzlar.issue_single_luca_invoice', makbuz_id=makbuz.id) }}" data-confirm="Bu doktor için TÜRMOB Luca resmi e-Fatura / e-Arşiv faturası kesilsin mi?">
-                    <button type="submit" class="btn btn-warning">
-                        <i class="bi bi-receipt-cutoff"></i> {% if makbuz.luca_invoice_no %}Luca Faturasını Yenile{% else %}Luca e-Fatura Kes{% endif %}
-                    </button>
-                </form>
-                {% endif %}
+
                 {% if makbuz.status == 'sent' %}
                 <a href="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}" class="btn btn-primary"><i class="bi bi-cash-coin"></i> Ödeme Kaydet</a>
                 {% elif makbuz.status == 'paid' %}

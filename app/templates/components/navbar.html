@@ -8,24 +8,15 @@
 
         <a class="navbar-brand d-flex align-items-center" href="{{ url_for('dashboard.index') }}" aria-label="{{ clinic_name }} ana sayfa">
             <span class="brand-mark" aria-hidden="true"></span>
-            <span class="brand-copy">
-                <span>{{ clinic_name }} <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size:0.65rem;vertical-align:middle;">v4.0 CARİ & FATURA</span></span>
-            </span>
+            <span class="brand-copy"><span>{{ clinic_name }}</span></span>
         </a>
 
         <ul class="navbar-nav ms-auto flex-row align-items-center gap-2">
                 {% if current_user.is_authenticated %}
-                {% if current_user.role != 'dentist' %}
-                <li class="nav-item d-none d-md-block">
-                    <a href="{{ url_for('makbuzlar.export_luca_xlsx_route') }}" class="btn btn-sm btn-outline-primary" title="Faturalı (+KDV) doktorların bu ayki fatura listesini Excel (.xlsx) olarak indir">
-                        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Toplu Fatura Excel
-                    </a>
-                </li>
-                {% endif %}
                 <li class="nav-item">
                     <button class="cmd-k-trigger" type="button" data-bs-toggle="modal" data-bs-target="#commandPaletteModal" title="Hızlı Arama (Cmd+K)">
                         <i class="bi bi-search"></i>
-                        <span class="d-none d-sm-inline">Doktor / Hasta Ara...</span>
+                        <span class="d-none d-sm-inline">Ara...</span>
                         <span class="cmd-k-badge">⌘K</span>
                     </button>
                 </li>

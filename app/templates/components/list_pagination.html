@@ -1,0 +1,7 @@
+{% if total_pages > 1 %}
+<nav class="list-pagination" aria-label="Liste sayfaları">
+  {% if page > 1 %}<a class="btn btn-outline-secondary btn-sm" href="{{ page_url(page - 1) }}">Önceki</a>{% else %}<span></span>{% endif %}
+  <span class="small text-muted" aria-current="page">{{ page }} / {{ total_pages }}</span>
+  {% if page < total_pages %}<a class="btn btn-outline-secondary btn-sm" href="{{ page_url(page + 1) }}">Sonraki</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}

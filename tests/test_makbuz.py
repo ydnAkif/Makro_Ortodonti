@@ -451,8 +451,8 @@ def test_bulk_generate_creates_drafts_without_sending(client, app):
 
     list_html = client.get("/makbuzlar/?year=2026&month=6").get_data(as_text=True)
     assert "₺3,100.00" in list_html
-    assert "Seçilenleri WhatsApp'tan Gönder" in list_html
-    assert list_html.count("Seçilenleri WhatsApp'tan Gönder") == 1
+    assert "WhatsApp’tan gönder" in list_html
+    assert list_html.count("WhatsApp’tan gönder") == 1
 
 
 def test_bulk_send_uses_selected_doctors_ready_drafts(client, app):
@@ -925,7 +925,7 @@ def test_overpayment_does_not_double_deduct_outstanding(client, app):
 
     parties_html = client.get("/parties/").get_data(as_text=True)
     assert "₺-360.00" not in parties_html
-    assert "Toplam Açık Bakiye" in parties_html
+    assert "Toplam açık bakiye" in parties_html
     assert parties_html.count("₺320.00") >= 1
     assert "₺1,320.00" in parties_html
 

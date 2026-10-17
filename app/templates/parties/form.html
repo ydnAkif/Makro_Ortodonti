@@ -53,7 +53,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="billing_title" class="form-label">Resmi Fatura Ünvanı <small class="text-muted">(Boşsa doktor adı kullanılır)</small></label>
-                            <input type="text" class="form-control" id="billing_title" name="billing_title" value="{{ party.billing_title|default('', true) }}" placeholder="Luca faturasında görünecek resmi ünvan">
+                            <input type="text" class="form-control" id="billing_title" name="billing_title" value="{{ party.billing_title|default('', true) }}" placeholder="Faturada kullanılacak resmi ünvan">
                         </div>
                         <div class="col-md-6">
                             <label for="notification_channel" class="form-label">Aylık Hesap Özeti Gönderim Tercihi</label>
@@ -72,7 +72,7 @@
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="applies_kdv" name="applies_kdv" {% if party and party.applies_kdv %}checked{% endif %}>
                                 <label class="form-check-label fw-bold text-primary" for="applies_kdv">
-                                    Resmi Fatura Kesilir (Luca e-Fatura / e-Arşiv · Aylık özetlerde KDV uygulanır)
+                                    Aylık hesap özetlerine KDV uygula
                                 </label>
                             </div>
                         </div>

@@ -98,11 +98,6 @@ class Party(Base, TimestampMixin):
         return self.name
 
     @property
-    def requires_official_invoice(self) -> bool:
-        """Faturalı (+KDV, Luca üzerinden resmi fatura kesilecek) doktor mu?"""
-        return bool(self.applies_kdv)
-
-    @property
     def previous_balance_collected(self) -> Decimal:
         return money(
             sum(
@@ -221,13 +216,6 @@ class Settings(Base, TimestampMixin):
         "currency_symbol_try": "₺",
         "whatsapp_session_id": "",
         "whatsapp_phone_number": "",
-        "auto_monthly_dispatch": "1",
-        "luca_enabled": "0",
-        "luca_environment": "test",
-        "luca_vkn": "",
-        "luca_username": "",
-        "luca_password": "",
-        "luca_sender_alias": "",
     }
 
     def __repr__(self) -> str:

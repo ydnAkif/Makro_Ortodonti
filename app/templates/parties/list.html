@@ -1,105 +1,37 @@
-{% extends "base.html" %} {% block title %}Doktorlar - {{ clinic_name }}{%
-endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Doktorlar - {{ clinic_name }}{% endblock %}
+{% block content %}
 <header class="workspace-header">
-  <div>
-    <h1>Doktorlar</h1>
-    <p>Klinik diş hekimi kayıtları ve finansal hareketler</p>
-  </div>
+  <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="workspace-actions">
-    <a
-      href="{{ url_for('reports.kdv_doctors') }}"
-      class="btn btn-outline-primary btn-sm"
-      ><i class="bi bi-percent me-1" aria-hidden="true"></i>Aylık KDV Doktorları</a
-    >
-    <a
-      href="{{ url_for('parties.import_parties') }}"
-      class="btn btn-outline-secondary btn-sm"
-      ><i class="bi bi-file-earmark-arrow-up me-1" aria-hidden="true"></i>İçe aktar</a
-    >
-    <a href="{{ url_for('parties.add_party') }}" class="btn btn-primary btn-sm"
-      ><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Yeni doktor ekle</a
-    >
+    <a href="{{ url_for('parties.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
+    <a href="{{ url_for('parties.add_party') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
   </div>
 </header>
-
-<!-- Top Metric Cards -->
-{% set c_doctors = total_doctors_count if total_doctors_count is defined and total_doctors_count is not none else (pagination.total if pagination is defined else 0) %}
-{% set c_work = current_month_work_total if current_month_work_total is defined and current_month_work_total is not none else 0 %}
-{% set c_balance = total_clinic_balance if total_clinic_balance is defined and total_clinic_balance is not none else 0 %}
-
-<div class="parties-summary-grid">
-  <div class="parties-metric-card">
-    <div class="parties-metric-icon parties-metric-icon--primary">
-      <i class="bi bi-person-vcard"></i>
-    </div>
-    <div class="parties-metric-info">
-      <span class="parties-metric-label">Kayıtlı Hekim</span>
-      <span class="parties-metric-value">{{ c_doctors }} Hekim</span>
-    </div>
-  </div>
-  <div class="parties-metric-card">
-    <div class="parties-metric-icon parties-metric-icon--success">
-      <i class="bi bi-cash-stack"></i>
-    </div>
-    <div class="parties-metric-info">
-      <span class="parties-metric-label">Bu Ayki İş Hacmi</span>
-      <span class="parties-metric-value">₺{{ "{:,.2f}".format(c_work) }}</span>
-    </div>
-  </div>
-  <div class="parties-metric-card">
-    <div class="parties-metric-icon parties-metric-icon--warning">
-      <div class="status-pulse-dot warning me-1"></div>
-      <i class="bi bi-wallet2"></i>
-    </div>
-    <div class="parties-metric-info">
-      <span class="parties-metric-label">Toplam Açık Bakiye</span>
-      <span class="parties-metric-value text-warning">₺{{ "{:,.2f}".format(c_balance) }}</span>
-    </div>
-  </div>
+<div class="summary-line" aria-label="Genel hesap bilgileri">
+  <div><span>Aktif doktor</span><strong>{{ total_doctors_count }}</strong></div>
+  <div><span>Bu ay toplam · KDV dahil</span><strong>₺{{ "{:,.2f}".format(current_month_work_total) }}</strong></div>
+  <div><span>Toplam açık bakiye · tüm dönemler</span><strong>₺{{ "{:,.2f}".format(total_clinic_balance) }}</strong></div>
 </div>
-
-<div class="toolbar-panel d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-  <form method="GET" action="{{ url_for('parties.list_parties') }}" class="flex-grow-1" style="max-width: 480px;">
-    <input type="hidden" name="status" value="{{ status|default('active') }}" />
+<div class="toolbar-panel flex-wrap justify-content-between">
+  <form method="GET" action="{{ url_for('parties.list_parties') }}" class="list-search">
+    <input type="hidden" name="status" value="{{ status }}">
     <div class="input-group">
-      <span class="input-group-text bg-transparent border-end-0"
-        ><i class="bi bi-search text-muted" aria-hidden="true"></i
-      ></span>
-      <input
-        type="text"
-        class="form-control border-start-0 js-live-search shadow-none"
-        name="search"
-        value="{{ search }}"
-        data-results="#parties-results"
-        placeholder="Doktor adı, telefonu veya vergi no ara..."
-        aria-label="Diş hekimlerinde ara"
-        autocomplete="off"
-      />
+      <label class="input-group-text" for="doctor-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Doktor ara</span></label>
+      <input id="doctor-search" type="search" class="form-control js-live-search" name="search" value="{{ search }}" data-results="#parties-results" placeholder="Ad, telefon veya vergi no" autocomplete="off">
       <button type="submit" class="btn btn-outline-secondary">Ara</button>
-      {% if search %}
-      <a
-        href="{{ url_for('parties.list_parties', status=status|default('active')) }}"
-        class="btn btn-outline-secondary"
-        >Temizle</a
-      >
-      {% endif %}
+      {% if search %}<a href="{{ url_for('parties.list_parties', status=status) }}" class="btn btn-outline-secondary">Temizle</a>{% endif %}
     </div>
   </form>
-
-  <div class="d-flex align-items-center gap-2 flex-wrap">
-    <div class="btn-group btn-group-sm" role="group" aria-label="Durum filtresi">
-      <a href="{{ url_for('parties.list_parties', status='active', search=search) }}" class="btn {% if (status|default('active')) == 'active' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Aktif</a>
-      <a href="{{ url_for('parties.list_parties', status='inactive', search=search) }}" class="btn {% if status == 'inactive' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Pasif (Arşiv)</a>
-      <a href="{{ url_for('parties.list_parties', status='all', search=search) }}" class="btn {% if status == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Tümü</a>
-    </div>
-    <div class="view-mode-toggle" id="partiesViewToggle" role="group" aria-label="Görünüm modu">
-      <button type="button" class="view-mode-btn active" data-view="grid" title="Kart Görünümü"><i class="bi bi-grid-fill me-1"></i>Kartlar</button>
-      <button type="button" class="view-mode-btn" data-view="table" title="Tablo Görünümü"><i class="bi bi-table me-1"></i>Tablo</button>
-    </div>
-  </div>
+  <div class="d-flex align-items-center gap-3 flex-wrap"><nav class="list-tabs" aria-label="Doktor durumu">
+    {% for value, label in [('active', 'Aktif'), ('inactive', 'Pasif'), ('all', 'Tümü')] %}
+    <a href="{{ url_for('parties.list_parties', status=value, search=search) }}" {% if status == value %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="view-mode-toggle" id="partiesViewToggle" role="group" aria-label="Doktor görünümü">
+    <button class="view-mode-btn active" type="button" data-view="grid" aria-pressed="true" aria-label="Kart görünümü"><i class="bi bi-grid" aria-hidden="true"></i></button>
+    <button class="view-mode-btn" type="button" data-view="table" aria-pressed="false" aria-label="Tablo görünümü"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+  </div></div>
 </div>
-
-<div id="parties-results" aria-live="polite">
-  {% include "parties/_results.html" %}
-</div>
+<div id="parties-results" aria-live="polite" aria-atomic="true">{% include 'parties/_results.html' %}</div>
 {% endblock %}

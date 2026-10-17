@@ -123,6 +123,27 @@ document.addEventListener('DOMContentLoaded', function() {
         select.dataset.searchReady = '1';
     });
 
+    // Preserve the selected doctor view when search replaces the results.
+    var partyView = 'grid';
+    try { partyView = localStorage.getItem('parties_view_mode') === 'table' ? 'table' : 'grid'; } catch (err) {}
+    function applyPartyView() {
+        var container = document.getElementById('partiesContainer');
+        if (container) container.dataset.view = partyView;
+        document.querySelectorAll('#partiesViewToggle [data-view]').forEach(function(button) {
+            var active = button.dataset.view === partyView;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+    }
+    document.querySelectorAll('#partiesViewToggle [data-view]').forEach(function(button) {
+        button.addEventListener('click', function() {
+            partyView = button.dataset.view;
+            try { localStorage.setItem('parties_view_mode', partyView); } catch (err) {}
+            applyPartyView();
+        });
+    });
+    applyPartyView();
+
     // Live server-side search for paginated lists — no page reload.
     // A client-only row filter can only see the current page's rows, so
     // typing "ö" would never reveal matches on other pages. Instead we fetch
@@ -146,6 +167,8 @@ document.addEventListener('DOMContentLoaded', function() {
             nodes.forEach(function(node) {
                 results.appendChild(document.importNode(node, true));
             });
+            applyPartyView();
+            results.querySelectorAll('.table-responsive').forEach(function(table) { table.tabIndex = 0; });
         }
 
         function runSearch() {
@@ -223,6 +246,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // ── Dark mode toggle ──────────────────────────────────────
     var themeToggle = document.querySelector('.theme-toggle');
     var storedTheme = localStorage.getItem('makro-theme');
+    if (storedTheme === 'light') document.documentElement.setAttribute('data-bs-theme', 'light');
     if (storedTheme === 'dark') {
         document.documentElement.setAttribute('data-bs-theme', 'dark');
         if (themeToggle) themeToggle.querySelector('i').className = 'bi bi-sun';
@@ -232,7 +256,7 @@ document.addEventListener('DOMContentLoaded', function() {
             var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
             var icon = themeToggle.querySelector('i');
             if (isDark) {
-                document.documentElement.removeAttribute('data-bs-theme');
+                document.documentElement.setAttribute('data-bs-theme', 'light');
                 localStorage.setItem('makro-theme', 'light');
                 icon.className = 'bi bi-moon-stars';
             } else {
@@ -458,70 +482,31 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // ── Mobile FAB Toggle ──────────────────────────────────────
-    var fabBtn = document.getElementById('mobileFabBtn');
-    var fabMenu = document.getElementById('mobileFabMenu');
-    if (fabBtn && fabMenu) {
-        fabBtn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            fabMenu.classList.toggle('show');
-            var icon = fabBtn.querySelector('i');
-            if (icon) {
-                icon.className = fabMenu.classList.contains('show') ? 'bi bi-x-lg' : 'bi bi-plus-lg';
-            }
-        });
 
-        document.addEventListener('click', function(e) {
-            if (fabMenu.classList.contains('show') && !fabMenu.contains(e.target) && e.target !== fabBtn) {
-                fabMenu.classList.remove('show');
-                var icon = fabBtn.querySelector('i');
-                if (icon) {
-                    icon.className = 'bi bi-plus-lg';
-                }
-            }
-        });
-    }
-
-    // ── Parties View Mode Toggle (Grid vs Table) ───────────────
-    var toggleContainer = document.getElementById('partiesViewToggle');
-    if (toggleContainer) {
-        var gridView = document.getElementById('partiesGridView');
-        var tableView = document.getElementById('partiesTableView');
-        var buttons = toggleContainer.querySelectorAll('.view-mode-btn');
-
-        function setView(mode) {
-            buttons.forEach(function(btn) {
-                if (btn.dataset.view === mode) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
-                }
+    // Settings sections retain deep links used by save and backup actions.
+    var settingsRoot = document.querySelector('[data-settings]');
+    if (settingsRoot) {
+        var settingsPanels = Array.from(settingsRoot.querySelectorAll('[data-settings-group]'));
+        var settingsLinks = Array.from(settingsRoot.querySelectorAll('[data-settings-target]'));
+        function showSettingsSection(hash) {
+            var target = settingsPanels.find(function(panel) { return '#' + panel.id === hash; }) || settingsPanels[0];
+            settingsPanels.forEach(function(panel) { panel.hidden = panel.dataset.settingsGroup !== target.dataset.settingsGroup; });
+            target.open = true;
+            settingsLinks.forEach(function(link) {
+                var active = link.dataset.settingsTarget === target.dataset.settingsGroup;
+                if (active) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
             });
-            if (gridView && tableView) {
-                if (mode === 'table') {
-                    gridView.classList.add('d-none');
-                    tableView.classList.remove('d-none');
-                } else {
-                    gridView.classList.remove('d-none');
-                    tableView.classList.add('d-none');
-                }
-            }
-            try {
-                localStorage.setItem('parties_view_mode', mode);
-            } catch (err) {}
         }
-
-        buttons.forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                setView(btn.dataset.view);
+        settingsLinks.forEach(function(link) {
+            link.addEventListener('click', function(event) {
+                event.preventDefault();
+                history.replaceState({}, '', link.hash);
+                showSettingsSection(link.hash);
             });
         });
-
-        // Load saved preference or default to grid
-        var savedMode = 'grid';
-        try {
-            savedMode = localStorage.getItem('parties_view_mode') || 'grid';
-        } catch (err) {}
-        setView(savedMode);
+        window.addEventListener('hashchange', function() { showSettingsSection(location.hash); });
+        showSettingsSection(location.hash);
     }
+
 });

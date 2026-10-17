@@ -186,7 +186,7 @@ def anonymize_party(party_id: int):
         if request.is_json:
             abort(409, msg)
         flash(msg, "warning")
-        return redirect(url_for("parties.detail", party_id=party.id))
+        return redirect(url_for("parties.detail_party", party_id=party.id))
 
     party.name = mask_name(party.name) if party.name else f"AN****-{party.id}"
     party.tax_id = mask_identifier(party.tax_id, keep_start=2, keep_end=2)
@@ -196,13 +196,6 @@ def anonymize_party(party_id: int):
     if getattr(party, "billing_title", None):
         party.billing_title = mask_name(party.billing_title)
     party.notes = None
-    for optional_attr in ("first_name", "last_name", "date_of_birth", "contact_person", "contact_phone"):
-        if hasattr(party, optional_attr) and getattr(party, optional_attr):
-            val = getattr(party, optional_attr)
-            if isinstance(val, str):
-                setattr(party, optional_attr, mask_name(val))
-            else:
-                setattr(party, optional_attr, None)
 
     work_orders = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == party.id)).scalars().all()
     for wo in work_orders:
@@ -227,4 +220,4 @@ def anonymize_party(party_id: int):
         + ").",
         "success",
     )
-    return redirect(url_for("parties.detail", party_id=party.id))
+    return redirect(url_for("parties.detail_party", party_id=party.id))

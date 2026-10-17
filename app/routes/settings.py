@@ -21,7 +21,6 @@ def index():
     )
 
     smtp_password_configured = bool(settings_dict.get("smtp_password"))
-    luca_password_configured = bool(settings_dict.get("luca_password"))
 
     from app.services.backup_service import list_backups
 
@@ -32,7 +31,6 @@ def index():
         "settings/index.html",
         settings=settings_dict,
         smtp_password_configured=smtp_password_configured,
-        luca_password_configured=luca_password_configured,
         exchange_rates=exchange_rates,
         today=date.today(),
         backups=backups,
@@ -88,14 +86,7 @@ def update_settings():
         "smtp_port",
         "smtp_username",
         "smtp_password",
-        "luca_enabled",
-        "luca_environment",
-        "luca_vkn",
-        "luca_username",
-        "luca_password",
-        "luca_sender_alias",
         "whatsapp_auto_send_makbuz",
-        "auto_monthly_dispatch",
         "portal_enabled",
     }
 
@@ -107,7 +98,7 @@ def update_settings():
     for key in submitted_keys:
         value = request.form.get(key, "").strip()
 
-        if key in ("smtp_password", "luca_password"):
+        if key == "smtp_password":
             if not value:
                 continue
             if value.startswith("gAAAAA"):

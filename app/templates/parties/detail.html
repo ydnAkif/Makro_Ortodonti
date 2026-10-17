@@ -39,7 +39,7 @@
             <button
               type="submit"
               class="btn btn-sm btn-outline-danger"
-              aria-label="Diş hekimi kaydını sil"
+              aria-label="Doktoru pasife al" title="Pasife al"
             >
               <i class="bi bi-trash"></i>
             </button>
@@ -120,16 +120,7 @@
             <i class="bi bi-box-arrow-up-right me-1"></i>Portal Önizle
           </a>
           {% endif %}
-          <a href="{{ url_for('privacy.export_party', party_id=party.id) }}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-download me-1"></i>KVKK Veri İndir (JSON)
-          </a>
-          {% if party.name != 'SILINDI' and not ('*' in (party.name or '')) %}
-          <form method="POST" action="{{ url_for('privacy.anonymize_party', party_id=party.id) }}" class="d-inline" data-confirm="KVKK kapsamında bu hekimin kişisel verilerini (TC/VKN: 52*******62, Telefon, İsim, E-posta) yıldızlayarak (****) maskelemek istediğinize emin misiniz?">
-            <button type="submit" class="btn btn-sm btn-outline-warning">
-              <i class="bi bi-shield-slash me-1"></i>KVKK Maskele (****)
-            </button>
-          </form>
-          {% endif %}
+
         </div>
         {% endif %}
       </div>

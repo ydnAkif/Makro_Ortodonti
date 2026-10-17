@@ -16,7 +16,7 @@
       rel="stylesheet"
     />
     <link
-      href="{{ url_for('static', filename='css/style.css', v='4.1.0') }}"
+      href="{{ url_for('static', filename='css/style.css') }}"
       rel="stylesheet"
     />
   </head>
@@ -68,24 +68,14 @@
 
     {% if current_user.is_authenticated %}
     <nav class="mobile-bottom-nav" aria-label="Hızlı erişim">
-      <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}" {% if request.endpoint == 'dashboard.index' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Panel</span></a>
+      <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}" {% if request.endpoint == 'dashboard.index' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Genel bakış</span></a>
       <a href="{{ url_for('parties.list_parties') }}" class="{% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}active{% endif %}" {% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i><span>Doktorlar</span></a>
       <a href="{{ url_for('parties.list_work_orders') }}" class="{% if 'work_order' in request.endpoint|default('') %}active{% endif %}" {% if 'work_order' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>İş emirleri</span></a>
-      <a href="{{ url_for('makbuzlar.list_makbuzlar') }}" class="{% if 'makbuzlar' in request.endpoint|default('') %}active{% endif %}" {% if 'makbuzlar' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-file-text" aria-hidden="true"></i><span>Aylık Özetler</span></a>
-      <a href="{{ url_for('payments.list_payments') }}" class="{% if 'payment' in request.endpoint|default('') %}active{% endif %}" {% if 'payment' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i><span>Tahsilat</span></a>
-      <a href="{{ url_for('whatsapp.index') }}" class="{% if 'whatsapp' in request.endpoint|default('') %}active{% endif %}" {% if 'whatsapp' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>
+      <a href="{{ url_for('makbuzlar.list_makbuzlar') }}" class="{% if 'makbuzlar' in request.endpoint|default('') %}active{% endif %}" {% if 'makbuzlar' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-file-text" aria-hidden="true"></i><span>Hesap özeti</span></a>
+      <a href="{{ url_for('payments.list_payments') }}" class="{% if 'payment' in request.endpoint|default('') %}active{% endif %}" {% if 'payment' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i><span>Tahsilatlar</span></a>
+
     </nav>
 
-    <div class="mobile-fab-container">
-      <div class="mobile-fab-menu" id="mobileFabMenu">
-        <a href="{{ url_for('parties.list_parties') }}" class="mobile-fab-item"><i class="bi bi-clipboard2-plus text-primary"></i><span>İş emri gir</span></a>
-        <a href="{{ url_for('parties.add_party') }}" class="mobile-fab-item"><i class="bi bi-person-plus text-success"></i><span>Doktor ekle</span></a>
-        <a href="{{ url_for('payments.list_payments') }}" class="mobile-fab-item"><i class="bi bi-wallet2 text-info"></i><span>Tahsilat al</span></a>
-      </div>
-      <button type="button" class="mobile-fab-btn" id="mobileFabBtn" aria-label="Hızlı eylemler">
-        <i class="bi bi-plus-lg"></i>
-      </button>
-    </div>
     {% endif %}
 
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
@@ -98,10 +88,11 @@
           <div class="modal-header border-bottom-0 pb-0">
             <div class="input-group">
               <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
-              <input type="text" class="form-control border-start-0 shadow-none" id="cmdPaletteInput" placeholder="Doktor, hasta veya iş emri ara... (Cmd+K)" autocomplete="off">
+              <input type="text" class="form-control border-start-0 shadow-none" id="cmdPaletteInput" aria-label="Doktor, hasta veya iş emri ara" placeholder="Doktor, hasta veya iş emri ara... (Cmd+K)" autocomplete="off">
             </div>
             <button type="button" class="btn-close ms-2" data-bs-dismiss="modal" aria-label="Kapat"></button>
           </div>
+          <h2 class="visually-hidden" id="commandPaletteLabel">Arama</h2>
           <div class="modal-body pt-2" id="cmdPaletteResults">
             <div class="text-center text-muted py-3"><small>Doktor, hasta veya iş emri ara...</small></div>
           </div>
