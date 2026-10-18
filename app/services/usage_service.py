@@ -59,8 +59,28 @@ _pending: Counter[tuple[str, str, date]] = Counter()
 _last_flush = time.monotonic()
 
 
+_enabled_cache: dict[str, float | bool] = {"at": 0.0, "value": True}
+
+
+def tracking_enabled() -> bool:
+    """Ayarlar > Sistem > Kullanım sayacı (varsayılan açık); her istekte veritabanına gitmemek için 30 sn önbellek."""
+    if time.monotonic() - float(_enabled_cache["at"]) > 30:
+        try:
+            from app.services.settings_service import get_setting
+
+            _enabled_cache["value"] = get_setting("usage_tracking", "true") != "false"
+        except Exception:
+            _enabled_cache["value"] = True
+        _enabled_cache["at"] = time.monotonic()
+    return bool(_enabled_cache["value"])
+
+
+def reset_enabled_cache() -> None:
+    _enabled_cache["at"] = 0.0
+
+
 def record(endpoint: str | None, method: str = "GET") -> None:
-    if not endpoint or endpoint in SKIPPED_ENDPOINTS:
+    if not endpoint or endpoint in SKIPPED_ENDPOINTS or not tracking_enabled():
         return
     with _lock:
         _pending[(endpoint, method, date.today())] += 1

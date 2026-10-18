@@ -6,7 +6,7 @@ from app.extensions import db
 from app.models.models import Settings, ExchangeRate, User
 from app.authz import permissions_required
 from app.services.einvoice_service import AUTO_MODES, auto_mode
-from app.services.settings_service import NUMBER_SETTINGS
+from app.services.settings_service import NUMBER_SETTINGS, get_setting
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -102,6 +102,7 @@ def update_settings():
         "overdue_alert_days",
         "monthly_collection_target",
         "notification_sound",
+        "usage_tracking",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]
@@ -123,7 +124,10 @@ def update_settings():
 
         if key == "einvoice_auto_mode" and value not in AUTO_MODES:
             continue
-        if key in ("whatsapp_payment_reminders", "notification_sound") and value not in ("true", "false"):
+        if key in ("whatsapp_payment_reminders", "notification_sound", "usage_tracking") and value not in (
+            "true",
+            "false",
+        ):
             continue
         if key in NUMBER_SETTINGS:
             _default, low, high = NUMBER_SETTINGS[key]
@@ -162,6 +166,9 @@ def update_settings():
 
     for key in submitted_keys:
         invalidate_settings_cache(key)
+    from app.services.usage_service import reset_enabled_cache
+
+    reset_enabled_cache()
 
     flash("Ayarlar güncellendi.", "success")
     return redirect(url_for("settings.index"))
@@ -440,6 +447,7 @@ def usage():
         area=area,
         areas=sorted({row["area"] for row in usage_report(days)}),
         unused=sum(1 for row in rows if not row["count"]),
+        tracking_on=get_setting("usage_tracking", "true") != "false",
     )
 
 

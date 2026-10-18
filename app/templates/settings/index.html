@@ -250,6 +250,14 @@
                 <div><dt>Yedek klasörü</dt><dd><code>{{ system.backup_dir }}</code></dd></div>
                 <div><dt>Doktor / iş emri / fiş</dt><dd>{{ system.counts.parties }} / {{ system.counts.work_orders }} / {{ system.counts.receipts }}</dd></div>
             </dl>
+            <form method="POST" action="{{ url_for('settings.update_settings') }}#system-info" class="d-flex flex-wrap gap-2 align-items-end mt-3">
+                <div><label class="form-label" for="usage-tracking">Kullanım sayacı</label>
+                <select id="usage-tracking" class="form-select form-select-sm" name="usage_tracking">
+                    <option value="true" {% if settings.get('usage_tracking', 'true') != 'false' %}selected{% endif %}>Açık · ekran ve işlemler sayılır</option>
+                    <option value="false" {% if settings.get('usage_tracking') == 'false' %}selected{% endif %}>Kapalı · sayım yapılmaz</option>
+                </select></div>
+                <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
+            </form>
             <div class="d-flex flex-wrap gap-2 mt-3">
                 <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('settings.usage') }}"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Kullanım sayacı</a>
                 <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('privacy.audit_index') }}"><i class="bi bi-shield-check" aria-hidden="true"></i> Denetim kayıtları</a>

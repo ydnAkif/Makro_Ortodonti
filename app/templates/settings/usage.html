@@ -12,6 +12,9 @@
   </div>
 </header>
 
+{% if tracking_on is defined and not tracking_on %}
+<div class="alert alert-info" role="status">Kullanım sayacı <strong>kapalı</strong>; yeni sayım yapılmıyor. Aşağıdaki sayılar kapatılmadan önceki döneme aittir. Açmak için <a href="{{ url_for('settings.index') }}#system-info">Ayarlar &gt; Sistem</a>.</div>
+{% endif %}
 {% if needs_upgrade %}
 <div class="alert alert-warning" role="status"><strong>Veritabanı güncellemesi gerekli.</strong> Sayaç tablosu henüz oluşturulmadı; bu yüzden kullanım kaydedilemiyor. Uygulamayı kapatıp sırayla <code>flask --app run:app db-tools backup</code> ve <code>flask --app run:app db upgrade</code> komutlarını çalıştırın, sonra uygulamayı yeniden açın.</div>
 {% else %}
