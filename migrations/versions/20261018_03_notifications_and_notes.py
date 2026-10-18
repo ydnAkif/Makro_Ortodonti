@@ -14,10 +14,19 @@ depends_on = None
 
 
 def upgrade():
+    inspector = sa.inspect(op.get_bind())
+    columns = {c["name"] for c in inspector.get_columns("parties")}
+    indexes = {i["name"] for i in inspector.get_indexes("parties")}
     with op.batch_alter_table("parties") as batch:
-        batch.add_column(sa.Column("quick_note", sa.String(280), nullable=True))
-        batch.add_column(sa.Column("reminder_date", sa.Date(), nullable=True))
-        batch.create_index("ix_parties_reminder_date", ["reminder_date"])
+        if "quick_note" not in columns:
+            batch.add_column(sa.Column("quick_note", sa.String(280), nullable=True))
+        if "reminder_date" not in columns:
+            batch.add_column(sa.Column("reminder_date", sa.Date(), nullable=True))
+        if "ix_parties_reminder_date" not in indexes:
+            batch.create_index("ix_parties_reminder_date", ["reminder_date"])
+    # The original adoption migration creates current metadata on empty DBs.
+    if inspector.has_table("notifications") and inspector.has_table("notification_reads"):
+        return
     op.create_table(
         "notifications",
         sa.Column("id", sa.Integer(), primary_key=True),

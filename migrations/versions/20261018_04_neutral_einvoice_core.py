@@ -22,9 +22,19 @@ FIELDS = {
 
 
 def upgrade():
+    inspector = sa.inspect(op.get_bind())
+    columns = {c["name"] for c in inspector.get_columns("makbuzlar")}
     with op.batch_alter_table("makbuzlar") as batch:
         for name, kind in FIELDS.items():
-            batch.alter_column(f"luca_{name}", new_column_name=f"einvoice_{name}", existing_type=kind)
+            old, new = f"luca_{name}", f"einvoice_{name}"
+            if old in columns and new in columns:
+                # Fresh adoption can contain both historical and current fields.
+                op.execute(sa.text(f"UPDATE makbuzlar SET {new} = COALESCE({new}, {old})"))
+                batch.drop_column(old)
+            elif old in columns:
+                batch.alter_column(old, new_column_name=new, existing_type=kind)
+    if inspector.has_table("einvoice_sequences") and inspector.has_table("einvoice_documents"):
+        return
     op.create_table(
         "einvoice_sequences",
         sa.Column("prefix", sa.String(3), primary_key=True),

@@ -22,9 +22,5 @@ def init_db() -> None:
     """Upgrade the configured database to the latest Alembic revision."""
     from flask_migrate import upgrade
 
-    from app.extensions import db
-
-    database = db.engine.url.database
-    if database and database != ":memory:":
-        os.makedirs(os.path.dirname(os.path.abspath(database)), exist_ok=True)
+    # create_app prepares only the configured database directory.
     upgrade()
