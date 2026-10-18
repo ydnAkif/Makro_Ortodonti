@@ -1,4 +1,4 @@
-# Yapılacaklar · V8.0
+# Yapılacaklar · V8.2
 
 Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 
@@ -120,4 +120,12 @@ Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. 
 - [x] Bütün ekranları tıklayarak hata avı (docs/V8_1_QA.md).
 - [x] CSS sadeleştirmesi birleştirildi (piksel karşılaştırmalı).
 - [x] Excel geçiş provası ve 1 Ocak kontrol listesi (docs/GECIS.md).
-- [ ] Windows kabulü (#5); e-Fatura entegratörü (#6).
+
+## V8.2 · sıradakiler · komutlar: docs/V8_2_PROMPTS.md
+
+- [ ] Gerçek Excel kopyasıyla geçiş önizlemesi (1 Ocak'tan önce).
+- [ ] Windows bilgisayarda kabul (sahibiyle).
+- [ ] Personel rolüyle tur; gerçek WhatsApp/e-posta gönderimleri.
+- [ ] e-Fatura entegratörü (seçildikten sonra).
+- [ ] Kullanım sayacına göre sadeleştirme (Şubat 2027).
+- [ ] Küçük bakım: hedef formu tek yerde, sqlite tarih uyarıları, kullanılmayan CSS.

@@ -88,7 +88,7 @@ Routes: `parties.py` (doctor CRUD, workspace tabs, notes, selected export), `wor
 - Payments default to doctor rows; expanded periods show their own outstanding only, plus opening debt once. Period bulk operations remain under a disclosure. Year filters describe displayed balances; the doctor collection form retains its full-account allocation rules.
 - 7.5 added no migration. v8 adds `20261019_01` (`feature_usage`, the usage counter); run `flask --app run:app db upgrade`.
 
-## V8 contracts (read `docs/V8.md`; next steps in `docs/V8_1_PROMPTS.md`)
+## V8 contracts (read `docs/V8.md`; next steps in `docs/V8_2_PROMPTS.md`)
 
 - **Usage counter** (`app/services/usage_service.py`, `/settings/kullanim`, admin only): every successful authenticated GET/POST counts per endpoint/method/day in memory and is flushed to `feature_usage` at most once a minute on its own connection (never inside the request transaction; not audited). `app.js` posts allowlisted UI events (`ui:palette`, `ui:shortcut`, `ui:theme`, `ui:columns`, `ui:notifications`, `ui:shortcuts-help`) to `/settings/kullanim/olay`. The report lists every registered route, so never-used screens show up with 0. Use it before removing features; no personal data is stored. Setting `usage_tracking` (`true` default / `false`, Ayarlar > Sistem) turns all counting off; `tracking_enabled()` caches it for 30 s.
 - **Notifications:** overdue debt is one summary alert (`overdue:summary`, all active doctors, not just the top 10 debtors); missing statements use kind `makbuz`; a re-activated alert gets a new `created_at`. The bell sound plays only when the unread count rises above the last count heard (localStorage per user), never on every page load.
