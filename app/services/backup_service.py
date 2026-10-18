@@ -1,7 +1,7 @@
 """Veritabanı yedekleme servisi.
 
 SQLite veritabanını `data/backups/` klasörüne kopyalar.
-Her yedeğin dosya adı: makroortodonti_YYYYMMDD_HHMMSS.db
+Her yedeğin dosya adı: makroortodonti_YYYYMMDD_HHMMSS_microseconds.db
 
 Otomatik yedekleme:  her gece saat 02:00'de scheduler tarafından çağrılır.
 Elle yedekleme:      /settings/backup/create  POST endpoint'inden tetiklenir.
@@ -16,7 +16,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 # Yedek dosya adı güvenlik filtresi (path traversal engellemek için)
-_SAFE_FILENAME_RE = re.compile(r"^makroortodonti_\d{8}_\d{6}\.db$")
+_SAFE_FILENAME_RE = re.compile(r"^makroortodonti_\d{8}_\d{6}(?:_\d{6})?\.db$")
 
 BACKUP_KEEP = 30  # saklanacak maksimum yedek sayısı
 
@@ -76,21 +76,30 @@ def create_backup() -> Path:
     if not source or not source.exists():
         raise FileNotFoundError(f"Veritabanı dosyası bulunamadı: {source!s}")
 
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     dest = _backup_dir() / f"makroortodonti_{stamp}.db"
+    # Windows görevi ile uygulama 02:00'de birlikte çalışabilir. Var olan
+    # yedeği asla açıp üzerine yazma; dosya adını atomik olarak ayır.
+    with dest.open("xb"):
+        pass
 
     import sqlite3
 
-    src_conn = sqlite3.connect(str(source))
-    dst_conn = sqlite3.connect(str(dest))
     try:
-        src_conn.backup(dst_conn)
-        # Kaynak WAL modundaysa yedek de WAL başlığını miras alır ve yanında
-        # -wal/-shm artıkları bırakır; yedeği tek, taşınabilir dosya yap.
-        dst_conn.execute("PRAGMA journal_mode=DELETE")
-    finally:
-        dst_conn.close()
-        src_conn.close()
+        src_conn = sqlite3.connect(str(source))
+        try:
+            dst_conn = sqlite3.connect(str(dest))
+            try:
+                src_conn.backup(dst_conn)
+                # Kaynağın WAL yan dosyalarını taşımayan tek dosyalık yedek.
+                dst_conn.execute("PRAGMA journal_mode=DELETE")
+            finally:
+                dst_conn.close()
+        finally:
+            src_conn.close()
+    except Exception:
+        dest.unlink(missing_ok=True)
+        raise
 
     if not verify_backup(dest):
         dest.unlink(missing_ok=True)
@@ -162,7 +171,7 @@ def latest_backup_time() -> datetime | None:
         return None
     newest = max(files, key=lambda f: f.name)
     try:
-        return datetime.strptime(newest.name[len("makroortodonti_") : -len(".db")], "%Y%m%d_%H%M%S")
+        return datetime.strptime(newest.name[len("makroortodonti_") :][:15], "%Y%m%d_%H%M%S")
     except ValueError:
         return None
 
@@ -180,7 +189,7 @@ def list_backups() -> list[dict]:
         stat = f.stat()
         ts_str = f.name[len("makroortodonti_") : -len(".db")]
         try:
-            ts = datetime.strptime(ts_str, "%Y%m%d_%H%M%S")
+            ts = datetime.strptime(ts_str[:15], "%Y%m%d_%H%M%S")
             label = ts.strftime("%d.%m.%Y %H:%M:%S")
         except ValueError:
             label = ts_str

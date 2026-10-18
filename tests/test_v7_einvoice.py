@@ -152,3 +152,14 @@ def test_preparation_blocks_missing_invalid_and_processed_records(app, client):
     assert "Eksik bilgi" in html and "Bilgileri tamamla" in html
     response = client.post(f"/einvoices/{mid}/prepare", follow_redirects=True)
     assert "Eksik veya geçersiz" in response.get_data(as_text=True)
+
+
+def test_numbering_respects_migrated_legacy_numbers(app):
+    with app.app_context():
+        summary = Makbuz(party_id=1, year=2026, month=1, einvoice_invoice_no="MKR2026000000020")
+        db.session.add(summary)
+        db.session.commit()
+        assert next_invoice_number(2026) == "MKR2026000000021"
+        summary.einvoice_invoice_no = "MKR2026000000050"
+        db.session.flush()
+        assert next_invoice_number(2026) == "MKR2026000000051"

@@ -10,9 +10,9 @@ repos:
     hooks:
       - id: ruff
         args: [--fix]
-        files: ^(app|tests|migrations|scripts)/|^run\.py$
+        files: ^(app|tests|migrations|scripts)/|^(run|serve)\.py$
       - id: ruff-format
-        files: ^(app|tests|migrations|scripts)/|^run\.py$
+        files: ^(app|tests|migrations|scripts)/|^(run|serve)\.py$
 
   - repo: local
     hooks:

@@ -13,6 +13,7 @@ import re
 from typing import Protocol, runtime_checkable
 from uuid import uuid4
 
+from sqlalchemy import case
 from sqlalchemy.dialects.sqlite import insert
 
 from app.constants import MONTH_NAMES
@@ -104,9 +105,28 @@ def next_invoice_number(year: int, prefix: str = "MKR") -> str:
         raise ValueError("Belge ön eki üç büyük harf, yıl 2000–9999 olmalıdır.")
     # SQLite upsert tek yazma kilidi altında sayıyı ayırır; aynı süreçteki
     # Waitress iş parçacıkları da aynı numarayı alamaz. Commit çağırana aittir.
-    initial = insert(EInvoiceSequence).values(prefix=prefix, year=year, last_number=1)
+    # Nötr adlara taşınmış eski belge numaralarını da tüketilmiş say.
+    # Sayacın boş veya eski kalması geçmiş numaraları yeniden kullandırmaz.
+    stem = f"{prefix}{year}"
+    legacy = db.session.scalars(
+        db.select(Makbuz.einvoice_invoice_no).where(Makbuz.einvoice_invoice_no.like(stem + "%"))
+    )
+    reserved = max(
+        (
+            int(number[7:])
+            for number in legacy
+            if number and len(number) == 16 and number[7:].isascii() and number[7:].isdigit()
+        ),
+        default=0,
+    )
+    initial = insert(EInvoiceSequence).values(prefix=prefix, year=year, last_number=reserved + 1)
     statement = initial.on_conflict_do_update(
-        index_elements=["prefix", "year"], set_={"last_number": EInvoiceSequence.last_number + 1}
+        index_elements=["prefix", "year"],
+        set_={
+            "last_number": case(
+                (EInvoiceSequence.last_number < reserved, reserved + 1), else_=EInvoiceSequence.last_number + 1
+            )
+        },
     ).returning(EInvoiceSequence.last_number)
     number = db.session.scalar(statement)
     if number is None or number > 999999999:

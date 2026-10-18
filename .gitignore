@@ -37,3 +37,6 @@ logs/
 
 # Editor/OS noise
 .DS_Store
+
+# Windows single-process server lock
+data/server.lock

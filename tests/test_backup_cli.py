@@ -75,3 +75,30 @@ def test_cli_backup_command_reports_failure(app, monkeypatch):
     result = runner.invoke(args=["db-tools", "backup"])
     assert result.exit_code == 1
     assert "yedek alınamadı" in result.output
+
+
+def test_backups_in_same_second_do_not_overwrite(fake_db, app):
+    with app.app_context():
+        first = svc.create_backup()
+        second = svc.create_backup()
+        assert first != second
+        assert svc.verify_backup(first) and svc.verify_backup(second)
+        assert len(svc.list_backups()) == 2
+        assert svc.latest_backup_time() is not None
+
+
+def test_backup_name_collision_preserves_existing_file(fake_db, app, monkeypatch):
+    from datetime import datetime
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls):
+            return cls(2026, 10, 18, 2, 0, 0, 123456)
+
+    monkeypatch.setattr(svc, "datetime", FrozenDatetime)
+    with app.app_context():
+        first = svc.create_backup()
+        before = first.read_bytes()
+        with pytest.raises(FileExistsError):
+            svc.create_backup()
+        assert first.read_bytes() == before and svc.verify_backup(first)

@@ -5,7 +5,7 @@ Hedef: 1 Ocak 2027, laboratuvarın Windows bilgisayarı. Sunucu tek Python süre
 ## Yeni bilgisayar
 
 1. Git ve Python **3.13 x64** kurun; Python Launcher (`py`) seçili olsun. Projeyi yerel bir klasöre klonlayın (örnek: `C:\Makro Ortodonti`). Çalışan SQLite dosyasını OneDrive/ağ sürücüsüne koymayın; yalnız yedekler eşitlenebilir.
-2. PowerShell'i proje klasöründe açın:
+2. Windows saat diliminin İstanbul (UTC+3) olduğunu doğrulayın; 02:00 görevleri bilgisayarın yerel saatini kullanır. PowerShell'i proje klasöründe açın:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1
@@ -35,7 +35,7 @@ Hedef: 1 Ocak 2027, laboratuvarın Windows bilgisayarı. Sunucu tek Python süre
    powershell -ExecutionPolicy Bypass -File .\scripts\windows\register-tasks.ps1
    ```
 
-   Görev Zamanlayıcı'da `MakroOrtodonti-Start` ve `MakroOrtodonti-Backup` oluşur. Görevleri sağ tık → Çalıştır ile doğrulayın. Bu görevler **kullanıcı oturumu açıkken** çalışır; bilgisayar kapalı/uykudaysa kaçan görev açılışta çalışır. Her gece yedek için bilgisayarı açık ve oturumu açık bırakın. Yedek bakım süreci WhatsApp ve scheduler başlatmaz. Sunucudaki günlük yedek de korunur; SQLite backup API çalışan veritabanından tutarlı kopya alır.
+   Görev Zamanlayıcı'da `MakroOrtodonti-Start` ve `MakroOrtodonti-Backup` oluşur. Görevleri sağ tık → Çalıştır ile doğrulayın. Bu görevler **kullanıcı oturumu açıkken** çalışır; bilgisayar kapalı/uykudaysa kaçan görev açılışta çalışır. Her gece yedek için bilgisayarı açık ve oturumu açık bırakın. Uygulama ve Windows görevi aynı saniyede yedek alırsa mikro saniyeli ayrı dosya adları kullanılır; var olan yedek atomik dosya ayırmayla korunur. Yedek bakım süreci WhatsApp ve scheduler başlatmaz. Sunucudaki günlük yedek de korunur; SQLite backup API çalışan veritabanından tutarlı kopya alır.
 6. Ayarlar → Yedekleme'den ikinci klasörü belirleyin; bir yedeği başka bilgisayarda geri yükleyerek kontrol edin. WhatsApp QR bağlantısını laboratuvar telefonuyla kurun. Geçiş Excel'ini önce önizleyin; gerçek aktarım öncesi yedek alın.
 
 ## Güncelleme

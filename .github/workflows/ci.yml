@@ -16,8 +16,8 @@ jobs:
           python-version: "3.13"
           cache: "pip"
       - run: pip install -r requirements-dev.txt
-      - run: ruff check app/ tests/ migrations/ scripts/ run.py
-      - run: ruff format --check app/ tests/ migrations/ scripts/ run.py
+      - run: ruff check app/ tests/ migrations/ scripts/ run.py serve.py
+      - run: ruff format --check app/ tests/ migrations/ scripts/ run.py serve.py
       - run: mypy app
 
   test:
