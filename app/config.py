@@ -63,3 +63,7 @@ class Config:
     # Demo/ikinci kopya veritabanıyla çalışırken gerçek yedek klasörüne
     # yazılmasını önlemek için kullanılır.
     SCHEDULER_ENABLED = os.environ.get("SCHEDULER_ENABLED", "true").lower() != "false"
+
+    WHATSAPP_AUTO_CONNECT = os.environ.get("WHATSAPP_AUTO_CONNECT", "true").lower() != "false"
+    WHATSAPP_SESSION_DIR = os.environ.get("WHATSAPP_SESSION_DIR", "")
+    BACKUP_DIR = os.environ.get("BACKUP_DIR", "")

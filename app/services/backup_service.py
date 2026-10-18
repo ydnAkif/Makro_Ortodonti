@@ -27,7 +27,10 @@ def _data_dir() -> Path:
 
 
 def _backup_dir() -> Path:
-    d = _data_dir() / "backups"
+    from flask import current_app, has_app_context
+
+    configured = current_app.config.get("BACKUP_DIR") if has_app_context() else None
+    d = Path(configured) if configured else _data_dir() / "backups"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

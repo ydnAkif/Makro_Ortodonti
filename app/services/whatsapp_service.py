@@ -59,6 +59,8 @@ class WhatsAppService:
     def init_app(cls, app) -> None:
         """Store the app and auto-reconnect if a paired session exists."""
         cls._app = app
+        if app.config.get("WHATSAPP_SESSION_DIR"):
+            cls._session_dir = app.config["WHATSAPP_SESSION_DIR"]
         if app.testing or not app.config.get("WHATSAPP_AUTO_CONNECT", True):
             return
         # Under the werkzeug reloader only the child process serves requests.
@@ -90,7 +92,12 @@ class WhatsAppService:
 
         os.makedirs(cls._session_dir, exist_ok=True)
         lock_path = os.path.join(cls._session_dir, "whatsapp.worker.lock")
-        handle = open(lock_path, "w")
+        handle = open(lock_path, "a+b")
+        handle.seek(0)
+        if not handle.read(1):
+            handle.write(b"0")
+            handle.flush()
+        handle.seek(0)
 
         try:
             # importlib keeps the platform-specific modules typed as optional
