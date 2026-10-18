@@ -1050,3 +1050,14 @@ document.addEventListener('DOMContentLoaded', function () {
         if (alt || save) track('ui:shortcut');
     });
 })();
+
+// Sayfalar arası geçiş: hızlı yönlendirmede iptal edilen geçiş konsola hata düşürmesin.
+['pageswap', 'pagereveal'].forEach(function (type) {
+    window.addEventListener(type, function (event) {
+        var transition = event.viewTransition;
+        if (!transition) return;
+        ['ready', 'finished', 'updateCallbackDone'].forEach(function (key) {
+            if (transition[key]) transition[key].catch(function () {});
+        });
+    });
+});

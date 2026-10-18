@@ -300,7 +300,23 @@ def export_work_orders_pdf():
     )
 
 
-_RETURN_FIELDS = ("return_to", "return_view", "return_date", "return_year", "return_month", "return_search")
+_RETURN_FIELDS = (
+    "return_to",
+    "return_view",
+    "return_date",
+    "return_year",
+    "return_month",
+    "return_search",
+    "return_url",
+)
+
+
+def _safe_return_url() -> str | None:
+    """Listeden gelen işlem, kullanıcıyı tam olarak bulunduğu görünüme (defter/tablo, dönem, arama) döndürür."""
+    url = (request.form.get("return_url") or "").strip()
+    if url.startswith("/") and not url.startswith("//") and "\\" not in url:
+        return url.rstrip("?")
+    return None
 
 
 def _active_dentist_choices() -> list[dict]:
@@ -412,6 +428,8 @@ def edit_work_order(party_id, wo_id):
         try:
             wo = PartyService.update_work_order(party_id, wo_id, request.form)
             flash("İş emri güncellendi.", "success")
+            if _safe_return_url():
+                return redirect(_safe_return_url())
             if request.form.get("return_to") == "work_orders":
                 view = request.form.get("return_view", "day")
                 if view == "month":
@@ -489,6 +507,9 @@ def delete_work_order(party_id, wo_id):
     except PermissionError as exc:
         flash(str(exc), "danger")
 
+    back = _safe_return_url()
+    if back:
+        return redirect(back)
     if request.form.get("return_to") == "work_orders":
         view = request.form.get("return_view", "day")
         if view == "month":
