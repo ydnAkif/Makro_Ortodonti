@@ -1,4 +1,4 @@
-# Makro Ortodonti — Codebase Guide (v7.0.0)
+# Makro Ortodonti — Codebase Guide (v7.3.0)
 
 ## What this application is
 
@@ -51,7 +51,7 @@ run.py           Application entry point
 | `app/services/migration_import_service.py` | Go-live Excel import: header-alias column detection per sheet, `build_plan` (dry run, duplicate key = doctor+date+patient+total) → `apply_plan` (one `generate_makbuz` per doctor-month); `template_workbook` |
 | `app/services/cashflow_service.py` | Cash-flow board: monthly collections, target, receivables aging and 30-day forecast from the lab's own historical collection rates |
 | `app/services/document_pdf_service.py` | Receipt (tahsilat fişi) and ledger PDFs |
-| `app/services/work_order_items.py` | `line_items(wo)`: apparatus + extras as one itemised TL list (catalogue price × stored rate; rounding goes to the last item, larger gaps become a visible "Fiyat düzeltmesi" line). Used by every doctor-facing PDF and the statement page — never show separate Aparey/Ekstra columns to doctors |
+| `app/services/work_order_items.py` | `line_items(wo)`: frozen itemised TRY lines first; legacy fallback uses stored rates and explicit price adjustments. New/changed pricing captures the lines once. Used by every doctor-facing PDF and the statement page — never show separate Aparey/Ekstra columns to doctors |
 | `app/services/http_utils.py` | `content_disposition` / `pdf_response` — RFC 5987 filenames; **never write a raw Turkish filename into a header** (latin-1 only) |
 | `app/services/makbuz_send_queue.py` / `bulk_message_queue.py` | Background WhatsApp batch sending (inter-doctor delay) |
 | `app/services/whatsapp_service.py` | Neonize integration, QR connect flow, message formatting |
@@ -65,6 +65,17 @@ run.py           Application entry point
 Routes: `parties.py` (doctor CRUD, workspace tabs, notes, selected export), `work_orders.py` (work orders, copy, undo and exports), `party_imports.py` (doctor import, go-live import and doctor-info preview/confirmation), `ledger.py` (cari ekstre + PDF/WhatsApp), `makbuzlar.py` (statements/month close), `payments.py` (collections/receipts/void), `notifications.py` (persistent centre/read state), `einvoices.py` (provider-free preparations), `whatsapp.py`, `reports.py`, `treatments.py`, `settings.py`, `privacy.py`, `api.py`, `health.py`, `portal.py`. Public URLs under `/parties` remain unchanged. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
 
 ---
+
+## V7.3 integrity contracts
+
+- Read `docs/V7_3.md` before editing pricing, collections or delivery. Migration `20261018_05` adds frozen pricing, separate EUR/USD rates, receipt sequence/void metadata, preparation source digests and dispatch leases.
+- Opening an order never reprices it. Only explicit recalculation or user pricing/date edits change its snapshot. Preserve old text-based prices.
+- Cancelling a receipt removes allocation effects but keeps its number, amounts and cancellation metadata. Cash totals and last-payment views exclude `voided_at` rows; history/PDF label them cancelled.
+- The main collection form uses `record_party_payment(request_key=...)` to reject duplicate requests.
+- Saved period VAT is authoritative. New periods still default to 10%. Unknown FX is not 1:1; USD pricing rates are not EUR reporting rates.
+- Monthly delivery state lives in `DispatchRun`. Busy/failed batches retry; sent summaries are excluded; expired leases recover within the seven-day window.
+- E-invoice preparations require a matching source digest. No real provider is configured.
+- Paginate orders in SQL; only downloads load all filtered rows.
 
 ## Domain model quick reference
 
@@ -85,13 +96,13 @@ Party (DENTIST)
 - Money is **TRY-primary** in the active flow: `WorkOrder.total_price`, `Makbuz.subtotal/vat_amount/grand_total`. `exchange_rate_applied` records the rate used when pricing from the EUR/USD catalogue. Rates (`ExchangeRate`) come from Frankfurter/ECB with TCMB fallback.
 - **KDV rule (critical):** KDV (`VAT_RATE`, 10 %) applies **only to the current month's `subtotal`**. Carried-over balance and opening debt never get KDV added again. `Party.applies_kdv` marks doctors for whom KDV is applied (used by the KDV doctors report).
 - Statement breakdown shown everywhere (UI, PDF, WhatsApp): this month's work → this month's KDV → this month's total → carried-over debt → total payable.
-- **Receipts (v6):** a payment is allocated current month → older open months (oldest first) → opening debt, and every part points at one `Receipt`. Undo is always per receipt (`void_receipt`); never delete a single part. Rows created before v6 were linked by migration `20261018_01` (v5 split rows grouped by doctor/date/method/created_at).
+- **Receipts (v6):** a payment is allocated current month → older open months (oldest first) → opening debt, and every part points at one `Receipt`. Undo is always per receipt (`void_receipt`); never delete a single part. Since v7.3 the Receipt itself is retained as voided, with immutable allocation history. Rows created before v6 were linked by migration `20261018_01` (v5 split rows grouped by doctor/date/method/created_at).
 - **Paid periods are locked:** `generate_makbuz` refuses to lower a period's total below what was collected, and changing `Party.applies_kdv` only re-prices periods without collections. Otherwise the capped `collected_amount` silently drops money.
 - No draft/approval step: work orders hit the balance immediately. `Makbuz.STATUS_DRAFT` still exists as the initial value; `sent` = delivered via WhatsApp (does **not** lock editing); `paid` = fully collected. A statement with `MakbuzPayment` rows cannot be deleted until those movements are removed.
 
 ### Legacy EUR invoice design (removed)
 
-`Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment`, `app/services/invoice_service.py` and `app/services/pdf_service.py` belonged to the pre-v3 EUR invoice design and have been **removed**: migration `20261016_02` drops the tables and `Base.metadata` no longer defines the models. Patient-like records are now `Party` rows with `party_type = PATIENT`; `/patients/*` only redirects old bookmarks to `/parties`. Reports read `Makbuz`/`WorkOrder`/`Party` only. Do not reintroduce these models.
+`Invoice`, `InvoiceItem`, `Payment`, `Patient`, `PatientTreatment`, `app/services/invoice_service.py` and `app/services/pdf_service.py` belonged to the pre-v3 EUR invoice design and have been **removed**: migration `20261016_02` drops the tables and `Base.metadata` no longer defines the models. Patient-like records are now `Party` rows with `party_type = PATIENT`; `/patients/*` redirects were removed in v6.1. Reports read `Makbuz`/`WorkOrder`/`Party` only. Do not reintroduce these models.
 
 ### Key enums / constants
 
@@ -108,7 +119,7 @@ Party (DENTIST)
 
 ### `Settings` keys of note
 
-`clinic_*`, `tax_id`, `whatsapp_session_id`, `whatsapp_phone_number`, `whatsapp_auto_send_makbuz` (monthly auto-send toggle), `whatsapp_payment_reminders` (daily overdue reminders toggle), `makbuz_auto_run_date` / `makbuz_auto_send_run_date` (once-per-**month** claim guards, value `YYYY-MM`), `payment_reminder_run_date` (daily), `monthly_collection_target` (cash-flow target, TL), `backup_mirror_dir` (second backup folder, e.g. iCloud Drive), `portal_enabled`.
+`clinic_*`, `tax_id`, `whatsapp_session_id`, `whatsapp_phone_number`, `whatsapp_auto_send_makbuz` (monthly auto-send toggle), `whatsapp_payment_reminders` (daily overdue reminders toggle), `makbuz_auto_run_date` (monthly draft-generation guard, value `YYYY-MM`); `makbuz_auto_send_run_date` is legacy-only; monthly send leases now live in `DispatchRun`, `payment_reminder_run_date` (daily), `monthly_collection_target` (cash-flow target, TL), `backup_mirror_dir` (second backup folder, e.g. iCloud Drive), `portal_enabled`.
 
 ---
 
@@ -129,15 +140,15 @@ Party (DENTIST)
 
 ## Design system (v7 workspaces; stylesheet name remains v6.css)
 
-The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
+The deployed UI uses neutral white/cool-gray surfaces and an indigo accent. `DESIGN.md` is a separately labelled proposed Stitch direction. The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
 
 **Colour tokens (light)**
 | Token | Hex | Usage |
 |---|---|---|
-| `--bg` / `--bg-sidebar` | `#f4f3ef` / `#ecebe5` | Warm stone page and sidebar |
-| `--surface` / `--surface-sunken` | `#ffffff` / `#f8f7f3` | Cards / table heads, inset areas |
-| `--line` / `--line-strong` | `#e3e1d9` / `#cfccc2` | Borders |
-| `--ink` / `--ink-2` / `--muted` / `--faint` | `#18191e` / `#41434c` / `#6d6f78` / `#9b9da5` | Text scale |
+| `--bg` / `--bg-sidebar` | `#f8fafc` / `#f1f5f9` | Neutral page and sidebar |
+| `--surface` / `--surface-sunken` | `#ffffff` / `#f8fafc` | Cards / table heads, inset areas |
+| `--line` / `--line-strong` | `#e2e8f0` / `#cbd5e1` | Borders |
+| `--ink` / `--ink-2` / `--muted` / `--faint` | `#0f172a` / `#334155` / `#64748b` / `#94a3b8` | Text scale |
 | `--accent` (+ `-hover`, `-soft`, `-ink`) | `#4b3fdc` | The single brand accent: primary actions, active nav, focus |
 | `--pos` / `--pos-soft` | `#0f7a57` | Money in (tahsilat, alacak), healthy states |
 | `--neg` / `--neg-soft` | `#bf3a2b` | Open balance, overdue, destructive |
@@ -148,7 +159,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 
 **Type & layout**
 - System font stack (`-apple-system` / SF Pro on macOS); no web fonts are downloaded. All money uses tabular numerals.
-- Fixed left sidebar `--sidebar-width: 244px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
+- Fixed left sidebar `--sidebar-width: 252px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
 - Radii `--radius-xs/sm/md/lg` = 5/8/11/16 px; shadows `--shadow-xs/sm/md`.
 
 **Component patterns**
@@ -253,7 +264,7 @@ mypy app
 pytest -m "not e2e" --cov=app --cov-fail-under=90
 pytest -m e2e --browser chromium
 
-# Production (Linux/macOS; Windows server setup still to be added)
+# Production (Linux/macOS; Windows uses serve.py and scripts/windows/)
 gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"
 ```
 

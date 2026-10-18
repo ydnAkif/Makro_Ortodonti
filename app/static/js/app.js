@@ -620,7 +620,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         function render(query) {
             var q = foldTr(query);
-            var matches = options.filter(function(o) { return !q || foldTr(o.name).indexOf(q) !== -1; }).slice(0, 30);
+            var matches = options.filter(function(o) { return !q || foldTr([o.name, o.phone, o.tax_id].filter(Boolean).join(' ')).indexOf(q) !== -1; }).slice(0, 30);
             menu.innerHTML = '';
             active = -1;
             if (!matches.length) { close(); return; }
@@ -950,6 +950,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var selected = boxes.filter(function (box) { box.closest('tr').classList.toggle('is-selected', box.checked); return box.checked; });
                 root.querySelector('[data-bulk-count]').textContent = selected.length + ' satır seçildi';
                 // Çubuk ilk seçimde canlanır; düğme her durumda boş gönderimi engeller.
+                bar.hidden = selected.length === 0;
                 bar.classList.toggle('has-selection', selected.length > 0);
                 submit.disabled = !selected.length;
                 all.checked = boxes.length > 0 && selected.length === boxes.length;

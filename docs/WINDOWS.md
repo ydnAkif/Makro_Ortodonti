@@ -40,6 +40,8 @@ Hedef: 1 Ocak 2027, laboratuvarın Windows bilgisayarı. Sunucu tek Python süre
 
 ## Güncelleme
 
+**7.3 geçişi:** Yeni migration `20261018_05`, fiyat/kur anlık görüntülerini, fiş sayacını ve iptal geçmişini ekler. Önce yedek alın. İptal fişi bulunan veritabanı eski sürüme downgrade edilemez; geri dönüşte eski kod ile güncelleme öncesi yedeği ayrı bir kopyada kullanın. Ayrıntılar: [V7_3.md](V7_3.md).
+
 Önce sunucuyu Ctrl+C ile kapatın, Görev Zamanlayıcı başlangıç görevini geçici devre dışı bırakın. Bakım kabuğunda:
 
 ```powershell

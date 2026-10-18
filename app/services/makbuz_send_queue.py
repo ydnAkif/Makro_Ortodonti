@@ -141,14 +141,39 @@ class MakbuzSendQueue:
                             cls._job["failed"] += 1
                             cls._job["done"] += 1
                             leftovers.append(dict(item))
-                    cls._job["running"] = False
-                    cls._job["finished_at"] = datetime.now(timezone.utc).isoformat()
+
             for item in leftovers:
                 cls._persist_log(item)
+            try:
+                if cls._app is not None:
+                    with cls._app.app_context():
+                        job = cls.current_job()
+                        if job and job["triggered_by"] == MakbuzSendLog.TRIGGER_SCHEDULER and job["items"]:
+                            from app.services.dispatch_service import finish_dispatch
+
+                            first = job["items"][0]
+                            finish_dispatch(
+                                f"{first['year']}-{first['month']:02d}",
+                                job["sent"] == job["total"],
+                                "Gönderilemeyen özetler yeniden denenecek." if job["failed"] else None,
+                            )
+            except Exception:
+                logger.exception("Aylık gönderimin kalıcı durumu güncellenemedi")
+            finally:
+                with cls._lock:
+                    if cls._job is not None:
+                        cls._job["running"] = False
+                        cls._job["finished_at"] = datetime.now(timezone.utc).isoformat()
 
     @classmethod
     def _process_all(cls, makbuz_ids: list[int]) -> None:
         for index, makbuz_id in enumerate(makbuz_ids):
+            job = cls.current_job()
+            if job and job["triggered_by"] == MakbuzSendLog.TRIGGER_SCHEDULER and job["items"]:
+                from app.services.dispatch_service import renew_dispatch
+
+                first = job["items"][0]
+                renew_dispatch(f"{first['year']}-{first['month']:02d}")
             if index and cls._delay_seconds:
                 delay = round(cls._delay_seconds + random.random() * cls._delay_jitter, 2)
                 time.sleep(delay)

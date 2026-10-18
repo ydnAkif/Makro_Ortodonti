@@ -344,7 +344,10 @@ def _party_timeline(party: Party, limit: int = 8) -> list[dict]:
             }
         )
     for receipt in db.session.execute(
-        db.select(Receipt).where(Receipt.party_id == party.id).order_by(Receipt.id.desc()).limit(limit)
+        db.select(Receipt)
+        .where(Receipt.party_id == party.id, Receipt.voided_at.is_(None))
+        .order_by(Receipt.id.desc())
+        .limit(limit)
     ).scalars():
         events.append(
             {
@@ -573,7 +576,7 @@ def detail_party(party_id):
     receipts = list(
         db.session.scalars(
             db.select(Receipt)
-            .where(Receipt.party_id == party.id)
+            .where(Receipt.party_id == party.id, Receipt.voided_at.is_(None))
             .order_by(Receipt.payment_date.desc(), Receipt.id.desc())
         )
     )

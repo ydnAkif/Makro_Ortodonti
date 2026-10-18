@@ -3,9 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+import json
+from sqlalchemy import case, cast, Integer, func
+from sqlalchemy.dialects.sqlite import insert
 
 from app.extensions import db
-from app.models.models import Makbuz, MakbuzPayment, Party, PartyPayment, Receipt, money
+from app.models.models import Makbuz, MakbuzPayment, Party, PartyPayment, Receipt, ReceiptSequence, money
 from app.constants import MONTH_NAMES
 from app.services.formatting import format_tl
 
@@ -89,14 +92,27 @@ def account_statement(makbuz: Makbuz) -> AccountStatement:
 
 def next_receipt_no(year: int) -> str:
     """Yıl bazlı ardışık fiş numarası: TF-2026-00001."""
+    if not 2000 <= year <= 9999:
+        raise ValueError("Fiş yılı geçersiz.")
     prefix = f"TF-{year}-"
-    last = db.session.execute(
-        db.select(Receipt.receipt_no)
-        .where(Receipt.receipt_no.like(f"{prefix}%"))
-        .order_by(Receipt.receipt_no.desc())
-        .limit(1)
-    ).scalar_one_or_none()
-    number = int(last.rsplit("-", 1)[1]) + 1 if last else 1
+    reserved = (
+        db.session.scalar(
+            db.select(func.max(cast(func.substr(Receipt.receipt_no, 9), Integer))).where(
+                Receipt.receipt_no.like(prefix + "%")
+            )
+        )
+        or 0
+    )
+    initial = insert(ReceiptSequence).values(year=year, last_number=reserved + 1)
+    statement = initial.on_conflict_do_update(
+        index_elements=["year"],
+        set_={
+            "last_number": case(
+                (ReceiptSequence.last_number < reserved, reserved + 1), else_=ReceiptSequence.last_number + 1
+            )
+        },
+    ).returning(ReceiptSequence.last_number)
+    number = db.session.scalar(statement)
     return f"{prefix}{number:05d}"
 
 
@@ -159,6 +175,13 @@ def record_payment(
         notes=notes,
         created_by_id=created_by_id,
     )
+    # The sequence upsert serializes writers; refresh balances after acquiring it.
+    db.session.expire(makbuz, ["payment_entries"])
+    if makbuz.party:
+        db.session.expire(makbuz.party, ["previous_balance_payments"])
+    statement = account_statement(makbuz)
+    if amount > statement.total_due:
+        raise ValueError("Bakiye başka bir işlemde değişti; tahsilatı yeniden kontrol edin.")
 
     remaining = amount
     targets = [makbuz] + [period.makbuz for period in statement.previous_periods]
@@ -233,6 +256,9 @@ def record_opening_balance_payment(
         notes=notes,
         created_by_id=created_by_id,
     )
+    db.session.expire(party, ["previous_balance_payments"])
+    if amount > party.previous_balance_outstanding:
+        raise ValueError("Devreden borç başka bir işlemde değişti; tahsilatı yeniden kontrol edin.")
     payment = PartyPayment(
         party_id=party.id,
         receipt=receipt,
@@ -303,8 +329,29 @@ def record_party_payment(
     reference: str | None = None,
     notes: str | None = None,
     created_by_id: int | None = None,
+    request_key: str | None = None,
 ) -> Receipt:
     """Doktorun toplam bakiyesine tahsilat: dönem seçmeden, tek fişle dağıtır."""
+    if request_key:
+        if len(request_key) > 64:
+            raise ValueError("Tahsilat işlem anahtarı geçersiz.")
+        # Serialize the lookup as well as insertion, including the first receipt.
+        db.session.execute(db.update(ReceiptSequence).values(last_number=ReceiptSequence.last_number))
+        existing = db.session.scalar(db.select(Receipt).where(Receipt.request_key == request_key))
+        if existing:
+            if (
+                existing.party_id != party.id
+                or existing.amount != money(amount)
+                or existing.payment_date != payment_date
+                or existing.method != method
+                or existing.reference != reference
+                or existing.notes != notes
+                or existing.created_by_id != created_by_id
+                or existing.voided_at
+            ):
+                raise ValueError("Bu işlem anahtarı daha önce farklı veya iptal edilmiş bir tahsilatta kullanıldı.")
+            return existing
+        db.session.expire(party, ["previous_balance_payments"])
     anchor = _payment_anchor(party)
     kwargs = dict(
         payment_date=payment_date,
@@ -314,14 +361,29 @@ def record_party_payment(
         notes=notes,
         created_by_id=created_by_id,
     )
-    if anchor is None:
-        return record_opening_balance_payment(party, **kwargs)  # type: ignore[arg-type]
-    return record_payment(anchor, **kwargs)  # type: ignore[arg-type]
+    receipt = record_opening_balance_payment(party, **kwargs) if anchor is None else record_payment(anchor, **kwargs)  # type: ignore[arg-type]
+    receipt.request_key = request_key
+    db.session.flush()
+    return receipt
 
 
-def void_receipt(receipt: Receipt) -> list[Makbuz]:
+def void_receipt(
+    receipt: Receipt, *, actor_id: int | None = None, reason: str = "Kullanıcı tarafından geri alındı"
+) -> list[Makbuz]:
     """Fişi bütün parçalarıyla birlikte geri al; etkilenen özetleri döndür."""
+    from datetime import datetime
+
+    if receipt.voided_at:
+        return []
     affected: list[Makbuz] = []
+    receipt.allocations_json = json.dumps(
+        [
+            {"label": f"{MONTH_NAMES[e.makbuz.month]} {e.makbuz.year} hesap özeti", "amount": str(e.amount)}
+            for e in receipt.makbuz_entries
+        ]
+        + [{"label": "Devreden (açılış) borcu", "amount": str(e.amount)} for e in receipt.party_entries],
+        ensure_ascii=False,
+    )
     for entry in list(receipt.makbuz_entries):
         makbuz = entry.makbuz
         makbuz.payment_entries.remove(entry)
@@ -334,7 +396,9 @@ def void_receipt(receipt: Receipt) -> list[Makbuz]:
     db.session.flush()
     for makbuz in affected:
         sync_makbuz_collection(makbuz)
-    db.session.delete(receipt)
+    receipt.voided_at = datetime.now().astimezone()
+    receipt.voided_by_id = actor_id
+    receipt.void_reason = reason[:500]
     db.session.flush()
     return affected
 

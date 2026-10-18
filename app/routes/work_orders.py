@@ -16,7 +16,7 @@ from app.services.validation_service import parse_date
 from app.services.exchange_service import get_latest_usd_rate
 from app.services.reports_pdf_service import generate_work_orders_pdf
 from app.services.settings_service import get_clinic_identity
-from app.constants import MONTHS, VAT_RATE
+from app.constants import MONTHS
 from app.services.work_order_items import line_items
 
 logger = logging.getLogger(__name__)
@@ -43,7 +43,7 @@ def _get_current_rate():
     return float(rate.eur_to_try) if rate else 0
 
 
-def _resolve_work_order_query(request_args):
+def _resolve_work_order_query(request_args, *, for_export=False):
     """Helper to parse work order list filters and return period data & query results."""
     today = date.today()
     view = request_args.get("view", "day")
@@ -120,17 +120,23 @@ def _resolve_work_order_query(request_args):
     }
     column = columns.get(str(sort).lstrip("-"), WorkOrder.work_date)
     query = query.order_by(column.desc() if str(sort).startswith("-") else column.asc(), WorkOrder.id.desc())
-    all_work_orders = list(db.session.scalars(query))
-    total_count = len(all_work_orders)
+    from app.services.vat_service import work_order_vat as _vat, vat_sql
+
+    totals = db.session.execute(
+        query.order_by(None).with_only_columns(
+            db.func.count(WorkOrder.id),
+            db.func.coalesce(db.func.sum(WorkOrder.total_price), 0),
+            db.func.coalesce(db.func.sum(vat_sql()), 0),
+            db.func.count(db.distinct(WorkOrder.party_id)),
+        )
+    ).one()
+    total_count = totals[0]
     total_pages = max(1, (total_count + per_page - 1) // per_page)
     page = min(page, total_pages)
-    work_orders = all_work_orders[(page - 1) * per_page : page * per_page]
-
-    def _vat(wo: WorkOrder) -> Decimal:
-        # Satır KDV'si bilgi amaçlıdır; özetteki KDV aylık ara toplamdan hesaplanır.
-        if wo.party and wo.party.applies_kdv:
-            return money(wo.total_price * VAT_RATE / Decimal("100"))
-        return Decimal("0.00")
+    all_work_orders = list(
+        db.session.scalars(query if for_export else query.limit(per_page).offset((page - 1) * per_page))
+    )
+    work_orders = all_work_orders[:per_page] if for_export else all_work_orders
 
     day_groups: list[dict] = []
     for wo in work_orders:
@@ -141,7 +147,7 @@ def _resolve_work_order_query(request_args):
         day_groups[-1]["rows"].append(row)
         day_groups[-1]["total"] = money(day_groups[-1]["total"] + row["gross"])
 
-    period_net = money(sum((wo.total_price for wo in all_work_orders), Decimal("0.00")))
+    period_net = money(totals[1])
     previous_period_total = None
     if view == "month" and not search:
         prev_start = date(prev_nav_year, prev_nav_month, 1)
@@ -153,7 +159,7 @@ def _resolve_work_order_query(request_args):
             ).scalar()
             or 0
         )
-    period_vat = money(sum((_vat(wo) for wo in all_work_orders), Decimal("0.00")))
+    period_vat = money(totals[2])
 
     return {
         "work_orders": work_orders,
@@ -170,7 +176,7 @@ def _resolve_work_order_query(request_args):
         "years": list(range(today.year - 3, today.year + 2)),
         "period_label": period_label,
         "search": search,
-        "doctor_count": len({wo.party_id for wo in all_work_orders}),
+        "doctor_count": totals[3],
         "period_total": period_net,
         "period_vat": period_vat,
         "previous_period_total": previous_period_total,
@@ -205,7 +211,7 @@ def export_work_orders_xlsx():
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
-    data = _resolve_work_order_query(request.args)
+    data = _resolve_work_order_query(request.args, for_export=True)
     rows = data.get("all_work_orders", data["work_orders"])
     wb = Workbook()
     ws = wb.active
@@ -273,7 +279,7 @@ def export_work_orders_xlsx():
 @permissions_required("clinical.view")
 def export_work_orders_pdf():
     """PDF export for filtered work orders."""
-    data = _resolve_work_order_query(request.args)
+    data = _resolve_work_order_query(request.args, for_export=True)
     clinic = get_clinic_identity()
 
     pdf_bytes = generate_work_orders_pdf(
@@ -471,6 +477,9 @@ def delete_work_order(party_id, wo_id):
         "exchange_rate_applied": str(wo.exchange_rate_applied) if wo.exchange_rate_applied is not None else None,
         "notes": wo.notes,
         "is_remake": bool(wo.is_remake),
+        "eur_rate_applied": str(wo.eur_rate_applied) if wo.eur_rate_applied else None,
+        "usd_rate_applied": str(wo.usd_rate_applied) if wo.usd_rate_applied else None,
+        "line_items_json": wo.line_items_json,
         "expires": time.time() + UNDO_SECONDS,
     }
     try:
@@ -544,6 +553,9 @@ def undo_delete_work_order():
             exchange_rate_applied=Decimal(rate) if rate else None,
             notes=snapshot["notes"],
             is_remake=snapshot["is_remake"],
+            eur_rate_applied=Decimal(snapshot["eur_rate_applied"]) if snapshot.get("eur_rate_applied") else None,
+            usd_rate_applied=Decimal(snapshot["usd_rate_applied"]) if snapshot.get("usd_rate_applied") else None,
+            line_items_json=snapshot.get("line_items_json"),
         )
     )
     db.session.flush()

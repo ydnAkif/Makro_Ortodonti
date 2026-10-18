@@ -231,7 +231,12 @@ def index():
     )
     overdue_count = sum(1 for debtor in cashflow.debtors if (debtor.oldest_days or 0) > 60)
     recent_receipts = (
-        db.session.execute(db.select(Receipt).order_by(Receipt.payment_date.desc(), Receipt.id.desc()).limit(6))
+        db.session.execute(
+            db.select(Receipt)
+            .where(Receipt.voided_at.is_(None))
+            .order_by(Receipt.payment_date.desc(), Receipt.id.desc())
+            .limit(6)
+        )
         .scalars()
         .all()
     )
@@ -249,6 +254,8 @@ def index():
         ),
         period=period,
         period_title=period_title,
+        work_period_year=start.year,
+        work_period_month=start.month,
         period_collected=period_collected,
         missing_count=missing_count,
         cf=cashflow,

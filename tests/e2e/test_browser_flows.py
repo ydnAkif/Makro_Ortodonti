@@ -227,6 +227,9 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
 
     page.goto(f"{live_server_url}/parties/{party_id}/work-orders/add")
     page.locator("#patient_name").fill("Borç Takibi Örnek Hasta")
+    page.locator("#apparatus-search").fill("E2E Muayene")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
     page.locator("#apparatus_price").fill("1000")
     page.get_by_role("button", name=re.compile(r"Kaydet$")).click()
     page.wait_for_url(f"{live_server_url}/parties/{party_id}*")

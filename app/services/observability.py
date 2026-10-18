@@ -6,6 +6,7 @@ import time
 import uuid
 
 from flask import Flask, g, request
+from flask_login import current_user
 
 
 access_logger = logging.getLogger("makro.access")
@@ -30,10 +31,16 @@ def init_observability(app: Flask) -> None:
 
     @app.after_request
     def secure_and_log(response):
+        # Conditional static responses have no body; close their opened file now,
+        # including when a browser aborts the connection before WSGI iteration.
+        if request.endpoint == "static" and (response.status_code == 304 or request.method == "HEAD"):
+            response.close()
         request_id = getattr(g, "request_id", None) or uuid.uuid4().hex
         started_at = getattr(g, "request_started_at", time.monotonic())
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if current_user.is_authenticated and request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store, private"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Content-Security-Policy"] = (

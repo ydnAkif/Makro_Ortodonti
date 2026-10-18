@@ -86,7 +86,7 @@ class Party(Base, TimestampMixin):
     applies_kdv: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
 
     # Relationships
-    work_orders: Mapped[list["WorkOrder"]] = relationship(back_populates="party", lazy="selectin")
+    work_orders: Mapped[list["WorkOrder"]] = relationship(back_populates="party", lazy="select")
     previous_balance_payments: Mapped[list["PartyPayment"]] = relationship(
         back_populates="party",
         cascade="all, delete-orphan",
@@ -306,6 +306,9 @@ class WorkOrder(Base, TimestampMixin):
     extra_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     total_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     exchange_rate_applied: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    eur_rate_applied: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    usd_rate_applied: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    line_items_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_remake: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -397,7 +400,9 @@ class Makbuz(Base, TimestampMixin):
     __table_args__ = (UniqueConstraint("party_id", "year", "month", name="uq_makbuz_party_period"),)
 
     def recalculate_totals(self) -> None:
-        self.vat_rate = VAT_RATE if self.vat_applied else Decimal("0.00")
+        self.vat_rate = (
+            (self.vat_rate if self.vat_rate is not None else VAT_RATE) if self.vat_applied else Decimal("0.00")
+        )
         self.vat_amount = money(self.subtotal * self.vat_rate / Decimal("100")) if self.vat_applied else Decimal("0.00")
         self.grand_total = money(self.subtotal + self.vat_amount)
 
@@ -437,8 +442,8 @@ class Receipt(Base, TimestampMixin):
 
     Bir ödeme güncel döneme, eski açık dönemlere ve açılış borcuna
     bölünebilir; bölünen her parça (MakbuzPayment / PartyPayment) aynı fişe
-    bağlanır. Geri alma işlemi fişin tamamını kaldırır, böylece kasada yetim
-    parça kalmaz.
+    bağlanır. Geri alma işlemi bütün parçaların finansal etkisini kaldırır; fiş
+    numarası, iptal bilgisi ve dağıtım görüntüsü geçmişte saklanır.
     """
 
     __tablename__ = "receipts"
@@ -452,6 +457,11 @@ class Receipt(Base, TimestampMixin):
     reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    voided_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    void_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    allocations_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_key: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
 
     party: Mapped["Party"] = relationship(lazy="selectin")
     makbuz_entries: Mapped[list["MakbuzPayment"]] = relationship(back_populates="receipt", lazy="selectin")
@@ -459,6 +469,25 @@ class Receipt(Base, TimestampMixin):
 
     def __repr__(self) -> str:
         return f"<Receipt {self.receipt_no} ₺{self.amount:.2f}>"
+
+
+class ReceiptSequence(Base):
+    __tablename__ = "receipt_sequences"
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    last_number: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DispatchRun(Base, TimestampMixin):
+    """Durable monthly delivery lease; successful recipients remain marked sent."""
+
+    __tablename__ = "dispatch_runs"
+
+    period: Mapped[str] = mapped_column(String(7), primary_key=True)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class MakbuzPayment(Base, TimestampMixin):
@@ -601,3 +630,4 @@ class EInvoiceDocument(Base, TimestampMixin):
     ettn: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="prepared")
     payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    source_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)

@@ -53,7 +53,7 @@
                     <td class="text-end">{{ (wo.apparatus_price)|num2 }}</td>
                     <td class="text-end">{{ (wo.extra_price)|num2 }}</td>
                     <td class="text-end fw-bold">{{ (wo.total_price)|num2 }}</td>
-                    <td class="text-end">€{{ (item.total_eur)|num2 }}</td>
+                    <td class="text-end">{% if item.total_eur is not none %}€{{ item.total_eur|num2 }}{% else %}<span class="text-muted">Kur eksik</span>{% endif %}</td>
                 </tr>
                 {% else %}<tr><td colspan="7" class="empty-state">Bu dönemde iş emri yok.</td></tr>{% endfor %}
             </tbody>
@@ -64,7 +64,7 @@
                     <td class="text-end">{{ (detail.work_orders|map(attribute='work_order')|map(attribute='apparatus_price')|sum)|num2 }}</td>
                     <td class="text-end">{{ (detail.work_orders|map(attribute='work_order')|map(attribute='extra_price')|sum)|num2 }}</td>
                     <td class="text-end">{{ (detail.doctor.total_try)|num2 }}</td>
-                    <td class="text-end">€{{ (detail.doctor.total_eur)|num2 }}</td>
+                    <td class="text-end">{% if detail.doctor.total_eur is not none %}€{{ detail.doctor.total_eur|num2 }}{% else %}<span class="text-muted">Hesaplanamadı</span>{% endif %}</td>
                 </tr>
             </tfoot>
             {% endif %}

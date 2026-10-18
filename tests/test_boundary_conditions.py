@@ -207,7 +207,12 @@ class TestMakbuzLockBypass:
 
         res = client.post(
             f"/parties/{party_id}/work-orders/{wo_id}/edit",
-            data={"work_date": "2026-01-15", "apparatus_type": "Updated"},
+            data={
+                "work_date": "2026-01-15",
+                "apparatus_type": "Updated",
+                "patient_name": "Lock Patient",
+                "apparatus_price": "100",
+            },
             follow_redirects=True,
         )
         assert res.status_code == 200
@@ -310,8 +315,8 @@ class TestVatRateBoundary:
             assert makbuz.vat_amount == Decimal("0.00")
             assert makbuz.grand_total == Decimal("100.00")
 
-    def test_vat_rate_is_forced_to_ten(self, app):
-        """Aylık özette dışarıdan farklı oran verilse bile KDV %10 olmalı."""
+    def test_saved_vat_rate_is_preserved(self, app):
+        """A saved historical rate must not be overwritten by today's default."""
         with app.app_context():
             party = Party(party_type=PartyType.DENTIST, name="Dr. Vat High", is_active=True)
             db.session.add(party)
@@ -324,13 +329,13 @@ class TestVatRateBoundary:
                 work_order_count=1,
                 subtotal=Decimal("200.00"),
                 vat_applied=True,
-                vat_rate=Decimal("50.00"),
+                vat_rate=Decimal("20.00"),
                 generated_at=datetime.now().astimezone(),
             )
             makbuz.recalculate_totals()
-            assert makbuz.vat_rate == Decimal("10.00")
-            assert makbuz.vat_amount == Decimal("20.00")
-            assert makbuz.grand_total == Decimal("220.00")
+            assert makbuz.vat_rate == Decimal("20.00")
+            assert makbuz.vat_amount == Decimal("40.00")
+            assert makbuz.grand_total == Decimal("240.00")
 
     def test_submitted_vat_rate_is_ignored_via_route(self, client, app):
         """Formdan gönderilen oran dikkate alınmamalı; sabit %10 kullanılmalı."""

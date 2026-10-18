@@ -2,7 +2,7 @@
 
 > A screen-generation brief for a Turkish orthodontic laboratory's daily work and accounts. Use this document when generating or extending screens in Google Stitch.
 >
-> **Source and scope:** Derived from the local V7 templates, `app/static/css/v6.css`, `CLAUDE.md`, and the desktop/mobile references in `docs/images/v7-*.png`. No remote Stitch project was inspected. The existing interface uses warm stone surfaces, indigo accents, and system fonts. The neutral Zinc palette, muted teal accent, and Geist pairing below are a **proposed Stitch direction**, not a description of CSS already implemented. This document does not change the application.
+> **Source and scope:** Derived from the local V7 templates, `app/static/css/v6.css`, `CLAUDE.md`, and the desktop/mobile references in `docs/images/v7-*.png`. No remote Stitch project was inspected. The deployed v7.3 interface uses neutral white/cool-gray surfaces, indigo accents, and system fonts. The neutral Zinc palette, muted teal accent, and Geist pairing below are a **proposed Stitch direction**, not a description of CSS already implemented. This document does not change the application.
 
 > **How to use:** Supply this file with the requested screen name and fictional source data in Stitch. Use it as the visual contract for generated screens; use `CLAUDE.md` and `docs/V7.md` for domain behaviour. Existing screenshots explain the workflows and information hierarchy. Apply the proposed palette and typography consistently instead of mixing them with the screenshots' indigo theme. Generate only the requested screens; do not invent backend capabilities or rewrite accounting rules.
 

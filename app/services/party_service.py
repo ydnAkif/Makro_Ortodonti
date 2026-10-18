@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+import json
 from typing import Any, Dict
 
 from flask import abort
@@ -150,7 +151,7 @@ class PartyService:
             for m in makbuzlar:
                 # Tahsilat alınmış dönemler kilitlidir: geçmiş belgenin KDV'si
                 # sonradan değişirse alınan ödeme toplamı aşar ve fark kaybolur.
-                if m.payment_entries:
+                if m.payment_entries or m.collected_amount > 0:
                     continue
                 generate_makbuz(
                     party.id,
@@ -160,6 +161,10 @@ class PartyService:
                     vat_rate=VAT_RATE if party.applies_kdv else Decimal("0.00"),
                 )
 
+        from app.services.einvoice_service import invalidate_preparation
+
+        for summary in db.session.scalars(db.select(Makbuz).where(Makbuz.party_id == party.id)):
+            invalidate_preparation(summary)
         db.session.commit()
         return party
 
@@ -178,15 +183,51 @@ class PartyService:
         string->float->Decimal round trip through binary floating point, and
         rejects negative prices — nothing upstream of this validated that.
         """
-        apparatus_price = parse_decimal(form_data.get("apparatus_price", "0")) or Decimal("0.00")
-        extra_price = parse_decimal(form_data.get("extra_price", "0")) or Decimal("0.00")
+        apparatus_price = parse_decimal(form_data.get("apparatus_price", "0"))
+        extra_price = parse_decimal(form_data.get("extra_price", "0") or "0")
+        if apparatus_price is None or extra_price is None:
+            raise ValueError("Geçerli bir aparey ve ekstra tutarı girin.")
         if apparatus_price < 0 or extra_price < 0:
             raise ValueError("Aparey ve ekstra tutarları negatif olamaz.")
+        if apparatus_price + extra_price > Decimal("9999999999.99"):
+            raise ValueError("İş emri tutarı izin verilen sınırı aşıyor.")
 
         rate = parse_decimal(form_data.get("exchange_rate_applied", ""), scale=str(RATE_SCALE))
         exchange_rate_applied = rate if rate and rate > 0 else None
 
         return apparatus_price, extra_price, exchange_rate_applied
+
+    @staticmethod
+    def _validate_work_order_fields(form_data: Dict[str, Any]) -> None:
+        patient = normalize_display_name(form_data.get("patient_name", ""))
+        if not patient or len(patient) > 200:
+            raise ValueError("Hasta adı 1–200 karakter olmalıdır.")
+        apparatus = str(form_data.get("apparatus_type", "")).strip()
+        if not apparatus:
+            raise ValueError("En az bir aparey seçin.")
+        for raw in (apparatus, str(form_data.get("extra_addons", "") or "").strip()):
+            if len(raw) > 16000:
+                raise ValueError("İşlem listesi çok uzun.")
+            if raw.startswith(("[", "{")):
+                try:
+                    items = json.loads(raw)
+                    if not isinstance(items, list) or len(items) > 100 or (raw == apparatus and not items):
+                        raise ValueError
+                    for item in items:
+                        if not isinstance(item, dict) or not 1 <= len(str(item.get("name", "")).strip()) <= 200:
+                            raise ValueError
+                        price = parse_decimal(item.get("price", ""))
+                        if (
+                            price is None
+                            or price < 0
+                            or price > Decimal("9999999999.99")
+                            or item.get("currency", "TL") not in ("TL", "EUR", "USD")
+                        ):
+                            raise ValueError
+                except (ValueError, TypeError):
+                    raise ValueError("İşlem kalemleri geçersiz; işlemleri yeniden seçin.") from None
+        if len(str(form_data.get("notes", "") or "")) > 4000:
+            raise ValueError("Not 4000 karakteri aşamaz.")
 
     @classmethod
     def create_work_order(cls, party_id: int, form_data: Dict[str, Any]) -> WorkOrder:
@@ -194,6 +235,7 @@ class PartyService:
         work_date = parse_date(form_data.get("work_date", ""))
         if not work_date:
             raise ValueError("Geçersiz tarih.")
+        cls._validate_work_order_fields(form_data)
 
         is_remake = form_data.get("is_remake") == "on" or form_data.get("is_remake") is True
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
@@ -215,6 +257,9 @@ class PartyService:
         )
         if hasattr(wo, "is_remake"):
             wo.is_remake = is_remake
+        from app.services.work_order_items import capture_pricing
+
+        capture_pricing(wo, form_data)
         db.session.add(wo)
         db.session.flush()
 
@@ -240,6 +285,7 @@ class PartyService:
         work_date = parse_date(form_data.get("work_date", ""))
         if not work_date:
             raise ValueError("Geçersiz tarih.")
+        cls._validate_work_order_fields(form_data)
 
         if work_date != wo.work_date:
             if cls.is_period_locked(party_id, work_date.year, work_date.month):
@@ -253,6 +299,15 @@ class PartyService:
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
 
         old_year, old_month = wo.work_date.year, wo.work_date.month
+        pricing_before = (
+            wo.work_date,
+            wo.apparatus_type,
+            wo.extra_addons,
+            wo.apparatus_price,
+            wo.extra_price,
+            wo.exchange_rate_applied,
+            wo.is_remake,
+        )
         wo.work_date = work_date
         wo.apparatus_type = str(form_data.get("apparatus_type", "")).strip()
         wo.extra_addons = normalize_optional_text(form_data.get("extra_addons", ""))
@@ -264,6 +319,20 @@ class PartyService:
         wo.notes = normalize_optional_text(form_data.get("notes", ""))
         if hasattr(wo, "is_remake"):
             wo.is_remake = is_remake
+
+        pricing_after = (
+            wo.work_date,
+            wo.apparatus_type,
+            wo.extra_addons,
+            wo.apparatus_price,
+            wo.extra_price,
+            wo.exchange_rate_applied,
+            wo.is_remake,
+        )
+        if pricing_before != pricing_after or not wo.line_items_json:
+            from app.services.work_order_items import capture_pricing
+
+            capture_pricing(wo, form_data)
 
         db.session.flush()
         party = cls.get_party_or_404(party_id)

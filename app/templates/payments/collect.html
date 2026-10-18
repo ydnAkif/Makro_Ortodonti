@@ -43,6 +43,7 @@
 <div class="collect-grid">
     <section class="panel">
         <form method="POST" action="{{ url_for('payments.collect') }}" id="collect-form">
+            <input type="hidden" name="request_key" value="{{ request_key }}">
             <div class="mb-3">
                 <label for="collect-party" class="form-label">Doktor <span class="text-danger">*</span></label>
                 <div class="treatment-picker">

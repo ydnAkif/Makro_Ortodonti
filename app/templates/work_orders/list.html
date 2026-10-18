@@ -84,7 +84,7 @@
   {{ stat('Ortalama iş', ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl, note=total_work_orders_count ~ ' iş emri · ' ~ doctor_count ~ ' doktor', icon='bar-chart') }}
 </div>
 
-<nav class="segmented mb-3" aria-label="İş emri görünümü"><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='defter')) }}"{% if request.args.get('gorunum') != 'tablo' %} class="active" aria-current="page"{% endif %}>Günlük defter</a><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='tablo')) }}"{% if request.args.get('gorunum') == 'tablo' %} class="active" aria-current="page"{% endif %}>Tablo</a></nav>
+<nav class="segmented mb-3" aria-label="İş emri görünümü"><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='defter')) }}"{% if request.args.get('gorunum', 'tablo') == 'defter' %} class="active" aria-current="page"{% endif %}>Günlük defter</a><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='tablo')) }}"{% if request.args.get('gorunum') != 'defter' %} class="active" aria-current="page"{% endif %}>Tablo</a></nav>
 {% if request.args.get('gorunum') == 'defter' %}
 {% set weekdays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] %}
 {% set month_names = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] %}

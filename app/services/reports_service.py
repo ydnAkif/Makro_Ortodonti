@@ -36,15 +36,8 @@ VAT_RATES = [
 ]
 
 
-def _resolve_rate(work_date: date, applied: Decimal | None) -> Decimal:
-    """Return the effective EUR→TRY rate for a work order.
-
-    Falls back to 1:1 only when no rate can be found at all (no rate
-    recorded on the work order and no ExchangeRate row on or before its
-    date). That fallback silently understates TRY figures reported as EUR,
-    so it's logged loudly rather than swallowed — this should never
-    actually fire once the exchange-rate cron/auto-fetch is running.
-    """
+def _resolve_rate(work_date: date, applied: Decimal | None) -> Decimal | None:
+    """Return a known historical EUR rate; missing data stays unknown."""
     rate = applied if applied and applied > 0 else None
     if not rate:
         obj = get_rate_for_date(work_date)
@@ -52,10 +45,10 @@ def _resolve_rate(work_date: date, applied: Decimal | None) -> Decimal:
     if rate and rate > 0:
         return rate
     logger.warning(
-        "Kur bulunamadı, %s tarihli iş emri için 1:1 varsayılan kur kullanılıyor — rapor tutarları yanlış olabilir.",
+        "Kur bulunamadı; %s tarihli iş emrinin EUR karşılığı hesaplanamadı.",
         work_date,
     )
-    return Decimal("1")
+    return None
 
 
 def _parse_wo_items(raw: str | None) -> list[dict]:
@@ -70,10 +63,13 @@ def _parse_wo_items(raw: str | None) -> list[dict]:
     return []
 
 
-def _wo_to_eur(wo: WorkOrder) -> Decimal:
-    """WorkOrder toplamını EUR'ya çevir."""
-    rate = _resolve_rate(wo.work_date, wo.exchange_rate_applied)
-    return money(wo.total_price / rate)
+def _wo_to_eur(wo: WorkOrder) -> Decimal | None:
+    """A USD pricing rate is never a EUR reporting rate."""
+    items = _parse_wo_items(wo.apparatus_type) + _parse_wo_items(wo.extra_addons)
+    usd_only = any(i.get("currency") == "USD" for i in items) and not any(i.get("currency") == "EUR" for i in items)
+    applied = wo.eur_rate_applied or (wo.exchange_rate_applied if not usd_only else None)
+    rate = applied if wo.line_items_json else _resolve_rate(wo.work_date, applied)
+    return money(wo.total_price / rate) if rate else None
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +118,7 @@ class DoctorSummary:
     doctor_name: str
     work_order_count: int = 0
     total_try: Decimal = Decimal("0.00")
-    total_eur: Decimal = Decimal("0.00")
+    total_eur: Decimal | None = Decimal("0.00")
     makbuz_count: int = 0
     makbuz_total_try: Decimal = Decimal("0.00")
     collected_try: Decimal = Decimal("0.00")
@@ -301,7 +297,8 @@ def build_doctor_summaries(
         d = _get(wo.party_id, wo.party.name if wo.party else "Bilinmeyen")
         d.work_order_count += 1
         d.total_try += money(wo.total_price)
-        d.total_eur += _wo_to_eur(wo)
+        eur = _wo_to_eur(wo)
+        d.total_eur = d.total_eur + eur if d.total_eur is not None and eur is not None else None
 
     for m in all_makbuzlar:
         m_date = date(m.year, m.month, 1)
@@ -584,7 +581,8 @@ def build_doctor_detail(
         doctor.work_order_count += 1
         wo_try = money(wo.total_price)
         doctor.total_try += wo_try
-        doctor.total_eur += _wo_to_eur(wo)
+        eur = _wo_to_eur(wo)
+        doctor.total_eur = doctor.total_eur + eur if doctor.total_eur is not None and eur is not None else None
         wo_list.append(
             {
                 "work_order": wo,

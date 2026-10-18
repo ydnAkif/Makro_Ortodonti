@@ -1,3 +1,5 @@
+**7.3 durum notu:** Bu belge incelemenin tarihsel kaydıdır. Doğrulanmış hatalar 7.3 düzeltme sürümünde ele alındı; güncel davranış, testler ve migration için [V7_3.md](V7_3.md) dosyasına bakın. Geniş tasarım/işlev önerileri 7.5 değerlendirmesinde kalır. Aşağıdaki sonuçlar inceleme anını anlatır.
+
 **Makro Ortodonti — mevcut sürüm incelemesi ve v7.5 önerisi**
 
 18 Ekim 2026. İnceleme tabanı: `3164141` commit'i üzerindeki yerel çalışma ağacı; commit edilmemiş arayüz ve bildirim değişiklikleri de incelendi. Uygulamanın sürüm sabiti `7.0.0`; bu belge v7.5 için öneridir.
@@ -39,7 +41,7 @@ P1: Canlı kullanım öncesinde düzeltilmesi gereken fiyat, para veya otomatik 
 
 **1. P1 — Düzenleme ekranı mevcut fiyatı kendiliğinden değiştiriyor**
 
-Kaynak: [work_order_form.html](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/templates/parties/work_order_form.html:438).
+Kaynak: [work_order_form.html](../app/templates/parties/work_order_form.html#L438).
 
 Katalog kalemleri yüklenirken `renderApparatusTags()` ve `renderExtraTags()` fiyat alanlarını yeniden hesaplıyor. Ardından tarih için kur getirilip tekrar hesaplanıyor. Böylece veritabanındaki elle belirlenmiş TL tutarı, katalog toplamıyla değişebiliyor. Düz metin eski kayıt katalogda bulunamazsa sıfır fiyatlı kaleme dönüştürülmesi de aynı kök sorunun başka biçimi.
 
@@ -51,7 +53,7 @@ Katalog kalemleri yüklenirken `renderApparatusTags()` ve `renderExtraTags()` fi
 
 **2. P1 — İptal edilen son fişin numarası yeniden kullanılabiliyor**
 
-Kaynak: [makbuz_account_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/makbuz_account_service.py:90).
+Kaynak: [makbuz_account_service.py](../app/services/makbuz_account_service.py#L90).
 
 Yeni numara, mevcut fişler içindeki en büyük numaradan türetiliyor. `void_receipt()` fişi ve parçalarını siliyor. Son fiş iptal edilince numara tekrar kullanılabilir hale geliyor.
 
@@ -63,7 +65,7 @@ Yeni numara, mevcut fişler içindeki en büyük numaradan türetiliyor. `void_r
 
 **3. P1 — Aylık gönderim kuyruğa alınmadan çalıştı olarak işaretleniyor**
 
-Kaynak: [scheduler_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/scheduler_service.py:217).
+Kaynak: [scheduler_service.py](../app/services/scheduler_service.py#L217).
 
 Aylık çalışma anahtarı kalıcı olarak yazıldıktan sonra `start_batch()` çağrılıyor. Kuyruk meşgulse bu çağrı başarısız oluyor, fakat aylık anahtar geri alınmıyor. Sonraki telafi döngüsü bu ayın işi yapılmış kabul ediyor.
 
@@ -75,7 +77,7 @@ Aylık çalışma anahtarı kalıcı olarak yazıldıktan sonra `start_batch()` 
 
 **4. P1 — Geçmiş KDV ile satır/gösterge KDV'si ayrışabiliyor**
 
-Kaynaklar: [models.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/models/models.py:399), [work_orders.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/routes/work_orders.py:129), [party_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/party_service.py:146).
+Kaynaklar: [models.py](../app/models/models.py#L399), [work_orders.py](../app/routes/work_orders.py#L129), [party_service.py](../app/services/party_service.py#L146).
 
 `recalculate_totals()` kayıtlı `vat_rate` yerine her seferinde genel `VAT_RATE` sabitini yazıyor. `generate_makbuz()` parametre olarak oran almasına rağmen hesapta aynı sabiti kullanıyor. Ayrıca iş emri satırları, geçmiş dönem özetini değil doktorun bugünkü KDV tercihini kullanıyor.
 
@@ -89,7 +91,7 @@ Kaynaklar: [models.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/m
 
 **5. P2 — Hazırlanmış e-Fatura kaydı güncel hesapla çelişebiliyor**
 
-Kaynaklar: [einvoice_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/einvoice_service.py:137), [party_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/party_service.py:234).
+Kaynaklar: [einvoice_service.py](../app/services/einvoice_service.py#L137), [party_service.py](../app/services/party_service.py#L234).
 
 Hazırlanan JSON belge bir anlık görüntü. İş emri değişince özet yenileniyor; mevcut hazırlık kaydı ise kendiliğinden geçersizleşmiyor. Arayüz güncel özet tutarını eski hazırlığın “Hazırlandı” durumuyla birlikte gösterebiliyor.
 
@@ -101,7 +103,7 @@ Hazırlanan JSON belge bir anlık görüntü. İş emri değişince özet yenile
 
 **6. P2 — Tek kur alanı EUR ve USD için yeterli değil**
 
-Kaynaklar: [work_order_items.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/work_order_items.py:45), [reports_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/reports_service.py:39).
+Kaynaklar: [work_order_items.py](../app/services/work_order_items.py#L45), [reports_service.py](../app/services/reports_service.py#L39).
 
 `exchange_rate_applied` bazı kayıtlarda EUR, bazı kayıtlarda USD kurunu tutuyor; rapor EUR dönüşümünde bu alanı EUR kuru kabul ediyor. Karışık EUR/USD iş emrinde USD kalemi geçmiş kur tablosundan yeniden hesaplanıyor. Kur tablosu düzeltilirse geçmiş kalem dökümü de değişiyor.
 
@@ -115,7 +117,7 @@ Kaynaklar: [work_order_items.py](/Users/akifaydin/Developer/Projects/Makro_Ortod
 
 **7. P2 — Sunucu geçersiz iş emrini sıfır tutarla kabul ediyor**
 
-Kaynak: [party_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/party_service.py:181).
+Kaynak: [party_service.py](../app/services/party_service.py#L181).
 
 Geçersiz tutar `None` olduğunda `or Decimal('0.00')` ile sıfıra çevriliyor. Hasta ve aparey zorunluluğu sunucuda aynı güçte uygulanmıyor.
 
@@ -125,7 +127,7 @@ Geçersiz tutar `None` olduğunda `or Decimal('0.00')` ile sıfıra çevriliyor.
 
 **8. P2 — Tek bozuk hareket kaydı bütün “Son Hareketler” listesini boşaltabiliyor**
 
-Kaynaklar: [audit_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/audit_service.py:201), [audit_service.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/services/audit_service.py:351).
+Kaynaklar: [audit_service.py](../app/services/audit_service.py#L201), [audit_service.py](../app/services/audit_service.py#L351).
 
 Bazı alanlarda `new` listesi doğrudan `[0]` ile okunuyor. ORM silme kayıtlarında bu liste boş olabiliyor. Listeyi oluşturan dış fonksiyon tüm istisnaları yakalayıp `[]` döndürdüğünden kullanıcı “henüz kayıt yok” görebilir.
 
@@ -135,7 +137,7 @@ Bazı alanlarda `new` listesi doğrudan `[0]` ile okunuyor. ORM silme kayıtlar�
 
 **9. P2 — İş emri sayfalaması veritabanında yapılmıyor**
 
-Kaynak: [work_orders.py](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/routes/work_orders.py:123).
+Kaynak: [work_orders.py](../app/routes/work_orders.py#L123).
 
 Filtrelenen bütün iş emirleri ORM nesnesi olarak yüklenip Python listesi içinde dilimleniyor. `Party.work_orders` gibi varsayılan `selectin` ilişkileri de ihtiyaç duyulmayan geçmişi yüklemeyi artırabilir. Tahsilat merkezi ve raporların da geniş veri okumaları var.
 
@@ -147,9 +149,9 @@ Filtrelenen bütün iş emirleri ORM nesnesi olarak yüklenip Python listesi iç
 
 **10. P2 — Kontroller ile gösterilen içerik bazı yerlerde uyuşmuyor**
 
-- [İş emri görünüm seçicisi](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/templates/work_orders/list.html:87): URL'de `gorunum` yokken tablo gösteriliyor, “Günlük defter” aktif işaretleniyor. Aynı varsayılan tek değişkenden okunmalı.
-- [Tahsilat doktor seçicisi](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/static/js/app.js:623): ekranda ad, telefon veya vergi no ile arama vaat ediliyor; filtre yalnız `o.name` üzerinde çalışıyor ve veri kümesinde telefon/vergi no yok. Vaat edilen alanlar gerçekten aranmalı veya metin düzeltilmeli.
-- [Genel bakış gösterge bağlantısı](/Users/akifaydin/Developer/Projects/Makro_Ortodonti/app/templates/dashboard/index.html:33): “Geçen ay” iş tutarından açılan bağlantı seçili yıl/ayı taşımıyor; iş emri listesi varsayılan bu aya açılabilir. Dönem bağlamı sonraki ekrana aktarılmalı.
+- [İş emri görünüm seçicisi](../app/templates/work_orders/list.html#L87): URL'de `gorunum` yokken tablo gösteriliyor, “Günlük defter” aktif işaretleniyor. Aynı varsayılan tek değişkenden okunmalı.
+- [Tahsilat doktor seçicisi](../app/static/js/app.js#L623): ekranda ad, telefon veya vergi no ile arama vaat ediliyor; filtre yalnız `o.name` üzerinde çalışıyor ve veri kümesinde telefon/vergi no yok. Vaat edilen alanlar gerçekten aranmalı veya metin düzeltilmeli.
+- [Genel bakış gösterge bağlantısı](../app/templates/dashboard/index.html#L33): “Geçen ay” iş tutarından açılan bağlantı seçili yıl/ayı taşımıyor; iş emri listesi varsayılan bu aya açılabilir. Dönem bağlamı sonraki ekrana aktarılmalı.
 - Bildirim panelinde tıklama okundu durumunu değiştirmiyor; bunun için ayrı tam sayfaya gitmek gerekiyor. Kısa panelde doğrudan okundu işaretleme kullanımını kolaylaştırır. Bu son madde ürün tercihi, muhasebe hatası değil.
 
 **Tasarım değerlendirmesi**
@@ -236,16 +238,8 @@ Yeni dashboard grafikleri, yapay zekâ tahminleri, çok klinik desteği, kapsaml
 - Varsayılan görünümün aktif düğmeyle eşleşmesi; telefon/vergi no araması; seçili dönem bağlantısı.
 - 10 bin iş emrinde sayfa yükünün bütün kayıtları ORM'e almaması.
 
-**İnceleme görselleri ve deney kanıtı**
+**Yeniden üretim ve güncel kanıt**
 
-Görsellerdeki bütün kişi ve kurumlar hayalidir. Görseller, ürün kusurlarını göstermek için eklenmiş geçersiz kayıt gibi deney verileri de içerebilir; gerçek işletme verisini temsil etmez.
+İlk incelemenin ekran görüntüleri ve geçici JSON çıktıları yerel çalışma alanında saklandı; gerçek kişi veya işletme verisi içermiyordu. Makineye özel dosya yolları bu belgeye taşınmadı.
 
-- [Masaüstü genel bakış](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/dashboard.png)
-- [Mobil genel bakış ve bildirim paneli](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/notifications-mobile.png)
-- [Doktor çalışma alanı](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/doctor.png)
-- [İş emirleri](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/orders.png)
-- [Faturalanacaklar](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/einvoice.png)
-- [Fiyat formu dahil ilk deney sonuçları](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/results.json)
-- [Kur, KDV ve sayfalama dahil ek deney sonuçları](/Users/akifaydin/.codex/visualizations/2026/10/18/01a14f87-618d-7b80-b122-938c85d04037/v75-review/results-extra.json)
-
-İlk deney dosyasındaki eski iş emri hareket bağlantısı inceleme sırasında yerel değişiklikle düzeltilmiştir; bu nedenle güncel bulgulara alınmamıştır. Sonraki ek deneyler USD/EUR rapor hatasını, geçmiş KDV gösterim farkını ve 50 satırlık sayfada 1.509 nesnenin yüklenmesini ayrıca doğrulamıştır.
+7.3 sürümündeki kalıcı regresyonlar [finansal doğruluk testlerinde](../tests/test_v73_integrity.py) ve [tarayıcı testlerinde](../tests/e2e/test_v73_browser.py) bulunur. Sürümün güncel kontrol sonuçları [V7_3.md](V7_3.md) dosyasındadır. İlk deneydeki eski iş emri hareket bağlantısı inceleme sırasında zaten düzeltilmişti; güncel hata olarak değerlendirilmemelidir.

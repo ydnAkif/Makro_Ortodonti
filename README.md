@@ -1,4 +1,4 @@
-# Makro Ortodonti · V7.2
+# Makro Ortodonti · V7.3
 
 Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat takibi. Flask, SQLAlchemy ve SQLite kullanır. Tutarlar TL olarak saklanır; işlem kataloğu EUR, USD ve TL fiyatlarını destekler.
 
@@ -14,13 +14,15 @@ V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında apa
 
 **V7 / V7.1 / V7.2:** iki seviyeli menü, tek merkezli "Tahsilat al" akışı, sayfa başlıklarında hızlı arama (⌘K), çift sekmeli bildirim merkezi ("Uyarılar" ve denetim kayıtlarından beslenen "Son Hareketler" sekmesi), saf beyaz ve nötr serin gri tablo tasarımı, doktor çalışma alanı, ortak tablolar, doktor bilgisi aktarımı ve sağlayıcısız e-Fatura hazırlığı. Windows kurulumu için [WINDOWS.md](docs/WINDOWS.md), doğrulama için [V7_QA.md](docs/V7_QA.md).
 
+**V7.3:** Özel fiyatı koruyan form, kalem/kur anlık görüntüleri, kalıcı fiş sayacı ve iptal geçmişi, dönem KDV tutarlılığı, yeniden denenebilir gönderim, hazırlık güncelliği ve SQL sayfalaması. **Güncelleme ve migration:** [V7_3.md](docs/V7_3.md).
+
 ## Kullanım
 
 - **Genel bakış:** bu ayın iş tutarı ve tahsilatı, son işler ve tahsilat bekleyen doktorlar.
 - **Doktorlar:** varsayılan kart görünümü ve isteğe bağlı aranabilir tablo; aktif/pasif kayıtlar, aylık toplamlar ve tüm dönemlerin açık bakiyesi. Doktor detayından iş emri eklenir, devreden borç düzenlenir ve tahsilat kaydedilir.
 - **İş emirleri:** günlük, aylık, yıllık ve tüm dönem kayıtları; ayrı formdan ekleme/düzenleme ve PDF çıktısı.
 - **Hesap özeti:** dönem toplamı, KDV, devreden borç, tahsilat ve açık bakiye; işler kalem kalem; PDF/Excel çıktısı ve seçilen ay için WhatsApp gönderimi. Tahsilat alınmış dönem kilitlidir.
-- **Tahsilat fişi:** her ödeme `TF-2026-00001` biçiminde numaralı tek bir fiştir. Ödeme birden fazla döneme ve açılış borcuna dağılsa da tek fiştir; yazdırılır, PDF alınır ve gerekirse bütün parçalarıyla tek seferde geri alınır (yönetici).
+- **Tahsilat fişi:** her ödeme `TF-2026-00001` biçiminde numaralı tek bir fiştir. Ödeme birden fazla döneme ve açılış borcuna dağılsa da tek fiştir; yazdırılır, PDF alınır ve gerekirse bütün parçalarıyla tek seferde geri alınır (yönetici). İptal fişi saklanır; tahsilat toplamına katılmaz ve numarası yeniden kullanılamaz.
 - **Cari ekstre:** doktor detayından açılır; tarih sıralı borç (iş, aylık KDV) ve alacak (fiş) hareketleri ile yürüyen bakiye. Bu ay / son 3 ay / bu yıl / tümü veya özel tarih aralığı; PDF ve WhatsApp ile gönderim.
 - **Nakit akışı:** son 12 ayın tahsilatı, aylık hedef (yönetici belirler), alacak yaşlandırması ve önümüzdeki 30 günün beklenen tahsilatı. Tahmin, laboratuvarın kendi geçmiş tahsilat oranlarından hesaplanır; geçmiş yetersizse varsayılan oran kullanıldığı ekranda yazar.
 - **Tahsilat al:** tüm tahsilat işlemlerinin tek merkezi (Günlük menüsünde). Dönem ödemeleri, kısmi tahsilat, devreden borç tahsilatı ve geçmiş tahsilat fişleri tek ekranda toplanmıştır; mükerrer menüler sadeleştirilmiştir. Doktor detayındaki **Tahsilat kaydet** ile doğrudan doktora özel tahsilat alınır; hesap özetinin gönderilmiş olması gerekmez.
@@ -79,14 +81,14 @@ flask --app run:app refresh-exchange-rate
 
 Gerçek doktor/hasta bilgileri, veritabanları, WhatsApp oturumları ve yedekler `data/` içinde tutulur; Git'e eklenmez. Kaynak koda gerçek kişi bilgileri yazılmaz. `pre-commit` kancaları kişisel veri ve veritabanı dosyalarını kontrol eder. SMTP şifresi uygulama içinde şifrelenir; SQLite dosyasının diskte korunması işletim sisteminin disk şifrelemesine bağlıdır.
 
-Üretimde güçlü anahtarlarla birlikte `SESSION_COOKIE_SECURE=true` ve `FORCE_HSTS=true` ayarlayın. WhatsApp oturumu nedeniyle tek işlem kullanın. Aşağıdaki Gunicorn komutu Linux/macOS içindir; laboratuvardaki Windows bilgisayar için sunucu, otomatik başlatma ve yedek zamanlaması (Görev Zamanlayıcı) henüz eklenmedi:
+Üretimde güçlü anahtarlarla birlikte `SESSION_COOKIE_SECURE=true` ve `FORCE_HSTS=true` ayarlayın. WhatsApp oturumu nedeniyle tek işlem kullanın. Aşağıdaki Gunicorn komutu Linux/macOS içindir; Windows bilgisayar için Waitress ve Görev Zamanlayıcı betikleri `scripts/windows/` içindedir. Hedef cihaz kabulü henüz yapılmadı; [Windows rehberini](docs/WINDOWS.md) izleyin:
 
 ```bash
 flask --app run:app db upgrade
 gunicorn --workers 1 --bind 0.0.0.0:8000 'run:app'
 ```
 
-Uygulama açıkken gece 02:00'de yedek alınır; o saatte kapalıysa uygulama açıldığında son yedek 26 saatten eskiyse telafi yedeği alınır. Uygulama kapalıyken de yedek almak için macOS'ta (Windows karşılığı yapılacaklar arasında):
+Uygulama açıkken gece 02:00'de yedek alınır; o saatte kapalıysa uygulama açıldığında son yedek 26 saatten eskiyse telafi yedeği alınır. Uygulama kapalıyken de yedek almak için macOS'ta aşağıdaki betiği, Windows'ta `scripts/windows/register-tasks.ps1` betiğini kullanın:
 
 ```bash
 bash scripts/install_backup_schedule.sh

@@ -616,4 +616,4 @@ class TestReportsHelpers:
             db.session.execute(db.delete(ExchangeRate))
             db.session.commit()
             rate = _resolve_rate(date(2026, 1, 1), None)
-            assert rate == Decimal("1")
+            assert rate is None

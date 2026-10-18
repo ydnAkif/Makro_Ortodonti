@@ -96,7 +96,8 @@ def test_split_payment_is_one_numbered_receipt_and_voids_as_a_whole(app):
 
         assert db.session.execute(db.select(db.func.count(MakbuzPayment.id))).scalar() == 0
         assert db.session.execute(db.select(db.func.count(PartyPayment.id))).scalar() == 0
-        assert db.session.execute(db.select(db.func.count(Receipt.id))).scalar() == 0
+        assert db.session.execute(db.select(db.func.count(Receipt.id)).where(Receipt.voided_at.is_(None))).scalar() == 0
+        assert receipt.voided_at is not None and receipt.allocations_json
         assert party_balance(db.session.get(Party, pid)) == Decimal("1800.00")
         assert _makbuz(pid, 2026, 9).status == Makbuz.STATUS_DRAFT
 
@@ -172,7 +173,7 @@ def test_receipt_routes_render_print_and_void(app, client):
     response = client.post(f"/payments/receipts/{receipt_id}/void", follow_redirects=True)
     assert "bütün parçalarıyla geri alındı" in response.get_data(as_text=True)
     with app.app_context():
-        assert db.session.get(Receipt, receipt_id) is None
+        assert db.session.get(Receipt, receipt_id).voided_at is not None
 
 
 def test_deleting_one_part_of_a_receipt_voids_the_whole_receipt(app, client):

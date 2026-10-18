@@ -62,10 +62,18 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     )
 
     subtotal = money(sum((wo.total_price for wo in work_orders), Decimal("0.00")))
+    rate = (
+        (existing.vat_rate if existing and existing.vat_applied == vat_applied else vat_rate)
+        if vat_applied
+        else Decimal("0.00")
+    )
 
-    if existing and existing.payment_entries:
-        raw_collected = money(sum((entry.amount for entry in existing.payment_entries), Decimal("0.00")))
-        rate = VAT_RATE if vat_applied else Decimal("0.00")
+    if existing and (existing.payment_entries or existing.collected_amount > 0):
+        raw_collected = (
+            money(sum((entry.amount for entry in existing.payment_entries), Decimal("0.00")))
+            if existing.payment_entries
+            else money(existing.paid_amount)
+        )
         new_total = money(subtotal + money(subtotal * rate / Decimal("100")))
         if new_total < raw_collected:
             raise ValueError(
@@ -77,7 +85,7 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     makbuz.work_order_count = len(work_orders)
     makbuz.subtotal = subtotal
     makbuz.vat_applied = vat_applied
-    makbuz.vat_rate = VAT_RATE if vat_applied else Decimal("0.00")
+    makbuz.vat_rate = rate
     has_collection = bool(existing and existing.collected_amount > 0)
     if not has_collection and not makbuz.sent_at:
         makbuz.status = Makbuz.STATUS_DRAFT
@@ -96,6 +104,9 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     if not existing:
         db.session.add(makbuz)
     db.session.flush()
+    from app.services.einvoice_service import invalidate_preparation
+
+    invalidate_preparation(makbuz)
     return makbuz
 
 

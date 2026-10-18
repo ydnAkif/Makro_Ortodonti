@@ -214,32 +214,39 @@ def _auto_send_monthly_makbuzlar(app) -> None:
             logger.info("Otomatik makbuz gönderimi: döneme ait iş emri yok (%s-%02d).", year, month)
             return
 
-        if not _claim_todays_run(
-            AUTO_SEND_RUN_KEY,
-            "Otomatik makbuz gönderiminin en son çalıştığı ay (YYYY-MM)",
-            token=today.strftime("%Y-%m"),
-        ):
+        from app.services.dispatch_service import claim_dispatch, finish_dispatch
+
+        period = f"{year}-{month:02d}"
+        if not claim_dispatch(period):
             return
 
-        makbuz_ids = []
-        for makbuz in makbuzlar:
-            refreshed = generate_makbuz(
-                makbuz.party_id,
-                year,
-                month,
-                vat_applied=makbuz.vat_applied,
-                vat_rate=makbuz.vat_rate,
+        try:
+            makbuz_ids = []
+            for makbuz in makbuzlar:
+                refreshed = generate_makbuz(
+                    makbuz.party_id,
+                    year,
+                    month,
+                    vat_applied=makbuz.vat_applied,
+                    vat_rate=makbuz.vat_rate,
+                )
+                makbuz_ids.append(refreshed.id)
+            db.session.commit()
+
+            from app.services.makbuz_send_queue import MakbuzSendQueue
+
+            started, message = MakbuzSendQueue.start_batch(
+                list(makbuz_ids), triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER
             )
-            makbuz_ids.append(refreshed.id)
-        db.session.commit()
-
-        from app.services.makbuz_send_queue import MakbuzSendQueue
-
-        started, message = MakbuzSendQueue.start_batch(list(makbuz_ids), triggered_by=MakbuzSendLog.TRIGGER_SCHEDULER)
-        if started:
-            logger.info("Otomatik makbuz gönderimi başlatıldı: %s", message)
-        else:
-            logger.warning("Otomatik makbuz gönderimi başlatılamadı: %s", message)
+            if started:
+                logger.info("Otomatik makbuz gönderimi başlatıldı: %s", message)
+            else:
+                finish_dispatch(period, False, message)
+                logger.warning("Otomatik makbuz gönderimi başlatılamadı: %s", message)
+        except Exception:
+            db.session.rollback()
+            finish_dispatch(period, False, "Gönderim hazırlanamadı; sonraki denetimde yeniden denenecek.")
+            logger.exception("Aylık gönderim hazırlanamadı: %s", period)
 
 
 def _send_payment_reminders(app) -> None:

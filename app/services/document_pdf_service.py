@@ -136,8 +136,13 @@ class DocumentPDF(BasePDF):
 
 
 def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[str, str]) -> bytes:
-    pdf = DocumentPDF("ÖDEME FİŞİ", receipt.receipt_no)
+    pdf = DocumentPDF("İPTAL EDİLMİŞ ÖDEME FİŞİ" if receipt.voided_at else "ÖDEME FİŞİ", receipt.receipt_no)
     pdf.add_page()
+    if receipt.voided_at:
+        pdf.set_font(pdf.default_font, "B", 10)
+        pdf.multi_cell(
+            0, 7, pdf._safe_text(f"İPTAL · {receipt.voided_at:%d.%m.%Y %H:%M} · {receipt.void_reason or ''}")
+        )
     pdf.facts(
         [
             ("Doktor", receipt.party.name if receipt.party else "-"),
@@ -154,7 +159,7 @@ def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[s
         [(row["label"], _tl(row["amount"])) for row in allocations],
         "LR",
     )
-    pdf.total_line("Ödenen tutar", _tl(receipt.amount), strong=True)
+    pdf.total_line("İptal edilen tutar" if receipt.voided_at else "Ödenen tutar", _tl(receipt.amount), strong=True)
 
     # Hesap özetindeki gibi: mahsup edilen her ayın işleri, KDV'si ve kalan borcu.
     for row in allocations:

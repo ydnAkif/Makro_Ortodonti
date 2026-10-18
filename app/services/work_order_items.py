@@ -43,6 +43,8 @@ def _catalog_items(raw: str | None) -> list[dict] | None:
 
 
 def _usd_rate_for(wo: WorkOrder, uses_eur: bool) -> Decimal | None:
+    if wo.usd_rate_applied:
+        return Decimal(wo.usd_rate_applied)
     if wo.exchange_rate_applied and not uses_eur:
         return Decimal(wo.exchange_rate_applied)
     from app.services.exchange_service import get_rate_for_date
@@ -82,12 +84,21 @@ def _group_lines(
 
 def line_items(wo: WorkOrder) -> list[LineItem]:
     """Aparey ve ekstra kalemlerini tek, sıralı liste olarak döndürür."""
+    if wo.line_items_json:
+        try:
+            return [
+                LineItem(row["name"], money(row["amount"]), bool(row.get("is_adjustment")))
+                for row in json.loads(wo.line_items_json)
+            ]
+        except (ValueError, TypeError, KeyError, InvalidOperation):
+            pass
     apparatus = _catalog_items(wo.apparatus_type)
     extras = _catalog_items(wo.extra_addons)
     catalog = (apparatus or []) + (extras or [])
     uses_eur = any(item.get("currency") == "EUR" for item in catalog)
     uses_usd = any(item.get("currency") == "USD" for item in catalog)
-    eur_rate = Decimal(wo.exchange_rate_applied) if uses_eur and wo.exchange_rate_applied else None
+    saved_eur = wo.eur_rate_applied or wo.exchange_rate_applied
+    eur_rate = Decimal(saved_eur) if uses_eur and saved_eur else None
     usd_rate = _usd_rate_for(wo, uses_eur) if uses_usd else None
 
     if wo.is_remake and not wo.total_price:
@@ -110,3 +121,33 @@ def line_items(wo: WorkOrder) -> list[LineItem]:
             lines.append(LineItem(fallback, total))
     # Düzeltme satırları kalemlerin arasına değil, listenin sonuna yazılır.
     return [line for line in lines if not line.is_adjustment] + [line for line in lines if line.is_adjustment]
+
+
+def capture_pricing(wo: WorkOrder, form_data: dict | None = None) -> None:
+    """Freeze applied rates and the displayed TRY lines without repricing totals."""
+    from dataclasses import asdict
+    from app.services.exchange_service import get_rate_for_date
+    from app.services.validation_service import parse_decimal
+
+    form_data = form_data or {}
+    catalog = (_catalog_items(wo.apparatus_type) or []) + (_catalog_items(wo.extra_addons) or [])
+    uses_eur = any(item.get("currency") == "EUR" for item in catalog)
+    uses_usd = any(item.get("currency") == "USD" for item in catalog)
+    historical = get_rate_for_date(wo.work_date)
+    eur = parse_decimal(form_data.get("eur_rate_applied", ""), scale="0.0001")
+    usd = parse_decimal(form_data.get("usd_rate_applied", ""), scale="0.0001")
+    for key, rate in (("eur_rate_applied", eur), ("usd_rate_applied", usd)):
+        if form_data.get(key) and (rate is None or rate <= 0):
+            raise ValueError("Uygulanan döviz kuru pozitif bir sayı olmalıdır.")
+    wo.eur_rate_applied = (
+        eur or (wo.exchange_rate_applied if uses_eur else None) or (historical.eur_to_try if historical else None)
+    )
+    wo.usd_rate_applied = (
+        usd
+        or (wo.exchange_rate_applied if uses_usd and not uses_eur else None)
+        or (historical.usd_to_try if historical else None)
+    )
+    if form_data and ((uses_eur and not wo.eur_rate_applied) or (uses_usd and not wo.usd_rate_applied)):
+        raise ValueError("Bu tarih için gerekli döviz kuru bulunamadı; kuru tamamlayın.")
+    wo.line_items_json = None
+    wo.line_items_json = json.dumps([asdict(line) for line in line_items(wo)], ensure_ascii=False, default=str)

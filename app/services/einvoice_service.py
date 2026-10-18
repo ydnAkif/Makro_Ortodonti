@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import Decimal
 import json
+import hashlib
 import re
 from typing import Protocol, runtime_checkable
 from uuid import uuid4
@@ -141,7 +142,7 @@ def prepare_document(summary: Makbuz) -> EInvoiceDocument:
     missing = missing_invoice_fields(party)
     if missing:
         raise ValueError("Eksik veya geçersiz doktor bilgileri: " + ", ".join(missing))
-    if summary.einvoice_status not in (None, "prepared", "error"):
+    if summary.einvoice_status not in (None, "prepared", "stale", "error"):
         raise ValueError("İşlenmiş belge yeniden hazırlanamaz.")
     if (
         not summary.vat_applied
@@ -163,12 +164,12 @@ def prepare_document(summary: Makbuz) -> EInvoiceDocument:
     # Legacy alanlarda kayıtlı numara/ETTN korunur; yeni hazırlık kendi sırasını alır.
     if existing is None and (summary.einvoice_invoice_no or summary.einvoice_ettn):
         raise ValueError("Önceden belge bilgisi kayıtlı; sahibiyle kontrol edin.")
-    invoice_no = existing.invoice_no if existing else next_invoice_number(summary.year)
+    invoice_no = existing.invoice_no if existing else next_invoice_number(date.today().year)
     ettn = existing.ettn if existing else str(uuid4())
     document = UBLTRDocument(
         invoice_no,
         ettn,
-        date.today(),
+        date.fromisoformat(json.loads(existing.payload_json)["issue_date"]) if existing else date.today(),
         seller,
         InvoiceParty(
             party.billing_title or "",
@@ -192,6 +193,7 @@ def prepare_document(summary: Makbuz) -> EInvoiceDocument:
     row = existing or EInvoiceDocument(makbuz_id=summary.id, invoice_no=invoice_no, ettn=ettn)
     row.payload_json = document.to_json()
     row.status = "prepared"
+    row.source_digest = preparation_digest(summary)
     db.session.add(row)
     summary.einvoice_invoice_no = invoice_no
     summary.einvoice_ettn = ettn
@@ -199,3 +201,38 @@ def prepare_document(summary: Makbuz) -> EInvoiceDocument:
     summary.einvoice_error = None
     db.session.flush()
     return row
+
+
+def preparation_digest(summary: Makbuz) -> str:
+    party = summary.party
+    source = [
+        summary.party_id,
+        summary.year,
+        summary.month,
+        str(summary.subtotal),
+        str(summary.vat_rate),
+        str(summary.vat_amount),
+        str(summary.grand_total),
+        summary.vat_applied,
+        party.applies_kdv,
+        party.billing_title,
+        party.tax_id,
+        party.tax_office,
+        party.email,
+        party.address,
+    ]
+    source += [
+        get_setting(key) for key in ("clinic_name", "tax_id", "clinic_tax_office", "clinic_email", "clinic_address")
+    ]
+    return hashlib.sha256(json.dumps(source, ensure_ascii=False).encode()).hexdigest()
+
+
+def preparation_is_current(row: EInvoiceDocument, summary: Makbuz) -> bool:
+    return row.status == "prepared" and row.source_digest == preparation_digest(summary)
+
+
+def invalidate_preparation(summary: Makbuz) -> None:
+    row = db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.makbuz_id == summary.id))
+    if row and row.status == "prepared" and not preparation_is_current(row, summary):
+        row.status = "stale"
+        summary.einvoice_status = "stale"

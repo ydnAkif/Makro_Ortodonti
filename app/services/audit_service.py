@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -133,13 +134,18 @@ def _format_currency_try(val: Any) -> str:
         return str(val)
 
 
+def _changed_value(changes: dict, key: str):
+    value = changes.get(key, {}).get("new")
+    return value[0] if isinstance(value, list) and value else (value if not isinstance(value, list) else None)
+
+
 def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) -> dict[str, Any]:
     changes: dict[str, dict[str, list[Any]]] = {}
     if log.changes_json:
         try:
             parsed = json.loads(log.changes_json)
             if isinstance(parsed, dict):
-                changes = parsed
+                changes = {key: value for key, value in parsed.items() if isinstance(value, dict)}
         except Exception:
             changes = {}
 
@@ -161,7 +167,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
             key = settings_map.get(int(log.entity_id))
 
         if key == "whatsapp_auto_send_makbuz":
-            val = changes.get("value", {}).get("new", [None])[0]
+            val = _changed_value(changes, "value")
             if str(val).lower() in ("true", "1", "on"):
                 title = "WhatsApp otomatik gönderim açıldı"
             elif str(val).lower() in ("false", "0", "off"):
@@ -169,7 +175,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
             else:
                 title = "WhatsApp otomatik gönderim ayarı güncellendi"
         elif key == "whatsapp_payment_reminders":
-            val = changes.get("value", {}).get("new", [None])[0]
+            val = _changed_value(changes, "value")
             if str(val).lower() in ("true", "1", "on"):
                 title = "WhatsApp ödeme hatırlatıcı açıldı"
             elif str(val).lower() in ("false", "0", "off"):
@@ -192,7 +198,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         elif action == "update":
             title = f"Tahsilat güncellendi (#{log.entity_id})" if log.entity_id else "Tahsilat güncellendi"
         else:
-            amount_val = changes.get("amount", {}).get("new", [None])[0]
+            amount_val = _changed_value(changes, "amount")
             if amount_val is not None:
                 title = f"Tahsilat alındı: {_format_currency_try(amount_val)} ₺"
             else:
@@ -202,7 +208,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "İş Emri"
         icon = "bi-clipboard2-check"
         target_url = "/parties/work-orders"
-        app_type = changes.get("apparatus_type", {}).get("new", [None])[0]
+        app_type = _changed_value(changes, "apparatus_type")
         if action == "delete":
             title = f"İş emri silindi (#{log.entity_id})" if log.entity_id else "İş emri silindi"
         elif action == "update":
@@ -239,7 +245,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
     elif entity_type == "Makbuz":
         entity_label = "Hesap Özeti"
         icon = "bi-file-text"
-        pid = changes.get("party_id", {}).get("new", [None])[0]
+        pid = _changed_value(changes, "party_id")
         target_url = f"/makbuzlar/{pid}" if pid and action != "delete" else "/makbuzlar/"
         if action == "delete":
             title = f"Hesap özeti silindi (#{log.entity_id})" if log.entity_id else "Hesap özeti silindi"
@@ -252,7 +258,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "Kullanıcı"
         icon = "bi-person"
         target_url = "/settings/#users"
-        uname = changes.get("username", {}).get("new", [None])[0]
+        uname = _changed_value(changes, "username")
         if action == "delete":
             title = (
                 f"Kullanıcı silindi: {uname}"
@@ -276,7 +282,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "Katalog"
         icon = "bi-journal-text"
         target_url = "/treatments/"
-        tname = changes.get("name", {}).get("new", [None])[0]
+        tname = _changed_value(changes, "name")
         if action == "delete":
             title = f"İşlem silindi: {tname}" if tname else "İşlem silindi"
         elif action == "update":
@@ -288,9 +294,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "Döviz Kuru"
         icon = "bi-currency-exchange"
         target_url = "/settings/#exchange-settings"
-        rate = (
-            changes.get("eur_to_try", {}).get("new", [None])[0] or changes.get("eur_try_rate", {}).get("new", [None])[0]
-        )
+        rate = _changed_value(changes, "eur_to_try") or _changed_value(changes, "eur_try_rate")
         title = f"Döviz kuru kaydedildi: {rate} ₺" if rate else "Döviz kuru güncellendi"
 
     elif entity_type == "WhatsAppSession":
@@ -303,7 +307,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "E-Fatura"
         icon = "bi-receipt"
         target_url = "/einvoices/"
-        inv_no = changes.get("invoice_no", {}).get("new", [None])[0]
+        inv_no = _changed_value(changes, "invoice_no")
         title = f"E-Fatura hazırlandı: {inv_no}" if inv_no else "E-Fatura hazırlandı"
 
     else:
@@ -352,6 +356,13 @@ def get_recent_audit_logs(limit: int = 10) -> list[dict[str, Any]]:
             except Exception:
                 settings_map = {}
 
-        return [format_audit_log(row, settings_map=settings_map) for row in rows]
+        formatted = []
+        for row in rows:
+            try:
+                formatted.append(format_audit_log(row, settings_map=settings_map))
+            except (TypeError, ValueError, KeyError, IndexError):
+                logging.getLogger(__name__).exception("Denetim kaydı biçimlendirilemedi: %s", row.id)
+        return formatted
     except Exception:
+        logging.getLogger(__name__).exception("Denetim kayıtları okunamadı")
         return []

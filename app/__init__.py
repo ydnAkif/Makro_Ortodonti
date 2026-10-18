@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "7.2.0"
+__version__ = "7.3.0"
 
 
 logger = logging.getLogger(__name__)
@@ -130,18 +130,9 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["pct_change"] = _pct_change
 
-    def _wo_vat(wo):
-        """İş emrinin bilgi amaçlı KDV'si (KDV uygulanan doktorlar); özetteki KDV aylık hesaplanır."""
-        from decimal import Decimal
+    from .services.vat_service import work_order_vat
 
-        from .constants import VAT_RATE
-        from .models.models import money
-
-        if wo.party is not None and wo.party.applies_kdv and wo.total_price:
-            return money(wo.total_price * VAT_RATE / Decimal("100"))
-        return Decimal("0.00")
-
-    app.jinja_env.globals["wo_vat"] = _wo_vat
+    app.jinja_env.globals["wo_vat"] = work_order_vat
 
     from .services.validation_service import normalize_optional_text
 

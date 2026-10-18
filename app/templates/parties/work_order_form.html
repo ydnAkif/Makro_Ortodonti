@@ -106,7 +106,10 @@
                     <div class="row g-3 mt-1">
                         <div class="col-12">
                             <small class="text-muted" id="rate-info"></small>
-                            <input type="hidden" id="exchange_rate_applied" name="exchange_rate_applied" value="{{ work_order.exchange_rate_applied if work_order and work_order.exchange_rate_applied else '' }}">
+                            <input type="hidden" id="eur_rate_applied" name="eur_rate_applied" value="{{ f.get('eur_rate_applied', work_order.eur_rate_applied if work_order and work_order.eur_rate_applied else '') }}">
+                            <input type="hidden" id="usd_rate_applied" name="usd_rate_applied" value="{{ f.get('usd_rate_applied', work_order.usd_rate_applied if work_order and work_order.usd_rate_applied else '') }}">
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="reprice-order">Katalog fiyatıyla yeniden hesapla</button>
+                            <input type="hidden" id="exchange_rate_applied" name="exchange_rate_applied" value="{{ f.get('exchange_rate_applied', work_order.exchange_rate_applied if work_order and work_order.exchange_rate_applied else '') }}">
                         </div>
                     </div>
 
@@ -115,7 +118,7 @@
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" id="is_remake" name="is_remake" {% if (f and f.get('is_remake')) or (not f and work_order and work_order.is_remake) %}checked{% endif %}>
                                 <label class="form-check-label fw-medium" for="is_remake">
-                                    <i class="bi bi-tools text-warning me-1"></i>Tamir / Garanti (Ücretsiz Yeniden Yapım)
+                                    <i class="bi bi-tools text-warning me-1" aria-hidden="true"></i>Tamir / Garanti (Ücretsiz Yeniden Yapım)
                                 </label>
                             </div>
                         </div>
@@ -140,14 +143,14 @@
                         {% else %}
                         <a href="{{ url_for('work_orders.list_work_orders') }}" class="btn btn-outline-secondary">
                         {% endif %}
-                            <i class="bi bi-arrow-left"></i> İptal
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i> İptal
                         </a>
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-check-lg"></i> {% if work_order %}Güncelle{% else %}Kaydet{% endif %}
+                            <i class="bi bi-check-lg" aria-hidden="true"></i> {% if work_order %}Güncelle{% else %}Kaydet{% endif %}
                         </button>
                         {% if not work_order %}
                         <button type="submit" class="btn btn-outline-primary" name="after_save" value="new" data-submit-new aria-keyshortcuts="Shift+Meta+Enter Shift+Control+Enter">
-                            <i class="bi bi-plus-lg"></i> Kaydet ve yenisini ekle
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> Kaydet ve yenisini ekle
                         </button>
                         {% endif %}
                     </div>
@@ -168,6 +171,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const totalDisplay = document.getElementById('total_display');
     const rateInfo = document.getElementById('rate-info');
     const rateAppliedField = document.getElementById('exchange_rate_applied');
+    const eurRateField = document.getElementById('eur_rate_applied');
+    const usdRateField = document.getElementById('usd_rate_applied');
+    if (parseFloat(eurRateField.value) > 0) EUR_TO_TRY = parseFloat(eurRateField.value);
+    if (parseFloat(usdRateField.value) > 0) USD_TO_TRY = parseFloat(usdRateField.value);
     const workDateInput = document.getElementById('work_date');
 
     function toTL(price, currency) {
@@ -180,6 +187,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function syncRateApplied() {
+        eurRateField.value = EUR_TO_TRY > 0 ? EUR_TO_TRY : '';
+        usdRateField.value = USD_TO_TRY > 0 ? USD_TO_TRY : '';
         const usesEur = selectedApparatus.some(i => i.currency === 'EUR') || selectedExtras.some(i => i.currency === 'EUR');
         const usesUsd = selectedApparatus.some(i => i.currency === 'USD') || selectedExtras.some(i => i.currency === 'USD');
         if (usesEur) {
@@ -191,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function fetchRateForDate(dateStr) {
+    function fetchRateForDate(dateStr, reprice) {
         if (!dateStr) return;
         fetch('{{ url_for("makbuzlar.get_exchange_rate_for_date") }}?date=' + encodeURIComponent(dateStr))
             .then(function(resp) { return resp.ok ? resp.json() : null; })
@@ -200,8 +209,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     rateInfo.textContent = 'Bu tarih için kur bulunamadı, en güncel kur kullanılıyor.';
                     return;
                 }
+                if (!reprice) {
+                    rateInfo.textContent = 'Kayıtlı fiyat ve kurlar korunuyor. Yeniden hesaplama isteğe bağlıdır.';
+                    return;
+                }
                 EUR_TO_TRY = data.rate;
-                if (data.usd_rate) USD_TO_TRY = data.usd_rate;
+                USD_TO_TRY = data.usd_rate || 0;
                 rateInfo.textContent = 'Kur (' + data.display_date + '): 1 EUR = ' + data.rate.toFixed(4) + ' ₺' + (data.usd_rate ? ', 1 USD = ' + data.usd_rate.toFixed(4) + ' ₺' : '');
                 if (selectedApparatus.length) renderApparatusTags();
                 if (selectedExtras.length) renderExtraTags();
@@ -215,12 +228,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateTotal() {
         const a = parseFloat(apparatusPrice.value) || 0;
         const e = parseFloat(extraPrice.value) || 0;
-        totalDisplay.value = (a + e).toFixed(2);
+        totalDisplay.value = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(a + e);
     }
 
     apparatusPrice.addEventListener('input', updateTotal);
     extraPrice.addEventListener('input', updateTotal);
-    workDateInput.addEventListener('change', function() { fetchRateForDate(this.value); });
+    workDateInput.addEventListener('change', function() { fetchRateForDate(this.value, true); });
 
     const anaTreatments = {{ ana_islemler_treatments|tojson|safe }};
     const ekstraTreatments = {{ ekstra_islemler_treatments|tojson|safe }};
@@ -239,7 +252,8 @@ document.addEventListener('DOMContentLoaded', function() {
         return new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(price) + ' ' + sym;
     }
 
-    function renderApparatusTags() {
+    function renderApparatusTags(reprice) {
+        if (reprice === undefined) reprice = true;
         const container = document.getElementById('apparatus-tags');
         container.innerHTML = '';
         let totalTL = 0;
@@ -267,9 +281,9 @@ document.addEventListener('DOMContentLoaded', function() {
             tag.appendChild(removeBtn);
             container.appendChild(tag);
         });
-        apparatusPrice.value = totalTL.toFixed(2);
+        if (reprice) apparatusPrice.value = totalTL.toFixed(2);
         updateTotal();
-        syncRateApplied();
+        if (reprice) syncRateApplied();
     }
 
     function syncApparatusHidden() {
@@ -322,7 +336,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 250);
     });
 
-    function renderExtraTags() {
+    function renderExtraTags(reprice) {
+        if (reprice === undefined) reprice = true;
         const container = document.getElementById('extra-addons-tags');
         container.innerHTML = '';
         let totalTL = 0;
@@ -350,9 +365,9 @@ document.addEventListener('DOMContentLoaded', function() {
             tag.appendChild(removeBtn);
             container.appendChild(tag);
         });
-        extraPrice.value = totalTL.toFixed(2);
+        if (reprice) extraPrice.value = totalTL.toFixed(2);
         updateTotal();
-        syncRateApplied();
+        if (reprice) syncRateApplied();
     }
 
     function syncExtrasHidden() {
@@ -450,15 +465,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
     var existingApparatus = document.getElementById('apparatus_type').value;
     selectedApparatus = loadExistingItems(existingApparatus, anaTreatments);
-    if (selectedApparatus.length) { renderApparatusTags(); syncApparatusHidden(); }
+    if (selectedApparatus.length) { renderApparatusTags(false); }
 
     var existingExtra = document.getElementById('extra_addons').value;
     selectedExtras = loadExistingItems(existingExtra, ekstraTreatments);
-    if (selectedExtras.length) { renderExtraTags(); syncExtrasHidden(); }
+    if (selectedExtras.length) { renderExtraTags(false); }
 
     updateTotal();
     // Seçili kalemleri, iş emri tarihine ait güncel kurla yeniden hesaplayarak çiz.
-    fetchRateForDate(workDateInput.value);
+    fetchRateForDate(workDateInput.value, false);
+    document.getElementById('reprice-order').addEventListener('click', function () {
+        function currentItems(items, catalog) {
+            return items.map(function(item) {
+                var current = catalog.find(function(t) { return (item.id && t.id === item.id) || t.name === item.name; });
+                if (current) return {id: current.id, name: current.name, price: current.price, currency: current.currency};
+                return item.id === 0 && item.price === 0 ? null : item;
+            });
+        }
+        var apparatus = currentItems(selectedApparatus, anaTreatments);
+        var extras = currentItems(selectedExtras, ekstraTreatments);
+        if (apparatus.concat(extras).some(function(item) { return item === null; })) {
+            rateInfo.textContent = 'Katalogda bulunmayan eski işlem var; fiyatı elle düzenleyin.';
+            return;
+        }
+        selectedApparatus = apparatus;
+        selectedExtras = extras;
+        syncApparatusHidden();
+        syncExtrasHidden();
+        fetchRateForDate(workDateInput.value, true);
+    });
 });
 </script>
 {% endblock %}

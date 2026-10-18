@@ -139,15 +139,15 @@
                         {% if receipts or payment_entries or party_payment_entries %}
                         {% for receipt in receipts %}
                         <tr>
-                            <td><a class="receipt-no" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.receipt_no }}</a><small class="record-meta">{{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></td>
+                            <td><a class="receipt-no" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.receipt_no }}</a>{% if receipt.voided_at %} <span class="badge badge-tint-warning">İptal</span>{% endif %}<small class="record-meta">{{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></td>
                             <td><a class="record-name" href="{{ url_for('parties.detail_party', party_id=receipt.party_id) }}">{{ receipt.party.display_name }}</a></td>
                             <td>{% for row in receipt_allocations[receipt.id] %}<small class="record-meta">{{ row.label }} · {{ (row.amount)|tl }}</small>{% endfor %}</td>
                             <td>{{ method_labels.get(receipt.method, receipt.method) }}</td>
                             <td>{{ receipt.reference or receipt.notes or '—' }}</td>
-                            <td class="text-end num-cell is-credit">{{ (receipt.amount)|tl }}</td>
+                            <td class="text-end num-cell {{ 'text-muted' if receipt.voided_at else 'is-credit' }}">{{ (receipt.amount)|tl }}</td>
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener" aria-label="{{ receipt.receipt_no }} yazdır"><i class="bi bi-printer" aria-hidden="true"></i></a>
-                                {% if has_permission(current_user, 'billing.delete_payment') %}
+                                {% if has_permission(current_user, 'billing.delete_payment') and not receipt.voided_at %}
                                 <form method="POST" action="{{ url_for('payments.void_receipt_route', receipt_id=receipt.id) }}" class="d-inline" data-confirm="{{ receipt.receipt_no }} numaralı fiş bütün parçalarıyla geri alınsın mı? Kalan borç yeniden hesaplanacaktır.">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ receipt.receipt_no }} geri al"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
                                 </form>

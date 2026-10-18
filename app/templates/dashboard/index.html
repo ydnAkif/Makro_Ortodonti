@@ -32,7 +32,7 @@
 {% set prev_work = work_series[-2].value if work_series|length > 1 else 0 %}
 {% set prev_cf = cf.months[-2].collected if cf.months|length > 1 else 0 %}
 <div class="stat-strip" aria-label="Bu ayın özeti">
-  {{ stat(period_title ~ ' iş tutarı', monthly_total_try|tl, note=monthly_work_orders ~ ' iş emri · KDV hariç', icon='clipboard2-pulse', href=url_for('work_orders.list_work_orders', view='month'), trend=pct_change(monthly_total_try, prev_work) if period == 'bu-ay' else none) }}
+  {{ stat(period_title ~ ' iş tutarı', monthly_total_try|tl, note=monthly_work_orders ~ ' iş emri · KDV hariç', icon='clipboard2-pulse', href=url_for('work_orders.list_work_orders', view=('year' if period == 'yil' else 'month'), year=work_period_year, month=work_period_month), trend=pct_change(monthly_total_try, prev_work) if period == 'bu-ay' else none) }}
   {{ stat(period_title ~ ' tahsil edilen', period_collected|tl, note=('Hedef ' ~ (cf.target|tl) ~ ' · %' ~ cf.target_progress) if cf.target else ('Geçen yıl bu ay ' ~ (cf.same_month_last_year|tl)), icon='wallet2', tone='positive', href=url_for('payments.list_payments', tab='paid'), trend=pct_change(cf.this_month, prev_cf) if period == 'bu-ay' else none) }}
   {{ stat('Toplam açık bakiye', total_alacak_try|tl, note=doctor_balances|length ~ ' doktor · tüm dönemler', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
   {{ stat('30 günde beklenen', cf.expected_30|tl, note='Nakit akışı tahmini', icon='graph-up-arrow', tone='accent', href=url_for('reports.cashflow')) }}

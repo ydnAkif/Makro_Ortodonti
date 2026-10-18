@@ -9,7 +9,7 @@ from app.authz import permissions_required
 from app.constants import MONTHS
 from app.extensions import db
 from app.models.models import EInvoiceDocument, Makbuz, Party, PartyType
-from app.services.einvoice_service import missing_invoice_fields, prepare_document
+from app.services.einvoice_service import missing_invoice_fields, prepare_document, preparation_is_current
 from app.services.validation_service import month_arg, year_arg
 
 
@@ -44,6 +44,11 @@ def index():
             db.select(EInvoiceDocument).where(EInvoiceDocument.makbuz_id.in_([m.id for m in summaries]))
         )
     }
+    for row in rows:
+        doc = documents.get(row["summary"].id)
+        row["stale"] = bool(
+            doc and doc.status in ("prepared", "stale") and not preparation_is_current(doc, row["summary"])
+        )
     return render_template(
         "einvoices/index.html", rows=rows, documents=documents, year=year, month=month, months=MONTHS
     )

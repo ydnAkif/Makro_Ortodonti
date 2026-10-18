@@ -64,6 +64,15 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] **Navigasyon ve Yenileme Koruması:** Bildirim panelindeki denetle butonunda `request.referrer` koruması sağlanarak kullanıcının bulunduğu sayfadan ayrılmadan bildirimleri tazelemesi sağlandı.
 - [x] **Birim ve Entegrasyon Testleri:** `tests/test_notification_dock_audit_logs.py` test paketi ile sekme yapıları, işlem formatlamaları ve yetkilendirme kontrolleri doğrulandı.
 
+## V7.3 · Doğruluk düzeltmeleri
+
+- [x] Özel fiyatı koruyan form ve açık yeniden hesaplama; kalem/kur geçmişi.
+- [x] Atomik fiş sayacı, iptal geçmişi ve ana tahsilatta tekrar istek koruması.
+- [x] Dönem KDV'si ve eksik kura açık EUR raporu.
+- [x] Kalıcı yeniden denenebilir gönderim kilidi ve hazırlık güncelliği.
+- [x] Sunucu doğrulaması, sağlam denetim, SQL sayfalaması ve ekran hataları.
+- [x] Migration ve regresyonlar; [V7_3.md](docs/V7_3.md).
+
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
 - [x] **Excel aktarımı:** Doktorlar → Geçiş aktarımı (başlık adına göre sütun tanıma, önizleme, mükerrer koruması, şablon). Sahibin gerçek dosyası gelince önizlemede denenmeli; tanınmayan başlık varsa `HEADER_ALIASES`'a eklenir. Aktarımdan önce `db-tools backup`.
@@ -85,7 +94,7 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 ## Diğer
 
 - [x] Tutarları Türkçe biçimde (`₺1.234,56`) göster (v6.5).
-- [ ] Raporlarda kur kaydı olmayan günlerdeki iş emirleri EUR'ya 1:1 kurla çevriliyor; EUR göstergelerini düzelt veya kaldır.
+- [x] Eksik kurda 1:1 dönüşüm kaldırıldı; EUR raporu eksikliği açıkça gösterir (v7.3).
 - [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 
 Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. %90 CI kapsam eşiği korunur.

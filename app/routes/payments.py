@@ -298,6 +298,7 @@ def mark_paid(makbuz_id):
 
 
 def _collect_form(party: Party | None, status: int = 200):
+    from uuid import uuid4
     from app.services.makbuz_account_service import balances_for, party_open_accounts
     from app.services.search_service import tr_fold
 
@@ -314,6 +315,8 @@ def _collect_form(party: Party | None, status: int = 200):
                 "name": doctor.display_name,
                 "meta": f"{format_tl(balance)} açık" if balance > 0 else "Borcu yok",
                 "balance": float(balance),
+                "phone": doctor.phone or "",
+                "tax_id": doctor.tax_id or "",
             }
         )
     # Borcu olanlar önce, kendi içinde Türkçe alfabe sırası.
@@ -324,7 +327,7 @@ def _collect_form(party: Party | None, status: int = 200):
         party_receipts = list(
             db.session.scalars(
                 db.select(Receipt)
-                .where(Receipt.party_id == party.id)
+                .where(Receipt.party_id == party.id, Receipt.voided_at.is_(None))
                 .order_by(Receipt.payment_date.desc(), Receipt.id.desc())
                 .limit(10)
             )
@@ -332,13 +335,14 @@ def _collect_form(party: Party | None, status: int = 200):
     balance = balances[party.id] if party else Decimal("0.00")
     context = {
         "party": party,
-        "dentists": [{k: d[k] for k in ("id", "name", "meta")} for d in dentists],
+        "dentists": [{k: d[k] for k in ("id", "name", "meta", "phone", "tax_id")} for d in dentists],
         "accounts": [{"label": a["label"], "outstanding": float(a["outstanding"])} for a in accounts],
         "party_receipts": party_receipts,
         "balance": balance,
         "method_labels": METHOD_LABELS,
         "today": date.today(),
         "form": request.form if request.method == "POST" else {},
+        "request_key": request.form.get("request_key") or uuid4().hex,
     }
     if party is None:
         search = request.args.get("search", "").strip()
@@ -381,7 +385,7 @@ def collect():
     if method not in METHOD_LABELS:
         flash("Geçerli bir ödeme yöntemi seçin.", "danger")
         return _collect_form(party, 422)
-    if party_balance(party) <= 0:
+    if party_balance(party) <= 0 and not request.form.get("request_key"):
         flash(f"{party.display_name} için açık bakiye bulunmuyor.", "info")
         return _collect_form(party, 422)
     try:
@@ -393,6 +397,7 @@ def collect():
             reference=request.form.get("payment_reference", "").strip() or None,
             notes=request.form.get("notes", "").strip() or None,
             created_by_id=current_user.id,
+            request_key=request.form.get("request_key") or None,
         )
         db.session.commit()
     except (TypeError, ValueError) as exc:
@@ -514,6 +519,9 @@ def send_receipt(receipt_id):
 
     receipt = db.get_or_404(Receipt, receipt_id)
     back = url_for("payments.receipt_detail", receipt_id=receipt.id)
+    if receipt.voided_at:
+        flash("İptal edilmiş fiş ödeme belgesi olarak gönderilemez.", "danger")
+        return redirect(back)
     if not receipt.party or not receipt.party.phone:
         flash("Doktorun telefon numarası kayıtlı değil.", "danger")
         return redirect(back)
@@ -615,7 +623,7 @@ def unmark_paid(makbuz_id):
     receipts = {entry.receipt for entry in makbuz.payment_entries if entry.receipt is not None}
     legacy_entries = [entry for entry in makbuz.payment_entries if entry.receipt is None]
     for receipt in sorted(receipts, key=lambda r: r.id):
-        void_receipt(receipt)
+        void_receipt(receipt, actor_id=current_user.id)
     for entry in legacy_entries:
         makbuz.payment_entries.remove(entry)
         db.session.delete(entry)
@@ -634,7 +642,7 @@ def _void_and_report(receipt: Receipt) -> None:
     from app.services.makbuz_account_service import void_receipt
 
     receipt_no, amount = receipt.receipt_no, receipt.amount
-    void_receipt(receipt)
+    void_receipt(receipt, actor_id=current_user.id)
     db.session.commit()
     flash(
         f"{receipt_no} numaralı {format_tl(amount)} tutarındaki tahsilat fişi bütün parçalarıyla geri alındı.",
@@ -699,6 +707,13 @@ def _receipt_allocations(receipt: Receipt, detailed: bool = True) -> list[dict]:
     from app.models.models import WorkOrder
     from app.services.work_order_items import line_items
 
+    if receipt.voided_at:
+        import json
+
+        return [
+            {"label": row["label"], "amount": money(row["amount"]), "period": None}
+            for row in json.loads(receipt.allocations_json or "[]")
+        ]
     rows = []
     for entry in sorted(receipt.makbuz_entries, key=lambda e: (e.makbuz.year, e.makbuz.month), reverse=True):
         makbuz = entry.makbuz

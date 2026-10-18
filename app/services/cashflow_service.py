@@ -98,7 +98,9 @@ def _collections_by_month(first: date, last: date) -> dict[tuple[int, int], Deci
         totals[key] = totals.get(key, Decimal("0.00")) + money(amount)
 
     for receipt in db.session.execute(
-        db.select(Receipt).where(Receipt.payment_date >= first, Receipt.payment_date <= last)
+        db.select(Receipt).where(
+            Receipt.payment_date >= first, Receipt.payment_date <= last, Receipt.voided_at.is_(None)
+        )
     ).scalars():
         add(receipt.payment_date, receipt.amount)
     # Fiş öncesi (eski) hareketler
