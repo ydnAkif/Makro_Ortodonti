@@ -332,8 +332,13 @@ def test_money_and_date_parsing():
     assert parse_money("1,250") == Decimal("1250.00")
     assert parse_money(99.9) == Decimal("99.90")
     assert parse_money(None) == Decimal("0.00")
-    assert parse_money("abc") == Decimal("0.00")
-    assert parse_money("-") is None
+    # Yazıyla girilmiş tutar sessizce sıfır olmaz, satır hatalı sayılır; "-" boş tutardır.
+    assert parse_money("abc") is None
+    assert parse_money("dokuz yüz") is None
+    assert parse_money("-") == Decimal("0.00")
+    assert parse_money("1800 TL") == Decimal("1800.00")
+    assert parse_day(46371) == date(2026, 12, 15)
+    assert parse_day("06.12.2026 00:00:00") == date(2026, 12, 6)
     assert parse_day("05.12.2026") == date(2026, 12, 5)
     assert parse_day(datetime(2026, 12, 5, 10, 0)) == date(2026, 12, 5)
     assert parse_day(date(2026, 12, 5)) == date(2026, 12, 5)

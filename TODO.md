@@ -117,7 +117,7 @@ Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. 
 - [x] Bildirim merkezi (bütün gecikmiş borçlar, ses yalnız yeni uyarıda), kullanım sayacı.
 - [x] e-Fatura taslak görünümü/silme/toplu hazırlama ve ayar; e-posta 465/Gmail/test düğmesi.
 - [x] Ayarlar: hatırlatma ve uyarılar, sistem, sıfırlama, güvenli geri yükleme, dosyadan geri yükleme, klasör seçici.
-- [ ] Bütün ekranları tıklayarak hata avı (docs/V8_1_PROMPTS.md #1).
-- [ ] CSS sadeleştirme dalının birleştirilmesi (#2).
-- [ ] Excel geçiş provası ve 1 Ocak kontrol listesi (#4).
+- [x] Bütün ekranları tıklayarak hata avı (docs/V8_1_QA.md).
+- [x] CSS sadeleştirmesi birleştirildi (piksel karşılaştırmalı).
+- [x] Excel geçiş provası ve 1 Ocak kontrol listesi (docs/GECIS.md).
 - [ ] Windows kabulü (#5); e-Fatura entegratörü (#6).

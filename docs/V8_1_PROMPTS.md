@@ -1,5 +1,7 @@
 # V8.1 için hazır komutlar
 
+> **Durum (18 Ekim 2026):** 1 (hata avı), 2 (CSS birleştirmesi) ve 4 (geçiş provası) v8.1.0'da yapıldı; bkz. V8.md, V8_1_QA.md, GECIS.md. Kalanlar: 3 (Şubat'ta kullanım sayacına göre sadeleştirme), 5 (Windows kabulü), 6 (e-Fatura entegratörü).
+
 Her biri ayrı bir oturuma yapıştırılabilir. Hepsinin ortak kuralları: önce `CLAUDE.md` ve `docs/V8.md` okunur; gerçek `data/` veritabanına dokunulmaz (demo DB, `SCHEDULER_ENABLED=false`); çalışırken test koşulmaz, sonda yalnız ilgili testler `pytest -n auto` ile; cevaplar Türkçe; commit yalnız istenince.
 
 ## 1. Bütün ekranları tıklayarak hata avı (en öncelikli)

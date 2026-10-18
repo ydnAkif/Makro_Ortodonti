@@ -38,6 +38,16 @@ def _key(header: object) -> str:
     return re.sub(r"[^a-z0-9 ]+", " ", tr_fold(str(header or ""))).strip().replace("  ", " ")
 
 
+_TITLES = re.compile(r"^(?:(?:dr|dt|doc|doç|prof|uzm|dis hekimi|diş hekimi)\b\.?\s*)+")
+
+
+def doctor_key(name: object) -> str:
+    """Eşleştirme anahtarı: büyük/küçük harf, Türkçe harf, "Dr."/"Dt." öneki, noktalama ve boşluk farkı yok sayılır."""
+    text = tr_fold(str(name or "")).replace(".", " ")
+    text = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", text)).strip()
+    return _TITLES.sub("", text).strip()
+
+
 def _column_map(header_row: tuple) -> dict[str, int]:
     found: dict[str, int] = {}
     for index, header in enumerate(header_row):
@@ -51,13 +61,15 @@ def _column_map(header_row: tuple) -> dict[str, int]:
 
 def parse_money(value: object) -> Decimal | None:
     """1250 · 1250,5 · 1.250,50 · 1,250.50 · ₺1.250 → Decimal."""
-    if value is None or value == "":
+    if value is None or value == "" or str(value).strip() in ("-", "—"):
         return Decimal("0.00")
     if isinstance(value, (int, float, Decimal)):
         return money(Decimal(str(value)))
-    text = re.sub(r"[^\d,.\-]", "", str(value))
-    if not text:
-        return Decimal("0.00")
+    raw = str(value).strip()
+    # Harfle yazılmış ya da rakam içermeyen tutar ("dokuz yüz", "?", "sonra") sıfır sayılmaz, hata olur.
+    if not re.search(r"\d", raw) or re.search(r"[^\W\d_]", re.sub(r"(?i)tl|try|₺", "", raw)):
+        return None
+    text = re.sub(r"[^\d,.\-]", "", raw)
     if "," in text and "." in text:
         decimal_sep = "," if text.rfind(",") > text.rfind(".") else "."
         thousands = "." if decimal_sep == "," else ","
@@ -78,7 +90,12 @@ def parse_day(value: object) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
-    text = str(value or "").strip()
+    if isinstance(value, (int, float)) and 20000 < value < 80000:
+        # Hücre sayı biçimindeyse Excel gün numarası gelir (1899-12-30 başlangıçlı).
+        from datetime import timedelta
+
+        return date(1899, 12, 30) + timedelta(days=int(value))
+    text = str(value or "").strip().split(" ")[0]
     for pattern in ("%d.%m.%Y", "%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%y"):
         try:
             return datetime.strptime(text, pattern).date()
@@ -133,6 +150,7 @@ class ImportPlan:
     opening_rows: list[OpeningRow] = field(default_factory=list)
     new_doctors: list[str] = field(default_factory=list)
     skipped_sheets: list[str] = field(default_factory=list)
+    overlap_doctors: list[str] = field(default_factory=list)
 
     @property
     def ready_work(self) -> list[WorkRow]:
@@ -173,10 +191,13 @@ def build_plan(content: bytes, create_missing_doctors: bool = False) -> ImportPl
     from openpyxl import load_workbook
 
     workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    dentists = {
-        tr_fold(party.name): party
-        for party in db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars()
-    }
+    dentists: dict[str, Party] = {}
+    ambiguous: set[str] = set()
+    for party in db.session.execute(db.select(Party).where(Party.party_type == PartyType.DENTIST)).scalars():
+        name_key = doctor_key(party.name)
+        if name_key in dentists and dentists[name_key].id != party.id:
+            ambiguous.add(name_key)
+        dentists[name_key] = party
     existing_keys = {
         (wo.party_id, wo.work_date, tr_fold(wo.patient_name or ""), money(wo.total_price))
         for wo in db.session.execute(db.select(WorkOrder)).scalars()
@@ -184,15 +205,19 @@ def build_plan(content: bytes, create_missing_doctors: bool = False) -> ImportPl
     plan = ImportPlan()
     new_doctors: dict[str, str] = {}
     seen_keys: set = set()
+    opening_seen: dict[str, int] = {}
 
     def resolve(name: str) -> tuple[Party | None, str | None]:
         if not name:
             return None, "Doktor adı boş."
-        party = dentists.get(tr_fold(name))
+        key = doctor_key(name)
+        if key in ambiguous:
+            return None, f"“{name}” birden fazla doktora uyuyor; Excel'de adı ayırt edici yazın."
+        party = dentists.get(key)
         if party is not None:
             return party, None
         if create_missing_doctors:
-            new_doctors.setdefault(tr_fold(name), name)
+            new_doctors.setdefault(key, name)
             return None, None
         return None, f"“{name}” adlı doktor sistemde yok."
 
@@ -228,6 +253,12 @@ def build_plan(content: bytes, create_missing_doctors: bool = False) -> ImportPl
                         opening.errors.append("Borç tutarı okunamadı.")
                     if party is not None and party.previous_balance_payments:
                         opening.errors.append("Bu doktorun devreden borcuna ödeme girilmiş; değiştirilemez.")
+                    if doctor_name and doctor_key(doctor_name) in opening_seen:
+                        opening.errors.append(
+                            f"Bu doktor devreden borçlarda {opening_seen[doctor_key(doctor_name)]}. satırda da var; tek satır olmalı."
+                        )
+                    elif doctor_name:
+                        opening_seen[doctor_key(doctor_name)] = offset
                     plan.opening_rows.append(opening)
                     continue
 
@@ -265,6 +296,12 @@ def build_plan(content: bytes, create_missing_doctors: bool = False) -> ImportPl
         workbook.close()
 
     plan.new_doctors = sorted(new_doctors.values(), key=tr_fold)
+    # Çifte sayım uyarısı: devreden borcu olan doktorun aktarılan iş emirleri de varsa, devreden borç bu
+    # işlerin tarihinden ÖNCEKİ borç olmalı; aksi halde aynı iş iki kez borç yazılır.
+    opening_keys = {doctor_key(row.doctor_name) for row in plan.ready_opening}
+    plan.overlap_doctors = sorted(
+        {row.doctor_name for row in plan.ready_work if doctor_key(row.doctor_name) in opening_keys}, key=tr_fold
+    )
     return plan
 
 
@@ -276,11 +313,11 @@ def apply_plan(plan: ImportPlan) -> dict[str, int]:
     for name in plan.new_doctors:
         party = Party(party_type=PartyType.DENTIST, name=name, is_active=True)
         db.session.add(party)
-        created_doctors[tr_fold(name)] = party
+        created_doctors[doctor_key(name)] = party
     db.session.flush()
 
     def party_for(row_party: Party | None, name: str) -> Party | None:
-        return row_party or created_doctors.get(tr_fold(name))
+        return row_party or created_doctors.get(doctor_key(name))
 
     periods: set[tuple[int, int, int]] = set()
     added = 0

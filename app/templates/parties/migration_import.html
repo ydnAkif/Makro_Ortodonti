@@ -12,7 +12,6 @@
         <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('party_imports.migration_template') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Örnek şablon</a>
     </div>
 </header>
-{% from 'components/stats.html' import stat %}<div class="stat-strip form-context">{{ stat('Aktarım akışı', 'Önizle → Onayla', note='Onaydan önce veri yazılmaz', icon='shield-check', tone='accent') }}</div>
 
 
 {% if not plan %}
@@ -51,6 +50,9 @@
 
 {% if plan.new_doctors %}
 <div class="alert alert-info">{{ plan.new_doctors|length }} yeni doktor oluşturulacak: {{ plan.new_doctors|join(', ') }}</div>
+{% endif %}
+{% if plan.overlap_doctors %}
+<div class="alert alert-warning"><strong>Çifte borç kontrolü:</strong> {{ plan.overlap_doctors|length }} doktorun hem devreden borcu hem de aktarılacak iş emirleri var ({{ plan.overlap_doctors[:8]|join(', ') }}{% if plan.overlap_doctors|length > 8 %} …{% endif %}). Devreden borç, aktarılan iş emirlerinin tarihinden <strong>önceki</strong> borç olmalıdır; bu işleri zaten içeriyorsa aynı iş iki kez borç yazılır. Aktarım sonrası toplam borç = devreden {{ plan.opening_total|tl }} + iş emirleri {{ plan.work_total|tl }} (+ KDV'li doktorlarda %10 KDV).</div>
 {% endif %}
 {% if plan.skipped_sheets %}
 <p class="text-muted small">Tanınmayan sayfalar atlandı: {{ plan.skipped_sheets|join(', ') }}</p>
