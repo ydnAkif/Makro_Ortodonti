@@ -181,6 +181,9 @@ def create_app(config_class=Config) -> Flask:
     from .routes.auth import auth_bp
     from .routes.dashboard import dashboard_bp
     from .routes.parties import parties_bp
+    from .routes.work_orders import work_orders_bp
+    from .routes.party_imports import party_imports_bp
+    from .routes.ledger import ledger_bp
     from .routes.treatments import treatments_bp
     from .routes.makbuzlar import makbuzlar_bp
     from .routes.payments import payments_bp
@@ -195,6 +198,9 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(parties_bp, url_prefix="/parties")
+    app.register_blueprint(work_orders_bp, url_prefix="/parties")
+    app.register_blueprint(party_imports_bp, url_prefix="/parties")
+    app.register_blueprint(ledger_bp, url_prefix="/parties")
     app.register_blueprint(treatments_bp, url_prefix="/treatments")
     app.register_blueprint(makbuzlar_bp, url_prefix="/makbuzlar")
     app.register_blueprint(payments_bp, url_prefix="/payments")

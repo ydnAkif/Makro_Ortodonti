@@ -9,14 +9,14 @@
         <p class="page-lede">Mevcut Excel'deki iş emirlerini ve devreden borçları tek seferde içeri alın. Önce önizleme gösterilir; onaylamadan hiçbir şey kaydedilmez.</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.migration_template') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Örnek şablon</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('party_imports.migration_template') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Örnek şablon</a>
     </div>
 </header>
 
 {% if not plan %}
 <div class="collect-grid">
     <section class="panel">
-        <form method="POST" enctype="multipart/form-data" action="{{ url_for('parties.migration_import') }}">
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('party_imports.migration_import') }}">
             <input type="hidden" name="action" value="preview">
             <label for="migration-file" class="form-label">Excel dosyası (.xlsx)</label>
             <input class="form-control mb-3" type="file" id="migration-file" name="file" accept=".xlsx" required>
@@ -57,8 +57,8 @@
 <div class="toolbar-panel justify-content-between">
     <span class="small text-muted">{{ filename }}</span>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.migration_import') }}">Başka dosya</a>
-        <form method="POST" action="{{ url_for('parties.migration_import') }}" data-confirm="{{ plan.ready_work|length }} iş emri ve {{ plan.ready_opening|length }} devreden borç kaydedilsin mi? Bu işlemden önce yedek almanız önerilir.">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('party_imports.migration_import') }}">Başka dosya</a>
+        <form method="POST" action="{{ url_for('party_imports.migration_import') }}" data-confirm="{{ plan.ready_work|length }} iş emri ve {{ plan.ready_opening|length }} devreden borç kaydedilsin mi? Bu işlemden önce yedek almanız önerilir.">
             <input type="hidden" name="action" value="apply">
             <input type="hidden" name="token" value="{{ token }}">
             {% if create_missing %}<input type="hidden" name="create_missing" value="on">{% endif %}

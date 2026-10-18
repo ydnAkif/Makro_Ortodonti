@@ -10,7 +10,7 @@
     <div class="page-actions">
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</a>
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id, download=1) }}"><i class="bi bi-download" aria-hidden="true"></i> PDF</a>
-        <a class="btn btn-outline-secondary" href="{{ url_for('parties.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('ledger.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
         {% if has_permission(current_user, 'messaging.use') %}
         <form method="POST" action="{{ url_for('payments.send_receipt', receipt_id=receipt.id) }}" data-confirm="{{ receipt.receipt_no }} numaralı fiş {{ receipt.party.display_name }} adlı doktora WhatsApp ile gönderilsin mi?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

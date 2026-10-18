@@ -32,7 +32,7 @@
     </div>
     <div class="page-actions">
         <a href="{{ url_for('parties.detail_party', party_id=party.id, year=year, month=month) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person" aria-hidden="true"></i>Doktor</a>
-        <a href="{{ url_for('parties.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
+        <a href="{{ url_for('ledger.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
     </div>
 </header>
 
@@ -183,7 +183,7 @@
 <section class="work-panel" aria-labelledby="statement-orders-title">
     <div class="work-panel__header">
         <div><h2 id="statement-orders-title">İş emirleri</h2><p>{{ period_label }} · {{ work_orders|length }} kayıt · aparey ve ekstra işlemler kalem kalem</p></div>
-        <a class="text-link" href="{{ url_for('parties.add_work_order', party_id=party.id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>
+        <a class="text-link" href="{{ url_for('work_orders.add_work_order', party_id=party.id) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>
     </div>
     <div class="table-responsive">
         <table class="table align-middle mb-0">

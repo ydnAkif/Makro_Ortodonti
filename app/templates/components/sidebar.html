@@ -13,7 +13,7 @@
     <nav class="sidebar-nav" aria-label="Uygulama bölümleri">
         {{ nav('dashboard.index', 'Genel bakış', 'grid-1x2', ep == 'dashboard.index') }}
         {{ nav('parties.list_parties', 'Doktorlar', 'person-vcard', ep.startswith('parties.') and 'work_order' not in ep) }}
-        {{ nav('parties.list_work_orders', 'İş emirleri', 'clipboard2-check', 'work_order' in ep) }}
+        {{ nav('work_orders.list_work_orders', 'İş emirleri', 'clipboard2-check', 'work_order' in ep) }}
         {{ nav('makbuzlar.list_makbuzlar', 'Hesap özetleri', 'file-text', ep.startswith('makbuzlar.')) }}
         {{ nav('payments.list_payments', 'Tahsilatlar', 'wallet2', ep.startswith('payments.')) }}
 

@@ -1,5 +1,9 @@
 /* ==========================================================================
-   Makro Ortodonti · V6 tasarım sistemi ("Kontur")
+   Makro Ortodonti · V7 tasarım sistemi ("Kontur")
+
+   Bileşen sırası: jetonlar → temel → kabuk/gezinme → başlıklar/göstergeler
+   → tablolar/formlar → alan ekranları → hareket/erişilebilirlik.
+   v5 iş emri tablosunun kullanılmayan kuralları kaldırılmıştır.
 
    Sıcak taş zemin, mürekkep metin, tek bir mor-indigo vurgu. Para yönü
    renkle anlatılır: tahsilat (alacak) yeşil, gecikme kırmızı, uyarı amber.
@@ -555,12 +559,6 @@ th.text-end,
     color: var(--ink);
 }
 
-.sidebar-version {
-    padding: 0 10px;
-    color: var(--faint);
-    font-size: 0.68rem;
-}
-
 /* Mobil üst çubuk */
 .mobile-topbar {
     position: fixed;
@@ -1074,14 +1072,8 @@ kbd {
     overflow: hidden;
 }
 
-.summary-line--four {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 @media (max-width: 991.98px) {
-    .summary-line--four {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+
 }
 
 .summary-line > div,
@@ -1100,13 +1092,7 @@ kbd {
 }
 
 @media (max-width: 991.98px) {
-    .summary-line--four > div:nth-child(2n) {
-        border-right: 0;
-    }
 
-    .summary-line--four > div:nth-child(-n + 2) {
-        border-bottom: 1px solid var(--line);
-    }
 }
 
 .summary-line span,
@@ -1161,27 +1147,6 @@ kbd {
 
 .stat-strip .is-accent strong {
     color: var(--accent-ink);
-}
-
-.metric-card {
-    position: relative;
-    padding: 16px 18px;
-    overflow: hidden;
-}
-
-.metric-card .card-body {
-    padding: 0;
-}
-
-.metric-icon {
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    margin-bottom: 10px;
-    border-radius: var(--radius-sm);
-    background: var(--accent-soft);
-    color: var(--accent);
 }
 
 /* Trend ve delta etiketleri */
@@ -1930,25 +1895,6 @@ a.record-name:hover {
     color: #fff;
 }
 
-.workspace-statusline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 20px;
-    margin-top: 18px;
-    color: var(--muted);
-    font-size: 0.78rem;
-}
-
-.workspace-statusline a {
-    color: var(--warn);
-    font-weight: 600;
-}
-
-.status-divider {
-    margin: 0 6px;
-    color: var(--faint);
-}
-
 .today-strip {
     display: flex;
     gap: 10px;
@@ -2061,10 +2007,6 @@ a.record-name:hover {
 .bar-chart__col:hover .bar-chart__tip,
 .bar-chart__col:focus-within .bar-chart__tip {
     opacity: 1;
-}
-
-.target-line {
-    position: relative;
 }
 
 .meter {
@@ -2225,19 +2167,6 @@ a.record-name:hover {
 
 .trend-chart-wrap {
     padding: 16px 20px;
-}
-
-.payment-progress-bar {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--chart-track);
-    overflow: hidden;
-}
-
-.payment-progress-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: var(--pos);
 }
 
 /* --------------------------------------------------------------------------
@@ -2459,92 +2388,10 @@ a.record-name:hover {
     padding: 14px 20px 16px;
 }
 
-.workorder-line-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.workorder-line-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 6px;
-}
-
-.workorder-line-label {
-    min-width: 54px;
-    color: var(--muted);
-    font-size: 0.7rem;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.workorder-line-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    font-size: 0.76rem;
-    font-weight: 560;
-}
-
-.workorder-line-group--extra .workorder-line-item {
-    background: var(--accent-soft);
-    border-color: transparent;
-    color: var(--accent-ink);
-}
-
-.workorder-line-item--empty {
-    color: var(--faint);
-    border-style: dashed;
-}
-
-.workorder-note {
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: 0.78rem;
-}
-
 .workorder-date {
     color: var(--ink-2);
     font-weight: 600;
     white-space: nowrap;
-}
-
-.workorder-doctor-phone {
-    color: var(--muted);
-    font-size: 0.75rem;
-}
-
-.workorder-row-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
-}
-
-.workorder-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-    padding: 12px 20px;
-    border-top: 1px solid var(--line);
-    background: var(--surface-sunken);
-    color: var(--muted);
-    font-size: 0.8rem;
-}
-
-.workorder-summary strong {
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
 }
 
 .work-order-cards {
@@ -3381,14 +3228,6 @@ a.receipt-no:hover {
 
 .status-count-row:last-child {
     border-bottom: 0;
-}
-
-.workorder-ledger {
-    min-width: 800px;
-}
-
-.workorder-ledger tbody td {
-    vertical-align: top;
 }
 
 @media (max-width: 575.98px) {

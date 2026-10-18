@@ -47,7 +47,7 @@
           <div class="alert alert-warning alert-dismissible fade show alert-undo" role="status" data-undo-seconds="30">
             <i class="bi bi-trash3" aria-hidden="true"></i>
             <span>{{ message }}</span>
-            <form method="POST" action="{{ url_for('parties.undo_delete_work_order') }}" class="d-inline ms-2">
+            <form method="POST" action="{{ url_for('work_orders.undo_delete_work_order') }}" class="d-inline ms-2">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
               <button type="submit" class="btn btn-sm btn-warning"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Geri al</button>
@@ -76,7 +76,7 @@
     <nav class="mobile-bottom-nav" aria-label="Hızlı erişim">
       <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}" {% if request.endpoint == 'dashboard.index' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Genel bakış</span></a>
       <a href="{{ url_for('parties.list_parties') }}" class="{% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}active{% endif %}" {% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i><span>Doktorlar</span></a>
-      <a href="{{ url_for('parties.list_work_orders') }}" class="{% if 'work_order' in request.endpoint|default('') %}active{% endif %}" {% if 'work_order' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>İş emirleri</span></a>
+      <a href="{{ url_for('work_orders.list_work_orders') }}" class="{% if 'work_order' in request.endpoint|default('') %}active{% endif %}" {% if 'work_order' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>İş emirleri</span></a>
       <a href="{{ url_for('makbuzlar.list_makbuzlar') }}" class="{% if 'makbuzlar' in request.endpoint|default('') %}active{% endif %}" {% if 'makbuzlar' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-file-text" aria-hidden="true"></i><span>Hesap özeti</span></a>
       <a href="{{ url_for('payments.list_payments') }}" class="{% if 'payment' in request.endpoint|default('') %}active{% endif %}" {% if 'payment' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i><span>Tahsilatlar</span></a>
 
@@ -102,13 +102,13 @@
           <div class="modal-body pt-2" id="cmdPaletteResults">
             <div class="command-caption">SAYFALAR</div>
             <div class="list-group list-group-flush">
-              {% for endpoint, label, icon in [('dashboard.index','Genel bakış','grid-1x2'), ('parties.list_parties','Doktorlar','person-vcard'), ('parties.list_work_orders','İş emirleri','clipboard2-check'), ('makbuzlar.list_makbuzlar','Hesap özeti','file-text'), ('payments.list_payments','Tahsilatlar','wallet2'), ('reports.index','Raporlar','bar-chart-line')] %}
+              {% for endpoint, label, icon in [('dashboard.index','Genel bakış','grid-1x2'), ('parties.list_parties','Doktorlar','person-vcard'), ('work_orders.list_work_orders','İş emirleri','clipboard2-check'), ('makbuzlar.list_makbuzlar','Hesap özeti','file-text'), ('payments.list_payments','Tahsilatlar','wallet2'), ('reports.index','Raporlar','bar-chart-line')] %}
               <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" href="{{ url_for(endpoint) }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span><i class="bi bi-arrow-up-right ms-auto text-muted" aria-hidden="true"></i></a>
               {% endfor %}
             </div>
             <div class="command-caption">KOMUTLAR</div>
             <div class="list-group list-group-flush">
-              {% for endpoint, label, icon in [('parties.new_work_order','Yeni iş emri','plus-lg'), ('payments.collect','Tahsilat al','cash-coin'), ('makbuzlar.month_close','Ay kapanışı','calendar-check'), ('parties.add_party','Yeni doktor','person-plus'), ('treatments.list_treatments','İşlem kataloğu · fiyatlar','journal-text')] %}
+              {% for endpoint, label, icon in [('work_orders.new_work_order','Yeni iş emri','plus-lg'), ('payments.collect','Tahsilat al','cash-coin'), ('makbuzlar.month_close','Ay kapanışı','calendar-check'), ('parties.add_party','Yeni doktor','person-plus'), ('treatments.list_treatments','İşlem kataloğu · fiyatlar','journal-text')] %}
               <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" href="{{ url_for(endpoint) }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span><i class="bi bi-arrow-up-right ms-auto text-muted" aria-hidden="true"></i></a>
               {% endfor %}
             </div>

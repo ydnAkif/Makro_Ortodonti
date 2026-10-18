@@ -363,3 +363,44 @@ def party_balance(party: Party) -> Decimal:
         sum((m.outstanding_amount for m in makbuzlar if m.affects_balance), Decimal("0.00"))
         + party.previous_balance_outstanding
     )
+
+
+def balances_for(party_ids: list[int]) -> dict[int, Decimal]:
+    """Doktor bakiyeleri tek SQL sorgusunda; dönem başına sıfır alt sınırı korunur.
+
+    Gerçek ödeme satırları varsa eski paid_amount kullanılmaz. Her dönem ve
+    açılış borcu ayrı ayrı sınırlandığından fazla ödeme başka dönemi azaltmaz.
+    Sütun sorgusudur: ORM ilişkileri ve iş emirleri yüklenmez.
+    """
+    from sqlalchemy import case, func
+
+    ids = list(set(party_ids))
+    if not ids:
+        return {}
+    payments = (
+        db.select(MakbuzPayment.makbuz_id, func.sum(MakbuzPayment.amount).label("paid"))
+        .group_by(MakbuzPayment.makbuz_id)
+        .subquery()
+    )
+    remaining = Makbuz.grand_total - func.coalesce(payments.c.paid, Makbuz.paid_amount, 0)
+    periods = (
+        db.select(Makbuz.party_id, func.sum(case((remaining > 0, remaining), else_=0)).label("balance"))
+        .outerjoin(payments, payments.c.makbuz_id == Makbuz.id)
+        .where(Makbuz.party_id.in_(ids))
+        .group_by(Makbuz.party_id)
+        .subquery()
+    )
+    openings = (
+        db.select(PartyPayment.party_id, func.sum(PartyPayment.amount).label("paid"))
+        .where(PartyPayment.party_id.in_(ids))
+        .group_by(PartyPayment.party_id)
+        .subquery()
+    )
+    opening = Party.previous_balance - func.coalesce(openings.c.paid, 0)
+    query = (
+        db.select(Party.id, (func.coalesce(periods.c.balance, 0) + case((opening > 0, opening), else_=0)))
+        .outerjoin(periods, periods.c.party_id == Party.id)
+        .outerjoin(openings, openings.c.party_id == Party.id)
+        .where(Party.id.in_(ids))
+    )
+    return {party_id: money(balance) for party_id, balance in db.session.execute(query)}

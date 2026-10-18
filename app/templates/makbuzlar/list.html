@@ -71,7 +71,7 @@
 
 <!-- Summary Line -->
 <div class="stat-strip" aria-label="{{ period_label }} özeti">
-  {{ stat('İş emri', grand_total_count ~ ' iş', note=status_counts.all ~ ' doktor', icon='clipboard2-check', href=url_for('parties.list_work_orders', view=view if view != 'day' else 'day', year=year, month=month)) }}
+  {{ stat('İş emri', grand_total_count ~ ' iş', note=status_counts.all ~ ' doktor', icon='clipboard2-check', href=url_for('work_orders.list_work_orders', view=view if view != 'day' else 'day', year=year, month=month)) }}
   {{ stat('Dönem toplamı', grand_total_price|tl, note='KDV dahil özetler', icon='file-earmark-text', tone='accent') }}
   {{ stat('Devreden borç', (all_doctors|sum(attribute='carried_over_balance'))|tl, note='Önceki dönemlerden', icon='arrow-return-right') }}
   {{ stat('Açık bakiye', (all_doctors|sum(attribute='total_due'))|tl, note=status_counts.draft ~ ' özet gönderilmedi', icon='hourglass-split', tone='balance', href=url_for('makbuzlar.month_close', year=year if view == 'month' else none, month=month if view == 'month' else none)) }}

@@ -10,7 +10,7 @@
     </div>
     {% if party %}
     <div class="page-actions">
-        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger', party_id=party.id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('ledger.party_ledger', party_id=party.id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
     </div>
     {% endif %}
 </header>

@@ -75,7 +75,7 @@
           <td><a class="record-name" href="{{ url_for('parties.detail_party', party_id=d.party.id) }}">{{ d.party.display_name }}</a></td>
           <td class="text-end">{% if d.oldest_days is not none %}<span class="{% if d.oldest_days > 60 %}is-overdue fw-semibold{% endif %}">{{ d.oldest_days }} gün</span>{% else %}<span class="text-muted">Açılış borcu</span>{% endif %}</td>
           <td class="text-end num-cell">{{ d.balance|tl }}</td>
-          <td class="text-end"><a class="collection-link" href="{{ url_for('parties.party_ledger', party_id=d.party.id) }}">Ekstre <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
+          <td class="text-end"><a class="collection-link" href="{{ url_for('ledger.party_ledger', party_id=d.party.id) }}">Ekstre <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
         </tr>
       {% else %}
         <tr><td colspan="4"><div class="empty-state-card"><i class="bi bi-check2-circle" aria-hidden="true"></i><h5>Açık bakiye yok</h5></div></td></tr>

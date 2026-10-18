@@ -294,14 +294,16 @@ def mark_paid(makbuz_id):
 
 
 def _collect_form(party: Party | None, status: int = 200):
-    from app.services.makbuz_account_service import party_balance, party_open_accounts
+    from app.services.makbuz_account_service import balances_for, party_open_accounts
     from app.services.search_service import tr_fold
 
     dentists = []
-    for doctor in db.session.execute(
-        db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
-    ).scalars():
-        balance = party_balance(doctor)
+    doctors = list(
+        db.session.scalars(db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True)))
+    )
+    balances = balances_for([doctor.id for doctor in doctors] + ([party.id] if party else []))
+    for doctor in doctors:
+        balance = balances[doctor.id]
         dentists.append(
             {
                 "id": doctor.id,
@@ -313,7 +315,7 @@ def _collect_form(party: Party | None, status: int = 200):
     # Borcu olanlar önce, kendi içinde Türkçe alfabe sırası.
     dentists.sort(key=lambda d: (d["balance"] <= 0, tr_fold(d["name"])))
     accounts = party_open_accounts(party) if party else []
-    balance = party_balance(party) if party else Decimal("0.00")
+    balance = balances[party.id] if party else Decimal("0.00")
     return (
         render_template(
             "payments/collect.html",

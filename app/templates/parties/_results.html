@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <a class="party-card-balance-band{% if bal > 0 %} is-open{% endif %}" href="{{ url_for('parties.party_ledger', party_id=p.id) }}" title="Cari ekstreyi aç">
+      <a class="party-card-balance-band{% if bal > 0 %} is-open{% endif %}" href="{{ url_for('ledger.party_ledger', party_id=p.id) }}" title="Cari ekstreyi aç">
         <span>{% if bal > 0 %}Açık bakiye{% else %}Hesap{% endif %}</span>
         {% if bal > 0 %}<strong class="party-card-balance">{{ (bal)|tl }}</strong>{% else %}<strong class="is-clear"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Borçsuz</strong>{% endif %}
       </a>
@@ -40,7 +40,7 @@
 
       <div class="party-card-footer">
         {% if p.is_active %}
-        <a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri</a>
+        <a href="{{ url_for('work_orders.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri</a>
         {% if has_permission(current_user, 'billing.edit') %}
         {% if bal > 0 %}<a href="{{ url_for('payments.collect', party_id=p.id) }}" class="btn btn-sm btn-outline-success party-card-collect" aria-label="{{ p.display_name }} tahsilat al"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat</a>
         {% else %}<span class="btn btn-sm btn-outline-success party-card-collect disabled" aria-disabled="true" title="Açık bakiye yok"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat</span>{% endif %}
@@ -75,7 +75,7 @@
           <td class="text-end num-cell">{{ (finance.payment_total if finance else 0)|tl }}</td>
           <td class="text-end num-cell fw-semibold">{{ (finance.balance if finance else 0)|tl }}</td>
           <td class="text-end"><div class="row-actions">
-            {% if p.is_active %}<a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-outline-secondary btn-sm">İş emri ekle</a>
+            {% if p.is_active %}<a href="{{ url_for('work_orders.add_work_order', party_id=p.id) }}" class="btn btn-outline-secondary btn-sm">İş emri ekle</a>
             {% else %}<form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary btn-sm">Aktifleştir</button></form>{% endif %}
             <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="{{ p.display_name }} detayları">Detay</a>
           </div></td>

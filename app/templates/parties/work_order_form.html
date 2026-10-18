@@ -4,7 +4,7 @@
 {% block content %}
 {% set f = form_data or {} %}
 {% set ret = request.form if request.method == 'POST' else request.args %}
-<nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_work_orders') }}">İş emirleri</a>{% if party %}<i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a>{% endif %}<i class="bi bi-chevron-right" aria-hidden="true"></i><span>{% if work_order %}Düzenle{% else %}Yeni{% endif %}</span></nav>
+<nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('work_orders.list_work_orders') }}">İş emirleri</a>{% if party %}<i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a>{% endif %}<i class="bi bi-chevron-right" aria-hidden="true"></i><span>{% if work_order %}Düzenle{% else %}Yeni{% endif %}</span></nav>
 <header class="page-head">
     <div>
         <span class="page-eyebrow">{% if work_order %}İş emri düzenle{% else %}Yeni iş emri{% endif %}</span>
@@ -17,7 +17,7 @@
     <div class="col-xl-10">
         <div class="card border-0 shadow-sm">
             <div class="card-body">
-                <form method="POST" action="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=work_order.id) if work_order else url_for('parties.new_work_order') }}">
+                <form method="POST" action="{{ url_for('work_orders.edit_work_order', party_id=party.id, wo_id=work_order.id) if work_order else url_for('work_orders.new_work_order') }}">
                     {% if ret.get('return_to') %}
                     <input type="hidden" name="return_to" value="{{ ret.get('return_to') }}">
                     <input type="hidden" name="return_view" value="{{ ret.get('return_view', 'day') }}">
@@ -129,14 +129,14 @@
                         <a href="{{ url_for('parties.detail_party', party_id=party.id, view=ret.get('return_view', 'month'), year=ret.get('return_year'), month=ret.get('return_month'), search=ret.get('return_search')) }}" class="btn btn-outline-secondary">
                         {% elif ret.get('return_to') == 'work_orders' %}
                         {% if ret.get('return_view') == 'month' %}
-                        <a href="{{ url_for('parties.list_work_orders', view='month', year=ret.get('return_year'), month=ret.get('return_month'), search=ret.get('return_search')) }}" class="btn btn-outline-secondary">
+                        <a href="{{ url_for('work_orders.list_work_orders', view='month', year=ret.get('return_year'), month=ret.get('return_month'), search=ret.get('return_search')) }}" class="btn btn-outline-secondary">
                         {% else %}
-                        <a href="{{ url_for('parties.list_work_orders', view='day', date=ret.get('return_date'), search=ret.get('return_search')) }}" class="btn btn-outline-secondary">
+                        <a href="{{ url_for('work_orders.list_work_orders', view='day', date=ret.get('return_date'), search=ret.get('return_search')) }}" class="btn btn-outline-secondary">
                         {% endif %}
                         {% elif party %}
                         <a href="{{ url_for('parties.detail_party', party_id=party.id) }}" class="btn btn-outline-secondary">
                         {% else %}
-                        <a href="{{ url_for('parties.list_work_orders') }}" class="btn btn-outline-secondary">
+                        <a href="{{ url_for('work_orders.list_work_orders') }}" class="btn btn-outline-secondary">
                         {% endif %}
                             <i class="bi bi-arrow-left"></i> İptal
                         </a>

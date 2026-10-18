@@ -5,14 +5,14 @@
 <header class="workspace-header">
   <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="workspace-actions">
-    <a href="{{ url_for('parties.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
-    {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('parties.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
+    <a href="{{ url_for('party_imports.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
+    {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('party_imports.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
   </div>
 </header>
 <div class="stat-strip" aria-label="Genel hesap bilgileri">
   {{ stat('Aktif doktor', total_doctors_count, note='Kartlarda bakiye ve bu ayın işleri', icon='people') }}
-  {{ stat('Bu ay toplam', current_month_work_total|tl, note='KDV dahil', icon='clipboard2-pulse', href=url_for('parties.list_work_orders', view='month')) }}
+  {{ stat('Bu ay toplam', current_month_work_total|tl, note='KDV dahil', icon='clipboard2-pulse', href=url_for('work_orders.list_work_orders', view='month')) }}
   {{ stat('Toplam açık bakiye', total_clinic_balance|tl, note='Tüm dönemler', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
 </div>
 <div class="toolbar-panel flex-wrap justify-content-between">

@@ -10,38 +10,38 @@
         <p class="page-lede">{{ period_label }} · {{ total_work_orders_count }} iş emri · {{ doctor_count }} doktor{% if search %} · “{{ search }}” için {{ total_work_orders_count }} sonuç{% endif %}</p>
     </div>
     <div class="page-actions">
-        <a href="{{ url_for('parties.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
+        <a href="{{ url_for('work_orders.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF İndir
         </a>
-        <a href="{{ url_for('parties.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel</a>
-        <a href="{{ url_for('parties.new_work_order', return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if view == 'day' else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none)) }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Yeni iş emri</a>
+        <a href="{{ url_for('work_orders.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel</a>
+        <a href="{{ url_for('work_orders.new_work_order', return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if view == 'day' else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none)) }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Yeni iş emri</a>
     </div>
 </header>
 
 <div class="toolbar-panel wo-toolbar">
     <nav class="period-switch" aria-label="İş emri dönemi">
-        <a href="{{ url_for('parties.list_work_orders', view='day', date=today.isoformat(), search=search) }}" class="{% if view == 'day' %}active{% endif %}">Gün</a>
-        <a href="{{ url_for('parties.list_work_orders', view='month', year=today.year, month=today.month, search=search) }}" class="{% if view == 'month' %}active{% endif %}">Ay</a>
-        <a href="{{ url_for('parties.list_work_orders', view='year', year=today.year, search=search) }}" class="{% if view == 'year' %}active{% endif %}">Yıl</a>
-        <a href="{{ url_for('parties.list_work_orders', view='all', search=search) }}" class="{% if view == 'all' %}active{% endif %}">Tümü</a>
+        <a href="{{ url_for('work_orders.list_work_orders', view='day', date=today.isoformat(), search=search) }}" class="{% if view == 'day' %}active{% endif %}">Gün</a>
+        <a href="{{ url_for('work_orders.list_work_orders', view='month', year=today.year, month=today.month, search=search) }}" class="{% if view == 'month' %}active{% endif %}">Ay</a>
+        <a href="{{ url_for('work_orders.list_work_orders', view='year', year=today.year, search=search) }}" class="{% if view == 'year' %}active{% endif %}">Yıl</a>
+        <a href="{{ url_for('work_orders.list_work_orders', view='all', search=search) }}" class="{% if view == 'all' %}active{% endif %}">Tümü</a>
     </nav>
 
-    <form method="GET" action="{{ url_for('parties.list_work_orders') }}" class="workorder-period-form">
+    <form method="GET" action="{{ url_for('work_orders.list_work_orders') }}" class="workorder-period-form">
         <input type="hidden" name="view" value="{{ view }}">
 
         {% if view == 'day' %}
         <div class="period-stepper-group">
-            <a href="{{ url_for('parties.list_work_orders', view='day', date=previous_date, search=search) }}" class="btn-stepper" title="Önceki Gün"><i class="bi bi-chevron-left"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='day', date=previous_date, search=search) }}" class="btn-stepper" title="Önceki Gün"><i class="bi bi-chevron-left"></i></a>
             <input class="form-control stepper-control" type="date" id="workorder-date" aria-label="Tarih" name="date" value="{{ selected_date.isoformat() }}" onchange="this.form.submit()">
-            <a href="{{ url_for('parties.list_work_orders', view='day', date=next_date, search=search) }}" class="btn-stepper" title="Sonraki Gün"><i class="bi bi-chevron-right"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='day', date=next_date, search=search) }}" class="btn-stepper" title="Sonraki Gün"><i class="bi bi-chevron-right"></i></a>
         </div>
         {% elif view == 'year' %}
         <div class="period-stepper-group">
-            <a href="{{ url_for('parties.list_work_orders', view='year', year=previous_year, search=search) }}" class="btn-stepper" title="Önceki Yıl"><i class="bi bi-chevron-left"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='year', year=previous_year, search=search) }}" class="btn-stepper" title="Önceki Yıl"><i class="bi bi-chevron-left"></i></a>
             <select class="form-select stepper-control" id="workorder-year" aria-label="Yıl" name="year" onchange="this.form.submit()">
                 {% for option_year in years %}<option value="{{ option_year }}" {% if option_year == year %}selected{% endif %}>{{ option_year }}</option>{% endfor %}
             </select>
-            <a href="{{ url_for('parties.list_work_orders', view='year', year=next_year, search=search) }}" class="btn-stepper" title="Sonraki Yıl"><i class="bi bi-chevron-right"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='year', year=next_year, search=search) }}" class="btn-stepper" title="Sonraki Yıl"><i class="bi bi-chevron-right"></i></a>
         </div>
         {% elif view == 'all' %}
         <div class="period-stepper-group">
@@ -49,7 +49,7 @@
         </div>
         {% else %}
         <div class="period-stepper-group">
-            <a href="{{ url_for('parties.list_work_orders', view='month', year=previous_year, month=previous_month, search=search) }}" class="btn-stepper" title="Önceki Ay"><i class="bi bi-chevron-left"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='month', year=previous_year, month=previous_month, search=search) }}" class="btn-stepper" title="Önceki Ay"><i class="bi bi-chevron-left"></i></a>
             <select class="form-select stepper-control" id="workorder-month" aria-label="Ay" name="month" onchange="this.form.submit()">
                 {% for month_number, month_name in months %}<option value="{{ month_number }}" {% if month_number == month %}selected{% endif %}>{{ month_name }}</option>{% endfor %}
             </select>
@@ -57,7 +57,7 @@
             <select class="form-select stepper-control" id="workorder-year" aria-label="Yıl" name="year" onchange="this.form.submit()">
                 {% for option_year in years %}<option value="{{ option_year }}" {% if option_year == year %}selected{% endif %}>{{ option_year }}</option>{% endfor %}
             </select>
-            <a href="{{ url_for('parties.list_work_orders', view='month', year=next_year, month=next_month, search=search) }}" class="btn-stepper" title="Sonraki Ay"><i class="bi bi-chevron-right"></i></a>
+            <a href="{{ url_for('work_orders.list_work_orders', view='month', year=next_year, month=next_month, search=search) }}" class="btn-stepper" title="Sonraki Ay"><i class="bi bi-chevron-right"></i></a>
         </div>
         {% endif %}
 
@@ -66,7 +66,7 @@
             <label class="visually-hidden" for="workorder-search">İş emirlerinde ara</label>
             <input class="form-control" type="search" id="workorder-search" name="search" value="{{ search }}" placeholder="Doktor, hasta veya işlem ara">
         </div>
-                {% if search %}<a href="{{ url_for('parties.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month) }}" class="btn btn-sm btn-outline-secondary">Temizle</a>{% endif %}
+                {% if search %}<a href="{{ url_for('work_orders.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month) }}" class="btn btn-sm btn-outline-secondary">Temizle</a>{% endif %}
     </form>
 </div>
 
@@ -110,8 +110,8 @@
                     {% if row.vat %}<small>KDV {{ row.vat|tl }} dahil</small>{% endif %}
                 </div>
                 <div class="wo-item__actions">
-                    <a href="{{ url_for('parties.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn-icon" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-                    <form method="POST" action="{{ url_for('parties.delete_work_order', party_id=wo.party_id, wo_id=wo.id) }}" data-confirm="Bu iş emrini silmek istediğinize emin misiniz?">
+                    <a href="{{ url_for('work_orders.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn-icon" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <form method="POST" action="{{ url_for('work_orders.delete_work_order', party_id=wo.party_id, wo_id=wo.id) }}" data-confirm="Bu iş emrini silmek istediğinize emin misiniz?">
                         <input type="hidden" name="return_to" value="work_orders">
                         <input type="hidden" name="return_view" value="{{ view }}">
                         <input type="hidden" name="return_search" value="{{ search }}">
@@ -128,7 +128,7 @@
         <div class="empty-state-icon"><i class="bi bi-clipboard-x" aria-hidden="true"></i></div>
         <h5>{% if search %}“{{ search }}” için sonuç bulunamadı{% else %}Bu dönemde iş emri yok{% endif %}</h5>
         <p>{% if search %}Farklı bir arama terimi deneyin.{% else %}İlk iş emrini girerek başlayın.{% endif %}</p>
-        {% if not search %}<a href="{{ url_for('parties.new_work_order') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
+        {% if not search %}<a href="{{ url_for('work_orders.new_work_order') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
     </div>
     {% endfor %}
 </section>

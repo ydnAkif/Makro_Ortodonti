@@ -148,7 +148,7 @@
                 <td class="text-end pe-3">
                   <div class="btn-group btn-group-sm">
                     <a
-                      href="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
+                      href="{{ url_for('work_orders.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
                       class="btn btn-outline-secondary"
                       onclick="event.stopPropagation()"
                       title="Düzenle"
@@ -158,7 +158,7 @@
                     </a>
                     <form
                       method="POST"
-                      action="{{ url_for('parties.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
+                      action="{{ url_for('work_orders.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
                       class="d-inline"
                       data-confirm="Bu iş emrini silmek istediğinize emin misiniz?"
                       onclick="event.stopPropagation()"
@@ -289,14 +289,14 @@
             {% endif %}
             <div class="d-flex gap-2 mt-3">
               <a
-                href="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
+                href="{{ url_for('work_orders.edit_work_order', party_id=party.id, wo_id=wo.id, return_to='party_detail', return_view=view, return_year=year, return_month=month or 1, return_search=search) }}"
                 class="btn btn-outline-secondary btn-sm flex-fill"
               >
                 <i class="bi bi-pencil" aria-hidden="true"></i> Düzenle
               </a>
               <form
                 method="POST"
-                action="{{ url_for('parties.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
+                action="{{ url_for('work_orders.delete_work_order', party_id=party.id, wo_id=wo.id) }}"
                 class="flex-fill"
                 data-confirm="Bu iş emrini silmek istediğinize emin misiniz?"
               >
