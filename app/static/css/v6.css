@@ -4109,13 +4109,14 @@ a.open-period-row:hover { background: var(--surface-hover); }
 /* Tahsilat: borçlu doktorlar listesi (satır açılınca açık aylar görünür). */
 .debtor-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(110px, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) 132px; align-items: center; gap: 12px; padding: 12px 20px; }
 .debtor-row--head { color: var(--muted); font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; background: var(--surface-sunken); border-bottom: 1px solid var(--line); }
-.debtor { border-bottom: 1px solid var(--line); }
+.debtor { position: relative; border-bottom: 1px solid var(--line); }
 .debtor:last-of-type { border-bottom: 0; }
-.debtor > summary { cursor: pointer; list-style: none; }
-.debtor > summary::-webkit-details-marker { display: none; }
-.debtor > summary:hover { background: var(--surface-hover); }
+.debtor summary { cursor: pointer; list-style: none; }
+.debtor summary::-webkit-details-marker { display: none; }
+.debtor summary:hover { background: var(--surface-hover); }
+.debtor-action { position: absolute; top: 9px; right: 20px; z-index: 1; }
 .debtor-chevron { display: inline-block; margin-right: 8px; color: var(--muted); font-size: .75rem; transition: transform .15s var(--ease); }
-.debtor[open] .debtor-chevron { transform: rotate(90deg); }
+.debtor details[open] .debtor-chevron { transform: rotate(90deg); }
 .debtor-detail { padding: 0 20px 12px 42px; background: var(--surface-sunken); }
 .debtor-detail .open-period-row { padding: 10px 0; }
 .debtor-links { display: flex; gap: 18px; padding-top: 10px; font-size: .8rem; }

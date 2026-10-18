@@ -28,7 +28,7 @@
   </div>
 </form>
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <span class="text-muted small"><i class="bi bi-gear" aria-hidden="true"></i> Hazırlama: {{ mode_label }}{% if has_permission(current_user, 'settings.manage') %} · <a href="{{ url_for('settings.index') }}#einvoice-settings">değiştir</a>{% endif %}</span>
+  <span class="text-muted small"><i class="bi bi-gear" aria-hidden="true"></i> Hazırlama: {{ mode_label }}{% if has_permission(current_user, 'settings.manage') %} · <a class="text-decoration-underline" href="{{ url_for('settings.index') }}#einvoice-settings">değiştir</a>{% endif %}</span>
   {% if has_permission(current_user, 'settings.manage') and pending_count %}
   <form method="POST" action="{{ url_for('einvoices.prepare_all') }}" class="ms-auto" data-confirm="{{ pending_count }} doktor için fatura taslağı hazırlansın mı? Resmi fatura kesilmez.">
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">

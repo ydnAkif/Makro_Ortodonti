@@ -23,13 +23,16 @@
     <section class="work-panel debtor-list" aria-label="Borçlu doktorlar">
       <div class="debtor-row debtor-row--head" aria-hidden="true"><span>Doktor</span><span class="text-end">Açık bakiye</span><span>En eski borç</span><span>Son ödeme</span><span></span></div>
       {% for row in pending_doctors %}
-      <details class="debtor" data-pending-doctor="{{ row.party.id }}" data-filter-text="{{ row.party.display_name }} {{ row.party.phone or '' }} {{ row.party.tax_id or '' }}">
+      <div class="debtor" data-pending-doctor="{{ row.party.id }}" data-filter-text="{{ row.party.display_name }} {{ row.party.phone or '' }} {{ row.party.tax_id or '' }}">
+      {# Tahsilat düğmesi açılır satırın (summary) dışında: iç içe tıklanabilir öğe olmasın. #}
+      {% if has_permission(current_user, 'billing.edit') %}<a class="btn btn-sm btn-outline-success debtor-action" href="{{ url_for('payments.collect', party_id=row.party.id) }}"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
+      <details>
         <summary class="debtor-row">
           <span class="record-name"><i class="bi bi-chevron-right debtor-chevron" aria-hidden="true"></i>{{ row.party.display_name }}</span>
           <strong class="text-end num-cell">{{ row.outstanding|tl }}</strong>
           <span>{{ row.oldest_label }}{% if row.oldest_days is not none and row.oldest_days > 30 %} <span class="age-chip{% if row.oldest_days > 60 %} is-late{% else %} is-warn{% endif %}">{{ row.oldest_days }} gün</span>{% endif %}</span>
           <span class="text-muted small">{% if row.last_receipt %}{{ row.last_receipt.payment_date.strftime('%d.%m.%Y') }} · {{ row.last_receipt.amount|tl }}{% else %}—{% endif %}</span>
-          <span class="text-end">{% if has_permission(current_user, 'billing.edit') %}<a class="btn btn-sm btn-outline-success" href="{{ url_for('payments.collect', party_id=row.party.id) }}"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}</span>
+          <span aria-hidden="true"></span>
         </summary>
         <div class="debtor-detail">
           {% if row.previous_balance > 0 %}<div class="open-period-row"><span>Açılış (devreden) borcu</span><strong>{{ row.previous_balance|tl }}</strong></div>{% endif %}
@@ -39,6 +42,7 @@
           <div class="debtor-links"><a href="{{ url_for('ledger.party_ledger', party_id=row.party.id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a><a href="{{ url_for('parties.detail_party', party_id=row.party.id) }}"><i class="bi bi-person-vcard" aria-hidden="true"></i>Doktor sayfası</a></div>
         </div>
       </details>
+      </div>
       {% else %}
       <div class="empty-state-card"><i class="bi bi-check2-circle" aria-hidden="true"></i><h2 class="h5">Açık bakiye yok</h2><p>Ödeme bekleyen doktor bulunmuyor.</p></div>
       {% endfor %}

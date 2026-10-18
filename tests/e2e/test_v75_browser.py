@@ -71,9 +71,10 @@ def test_daily_workspace_layout_and_previews(authenticated_page, live_server_url
     page.screenshot(path=str(tmp_path / f"dashboard-{width}-{theme}.png"), full_page=True, animations="disabled")
     page.goto(live_server_url + "/payments/")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert page.locator("#period-bulk-actions").evaluate("el => !el.open")
+    assert page.locator("[data-pending-doctor]").count() >= 1
+    assert page.locator("summary a, summary button").count() == 0  # açılır satırda iç içe düğme yok
     page.screenshot(path=str(tmp_path / f"payments-{width}-{theme}.png"), full_page=True, animations="disabled")
-    page.get_by_role("tab", name="Tahsil edilenler", exact=False).click()
+    page.get_by_role("tab", name="Son tahsilatlar", exact=False).click()
     page.reload()
     assert page.locator("#paid-tab").get_attribute("aria-selected") == "true"
     page.goto(live_server_url + "/parties/")
