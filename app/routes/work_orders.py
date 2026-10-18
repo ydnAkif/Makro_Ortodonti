@@ -46,9 +46,9 @@ def _get_current_rate():
 def _resolve_work_order_query(request_args):
     """Helper to parse work order list filters and return period data & query results."""
     today = date.today()
-    view = request_args.get("view", "month")
+    view = request_args.get("view", "day")
     if view not in ("day", "month", "year", "all"):
-        view = "month"
+        view = "day"
 
     search = request_args.get("search", "").strip()
     page = max(request_args.get("page", 1, type=int), 1)

@@ -13,7 +13,7 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
     <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ asset_version }}" rel="stylesheet" />
   </head>
-  <body{% if current_user.is_authenticated %} data-user-id="{{ current_user.id }}"{% endif %}>
+  <body{% if current_user.is_authenticated %} data-user-id="{{ current_user.id }}" data-notification-count="{{ notification_count }}"{% endif %}>
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
     {% include 'components/navbar.html' %}
 

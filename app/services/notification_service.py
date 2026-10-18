@@ -7,11 +7,20 @@ from app.models.models import MakbuzSendLog, Notification, NotificationRead
 from app.services.backup_service import latest_backup_time
 from app.services.cashflow_service import build_cashflow
 from app.services.exchange_service import get_rate_health
+from app.models.models import Makbuz, Party, WorkOrder
+from app.services.whatsapp_service import WhatsAppService
 
 
 def refresh_notifications(today: date | None = None) -> None:
     today = today or date.today()
     signals: dict[str, tuple[str, str, str]] = {}
+    status = WhatsAppService.get_status()
+    if not status["connected"] and not status["connecting"]:
+        signals["whatsapp:disconnected"] = (
+            "whatsapp",
+            "WhatsApp oturumu bağlı değil; hesap özetleri gönderilemiyor",
+            "/whatsapp/",
+        )
     # Her doktor/dönemin yalnız son denemesi geçerlidir; başarılı yeniden gönderim uyarıyı kapatır.
     logs = db.session.scalars(db.select(MakbuzSendLog).order_by(MakbuzSendLog.id.desc()))
     seen = set()
@@ -39,6 +48,34 @@ def refresh_notifications(today: date | None = None) -> None:
     health = get_rate_health(max_age_days=2)
     if health["is_stale"]:
         signals["rate:stale"] = ("rate", "Döviz kuru güncel değil", "/settings/#exchange-settings")
+    from sqlalchemy import extract
+
+    with_orders = (
+        db.session.execute(
+            db.select(WorkOrder.party_id)
+            .join(Party, WorkOrder.party_id == Party.id)
+            .where(
+                extract("year", WorkOrder.work_date) == today.year,
+                extract("month", WorkOrder.work_date) == today.month,
+                Party.is_active.is_(True),
+            )
+            .distinct()
+        )
+        .scalars()
+        .all()
+    )
+    with_makbuz = (
+        db.session.execute(db.select(Makbuz.party_id).where(Makbuz.year == today.year, Makbuz.month == today.month))
+        .scalars()
+        .all()
+    )
+    missing = len(set(with_orders) - set(with_makbuz))
+    if missing > 0:
+        signals["makbuz:missing"] = (
+            "overdue",
+            f"{missing} doktorun hesap özeti henüz hazırlanmadı",
+            f"/makbuzlar/kapanis?year={today.year}&month={today.month}",
+        )
     existing = {n.source_key: n for n in db.session.scalars(db.select(Notification))}
     for key, (kind, title, target) in signals.items():
         if key not in existing:

@@ -10,10 +10,16 @@
         <p class="page-lede">{{ period_label }} · {{ total_work_orders_count }} iş emri · {{ doctor_count }} doktor{% if search %} · “{{ search }}” için {{ total_work_orders_count }} sonuç{% endif %}</p>
     </div>
     <div class="page-actions">
-        <a href="{{ url_for('work_orders.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
-            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF İndir
-        </a>
-        <a href="{{ url_for('work_orders.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel</a>
+        <div class="dropdown d-inline-block">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Dışa aktar</button>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" target="_blank">Aylık PDF</a>
+                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view='year', year=year, search=search) }}" target="_blank">Yıllık PDF</a>
+                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view='all', search=search) }}" target="_blank">Tümü PDF</a>
+                <hr class="dropdown-divider">
+                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}">Excel</a>
+            </div>
+        </div>
         <a href="{{ url_for('work_orders.new_work_order', return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if view == 'day' else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none)) }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Yeni iş emri</a>
         {% include 'components/header_actions.html' %}
     </div>
@@ -78,7 +84,7 @@
   {{ stat('Ortalama iş', ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl, note=total_work_orders_count ~ ' iş emri · ' ~ doctor_count ~ ' doktor', icon='bar-chart') }}
 </div>
 
-<nav class="segmented mb-3" aria-label="İş emri görünümü"><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='tablo')) }}"{% if request.args.get('gorunum') != 'defter' %} class="active" aria-current="page"{% endif %}>Tablo</a><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='defter')) }}"{% if request.args.get('gorunum') == 'defter' %} class="active" aria-current="page"{% endif %}>Günlük defter</a></nav>
+<nav class="segmented mb-3" aria-label="İş emri görünümü"><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='defter')) }}"{% if request.args.get('gorunum') != 'tablo' %} class="active" aria-current="page"{% endif %}>Günlük defter</a><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='tablo')) }}"{% if request.args.get('gorunum') == 'tablo' %} class="active" aria-current="page"{% endif %}>Tablo</a></nav>
 {% if request.args.get('gorunum') == 'defter' %}
 {% set weekdays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] %}
 {% set month_names = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] %}

@@ -16,7 +16,7 @@
   </div>
 </header>
 
-<section class="daily-agenda" aria-labelledby="daily-title"><div class="section-heading"><div><span class="page-eyebrow">Günün odağı</span><h2 id="daily-title">Bugün yapılacaklar</h2></div><a class="text-link" href="{{ url_for('notifications.index') }}">Bildirim merkezi <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+<section class="daily-agenda" aria-labelledby="daily-title"><div class="section-heading"><div><span class="page-eyebrow">Günün odağı</span><h2 id="daily-title">Bugün yapılacaklar</h2></div></div>
 <div class="agenda-grid">
 <a class="agenda-card{% if pending_send_count %} is-warn{% endif %}" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-send" aria-hidden="true"></i><strong>{{ pending_send_count }}</strong><span>Gönderilmemiş özet</span><small>{{ months_tr[prev_period[1]] }} kapanışını aç →</small></a>
 <a class="agenda-card{% if overdue_count %} is-warn{% endif %}" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>{{ overdue_count }}</strong><span>60 günü aşan borç</span><small>Tahsilatı planla →</small></a>

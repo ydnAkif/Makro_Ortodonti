@@ -53,11 +53,6 @@ def test_v7_pages_accessible_at_both_widths_and_themes(authenticated_page, live_
 def test_v7_navigation_tabs_columns_and_recent_shortcut(authenticated_page, live_server_url):
     page = authenticated_page
     page.set_viewport_size({"width": 1440, "height": 1000})
-    page.get_by_role("button", name="Kenar çubuğunu daralt").click()
-    page.reload()
-    page.wait_for_function("document.fonts.status === 'loaded'")
-    assert page.locator("html").evaluate("e=>e.classList.contains('sidebar-is-collapsed')")
-    page.get_by_role("button", name="Kenar çubuğunu genişlet").click()
     page.locator('[data-nav-group="analysis"] > summary').click()
     page.reload()
     page.wait_for_function("document.fonts.status === 'loaded'")

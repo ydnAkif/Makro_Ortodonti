@@ -151,17 +151,17 @@ def test_notification_lifecycle_per_user_reads_and_resolution(app, client, monke
         refresh_notifications(date(2026, 10, 18))
         rows = list(db.session.scalars(db.select(Notification)))
         assert {n.kind for n in rows} == {"whatsapp", "backup", "rate", "overdue"}
-        assert len(rows) == 4 and unread_count(1) == 4
-        notification_id = next(n.id for n in rows if n.kind == "whatsapp")
+        assert len(rows) == 5 and unread_count(1) == 5
+        notification_id = next(n.id for n in rows if n.source_key.startswith("send:"))
     login(client, "admin", "admin-pass")
     assert client.get("/notifications/").status_code == 200
     client.post(f"/notifications/{notification_id}/read")
     with app.app_context():
-        assert unread_count(1) == 3 and unread_count(2) == 4
+        assert unread_count(1) == 4 and unread_count(2) == 5
     assert "gönderilemedi" not in client.get("/notifications/?durum=okunmadi").get_data(as_text=True)
     client.post(f"/notifications/{notification_id}/read", data={"unread": "1"})
     with app.app_context():
-        assert unread_count(1) == 4
+        assert unread_count(1) == 5
         db.session.add(
             MakbuzSendLog(
                 batch_id="kurgu2", party_id=1, doctor_name="Dr. Uyarı Kurgu", year=2026, month=1, success=True

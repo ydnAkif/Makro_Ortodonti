@@ -7,7 +7,7 @@ endblock %} {% block content %}
   </div>
 </header>
 {% from 'components/stats.html' import stat %}
-<div class="stat-strip">{{ stat('WhatsApp oturumu', 'Bağlı' if status.connected else 'Bağlı değil', icon='whatsapp', tone='positive' if status.connected else 'warn') }}{{ stat('Dönem hesabı', candidates|length, icon='file-text') }}{{ stat('Özeti eksik doktor', missing_makbuz_count, icon='exclamation-circle', tone='warn', href=url_for('makbuzlar.month_close', year=year, month=month)) }}{{ stat('Otomatik gönderim', 'Açık' if auto_send_on else 'Kapalı', icon='calendar-check', tone='accent') }}</div>
+<div class="stat-strip">{{ stat('WhatsApp oturumu', 'Bağlı' if status.connected else 'Bağlı değil', icon='whatsapp', tone='positive' if status.connected else 'warn') }}{{ stat('Dönem hesabı', candidates|length, icon='file-text') }}{{ stat('Özeti eksik doktor', missing_makbuz_count, icon='exclamation-circle', tone='warn', href=url_for('makbuzlar.month_close', year=year, month=month)) }}{{ stat('Otomatik gönderim', 'Açık' if auto_send_on else 'Kapalı', icon='calendar-check', tone='accent', extra_class='is-link', data_toggle_switch='wa-auto-send') }}</div>
 
 
 <div class="wa-workspace">

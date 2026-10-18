@@ -885,20 +885,38 @@ document.addEventListener('DOMContentLoaded', function () {
             try { localStorage.setItem(key, String(group.open)); } catch (_) {}
         });
     });
-    var collapse = document.querySelector('[data-sidebar-collapse]');
-    function applyCollapsed(value) {
-        document.documentElement.classList.toggle('sidebar-is-collapsed', value);
-        if (collapse) {
-            collapse.setAttribute('aria-expanded', String(!value));
-            collapse.setAttribute('aria-label', value ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt');
-        }
-    }
-    try { applyCollapsed(localStorage.getItem('makro-sidebar-collapsed') === 'true'); } catch (_) {}
-    if (collapse) collapse.addEventListener('click', function () {
-        var value = !document.documentElement.classList.contains('sidebar-is-collapsed');
-        applyCollapsed(value);
-        try { localStorage.setItem('makro-sidebar-collapsed', String(value)); } catch (_) {}
-    });
+
+});
+
+// WhatsApp: "Otomatik gönderim" kartına tıklayınca anahtarı çevir.
+document.addEventListener('click', function (event) {
+    var cell = event.target.closest('.stat-cell[data-toggle-switch]');
+    if (!cell) return;
+    var toggle = document.getElementById(cell.dataset.toggleSwitch);
+    if (toggle) { toggle.click(); }
+});
+
+// Bildirim sesi: okunmamış bildirim varsa yumuşak bir "ding" çal.
+document.addEventListener('DOMContentLoaded', function () {
+    var count = parseInt(document.body.dataset.notificationCount || '0', 10);
+    if (!count || !window.AudioContext) return;
+    try {
+        var ctx = new AudioContext();
+        var play = function (freq, delay) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0, ctx.currentTime + delay);
+            gain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + delay + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.4);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(ctx.currentTime + delay);
+            osc.stop(ctx.currentTime + delay + 0.45);
+        };
+        play(880, 0);
+        play(1320, 0.18);
+    } catch (_) {}
 });
 
 // Ortak tablolar: sütun tercihleri, erişilebilir satır seçimi ve toplu çubuk.

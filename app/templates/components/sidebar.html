@@ -29,7 +29,7 @@
         {% if current_user.role == 'admin' %}{{ nav('settings.index', 'Ayarlar', 'sliders', ep.startswith('settings.') or ep.startswith('privacy.')) }}{% endif %}
         </div></details>
     </nav>
-    <button class="sidebar-collapse" type="button" data-sidebar-collapse aria-label="Kenar çubuğunu daralt" aria-expanded="true"><i class="bi bi-layout-sidebar" aria-hidden="true"></i><span>Menüyü daralt</span></button>
+    <a class="nav-link sidebar-notifications-link" href="{{ url_for('notifications.index') }}" aria-label="Bildirim Merkezi"><i class="bi bi-bell" aria-hidden="true"></i><span>Bildirim Merkezi</span></a>
     <div class="sidebar-footer">
         <div class="dropup flex-grow-1 min-w-0">
             <a class="user-menu" href="#" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ current_user.full_name }} kullanıcı menüsü">
