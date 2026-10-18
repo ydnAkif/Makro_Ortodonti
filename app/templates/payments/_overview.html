@@ -1,16 +1,46 @@
 {% from "components/stats.html" import stat %}
 <div class="stat-strip" aria-label="Tahsilat özeti">
   {{ stat('Aylık özet toplamı', grand_billed|tl, note='Seçili dönem', icon='file-earmark-text', href=url_for('makbuzlar.list_makbuzlar')) }}
-  {{ stat('Tahsil edilen', grand_paid|tl, note='%' ~ ('%.0f'|format((grand_paid * 100 / grand_billed) if grand_billed else 0)) ~ ' tahsil oranı', icon='wallet2', tone='positive') }}
+  {{ stat('Tahsil edilen', grand_paid|tl, note='Özet ve açılış borcuna kaydedilen ödemeler', icon='wallet2', tone='positive') }}
   {{ stat('Açık bakiye', grand_outstanding|tl, note=pending_doctors|length ~ ' doktor bekliyor', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
 </div>
+
+        <div class="work-panel mb-3">
+            <div class="panel-body">
+                <form method="GET" action="{{ url_for(request.endpoint) }}" class="row g-3">
+                    <input type="hidden" name="tab" value="{{ active_tab }}">
+                    <div class="col-md-4">
+                        <label for="field-search" class="form-label">Doktor Ara</label>
+                        <input type="text" class="form-control" id="field-search" name="search" value="{{ search }}" placeholder="Ad, telefon veya vergi no">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="field-year" class="form-label">Yıl</label>
+                        <select id="field-year" name="year" class="form-select">
+                            <option value="">Tüm Yıllar</option>
+                            {% for y in years %}
+                            <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Ara</button>
+                    </div>
+                    {% if search or year %}
+                    <div class="col-md-2 d-flex align-items-end">
+                        <a href="{{ url_for(request.endpoint, tab=active_tab) }}" class="btn btn-outline-secondary w-100">Temizle</a>
+                    </div>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+
 
 <!-- Section Tabs -->
 <ul class="nav nav-tabs mb-4" id="paymentsTab" role="tablist">
     <li class="nav-item" role="presentation">
         <button class="nav-link {% if active_tab == 'pending' %}active{% endif %} fw-bold py-2 px-3" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-pane" type="button" role="tab" aria-selected="{{ 'true' if active_tab == 'pending' else 'false' }}">
-            <i class="bi bi-clock-history text-warning me-1"></i> Ödeme Bekleyen Dönemler
-            <span class="badge bg-warning text-dark ms-1">{{ pending_makbuzlar|length + previous_balance_rows|length }}</span>
+            <i class="bi bi-clock-history text-warning me-1"></i> Ödeme Bekleyen Doktorlar
+            <span class="badge bg-warning text-dark ms-1">{{ pending_doctors|length }}</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -30,6 +60,25 @@
 <div class="tab-content" id="paymentsTabContent">
     <!-- Pending Makbuzlar Tab Pane -->
     <div class="tab-pane fade {% if active_tab == 'pending' %}show active{% endif %}" id="pending-pane" role="tabpanel">
+        <section class="work-panel" aria-labelledby="pending-doctors-title">
+            <div class="work-panel__header"><div><h2 id="pending-doctors-title">Ödeme bekleyen doktorlar</h2><p>Doktor başına tek tahsilat. Dağılım tahsilat ekranında gösterilir; yıl filtresi tahsilat dağılımını sınırlamaz.</p></div></div>
+            <div class="pending-doctor-list">
+                {% for row in pending_doctors %}
+                <article class="pending-doctor" data-pending-doctor="{{ row.party.id }}">
+                    <div class="pending-doctor__heading"><a class="record-name" href="{{ url_for('parties.detail_party', party_id=row.party.id) }}">{{ row.party.display_name }}</a><strong class="num-cell">{{ row.outstanding|tl }}</strong></div>
+                    <div class="pending-doctor__actions">
+                        <details class="pending-periods"><summary>{{ row.open_periods|length }} açık dönem{% if row.previous_balance > 0 %} ve açılış borcu{% endif %}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                            <div class="open-period-list">{% for m in row.open_periods %}<a class="open-period-row" href="{{ url_for('makbuzlar.detail_makbuz', party_id=m.party_id, year=m.year, month=m.month) }}"><span>{{ '%02d'|format(m.month) }}/{{ m.year }}<small>{{ 'Gönderildi · ' ~ m.sent_at.strftime('%d.%m.%Y') if m.sent_at else 'Henüz gönderilmedi' }}</small></span><strong>{{ m.outstanding_amount|tl }}</strong></a>{% endfor %}{% if row.previous_balance > 0 %}<div class="open-period-row"><span>Açılış borcu</span><strong>{{ row.previous_balance|tl }}</strong></div>{% endif %}</div>
+                        </details>
+                        {% if has_permission(current_user, 'billing.edit') %}<a class="btn btn-sm btn-outline-success" href="{{ url_for('payments.collect', party_id=row.party.id) }}"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
+                    </div>
+                </article>
+                {% else %}<div class="empty-state-card"><i class="bi bi-check2-circle" aria-hidden="true"></i><h2 class="h5">Açık bakiye yok</h2><p>Bu filtrelerde ödeme bekleyen doktor bulunmuyor.</p></div>{% endfor %}
+            </div>
+        </section>
+        {% if pending_makbuzlar or previous_balance_rows %}
+        <details class="disclosure-panel mb-4" id="period-bulk-actions">
+            <summary><span><strong>Dönem bazında toplu işlemler</strong><small>Ödeme Bekleyen Dönemler · seçimle tahsilat ve özet silme</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="work-panel">
             <div class="work-panel__header">
                 <div><h2>Ödeme bekleyenler</h2><p>Ödemeyi aldığınızda kaydı tamamlayın.</p></div>
@@ -77,7 +126,7 @@
                                 </td>
                                 <td class="text-end">
                                     <a href="{{ url_for('payments.collect', party_id=m.party_id) }}" class="btn btn-sm btn-outline-success">
-                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Tahsilat al
+                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Doktor hesabından tahsilat
                                     </a>
                                 </td>
                             </tr>
@@ -93,7 +142,7 @@
                                 <td class="text-end fw-semibold">{{ (row.outstanding)|tl }}</td>
                                 <td class="text-end">
                                     <a href="{{ url_for('payments.collect', party_id=row.party.id) }}" class="btn btn-sm btn-outline-success">
-                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Tahsilat al
+                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Doktor hesabından tahsilat
                                     </a>
                                 </td>
                             </tr>
@@ -124,6 +173,8 @@
                 {% endif %}
             </div>
         </div>
+        </details>
+        {% endif %}
     </div>
 
     <!-- Paid Tab Pane -->
@@ -203,35 +254,6 @@
 
     <!-- Doctor Summary Tab Pane -->
     <div class="tab-pane fade {% if active_tab == 'summary' %}show active{% endif %}" id="history-pane" role="tabpanel">
-        <div class="work-panel mb-4">
-            <div class="panel-body">
-                <form method="GET" action="{{ url_for(request.endpoint) }}" class="row g-3">
-                    <input type="hidden" name="tab" value="summary">
-                    <div class="col-md-4">
-                        <label for="field-search" class="form-label">Doktor Ara</label>
-                        <input type="text" class="form-control" id="field-search" name="search" value="{{ search }}" placeholder="Doktor adı...">
-                    </div>
-                    <div class="col-md-3">
-                        <label for="field-year" class="form-label">Yıl</label>
-                        <select id="field-year" name="year" class="form-select">
-                            <option value="">Tüm Yıllar</option>
-                            {% for y in years %}
-                            <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-2 d-flex align-items-end">
-                        <button type="submit" class="btn btn-primary w-100">Ara</button>
-                    </div>
-                    {% if search or year %}
-                    <div class="col-md-2 d-flex align-items-end">
-                        <a href="{{ url_for(request.endpoint, tab='summary') }}" class="btn btn-outline-secondary w-100">Temizle</a>
-                    </div>
-                    {% endif %}
-                </form>
-            </div>
-        </div>
-
         <div class="work-panel">
             <div class="panel-body p-0">
                 <div class="table-responsive">
@@ -265,7 +287,7 @@
                                 <td class="text-center"><span class="badge bg-secondary">{{ r.makbuz_count }}</span></td>
                                 <td class="text-end">{{ (r.billed)|tl }}</td>
                                 <td class="text-end text-success">{{ (r.paid)|tl }}</td>
-                                <td class="text-end fw-bold {% if r.outstanding > 0 %}text-danger{% endif %}">{{ (r.outstanding)|tl }}</td>
+                                <td class="text-end fw-bold">{{ (r.outstanding)|tl }}</td>
                                 <td class="text-end">
                                     <a href="{{ url_for('payments.collect', party_id=r.party.id) }}" class="btn btn-sm btn-outline-success me-1">
                                         <i class="bi bi-cash-coin" aria-hidden="true"></i> Tahsilat al
@@ -308,6 +330,13 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('paymentsTab').addEventListener('shown.bs.tab', function (event) {
+        var tab = {'pending-tab': 'pending', 'paid-tab': 'paid', 'history-tab': 'summary'}[event.target.id];
+        document.querySelector('input[name="tab"]').value = tab;
+        var url = new URL(window.location.href);
+        url.searchParams.set('tab', tab);
+        window.history.replaceState(null, '', url);
+    });
     var form = document.getElementById('bulk-pending-form');
     if (!form) return;
     var all = document.getElementById('bulk-select-all');

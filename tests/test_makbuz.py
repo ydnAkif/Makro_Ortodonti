@@ -48,7 +48,7 @@ def test_list_makbuzlar_aggregates_per_doctor(client, app):
     # Doctors without work orders in the period are not listed
     empty = client.get("/makbuzlar/?year=2020&month=1")
     assert empty.status_code == 200
-    assert "Dr. Test Makbuz".encode() not in empty.data
+    assert "Dr. Test Makbuz" not in empty.get_data(as_text=True).rsplit("</header>", 1)[-1]
 
 
 def test_edit_work_order_route(client, app):
@@ -102,7 +102,7 @@ def test_work_orders_are_listed_newest_first_with_same_date_tiebreaker(client, a
 
     filtered_html = client.get(f"/parties/{party_id}?year=2026&month=6&search=son+kayit").get_data(as_text=True)
     assert "Aynı Gün Son Kayıt" in filtered_html
-    assert "Aynı Gün İlk Kayıt" not in filtered_html
+    assert "Aynı Gün İlk Kayıt" not in filtered_html.rsplit("</header>", 1)[-1]
 
 
 def test_generate_makbuz_computes_vat(client, app):

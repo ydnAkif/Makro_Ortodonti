@@ -256,6 +256,7 @@ th.text-end,
     *::before,
     *::after {
         animation-duration: 0.001ms !important;
+        animation-delay: 0ms !important;
         transition-duration: 0.001ms !important;
     }
 }
@@ -1154,13 +1155,8 @@ kbd {
     font-size: 0.74rem;
 }
 
-.balance-metric strong,
 .stat-strip .is-balance strong {
-    color: var(--neg);
-}
-
-.balance-metric {
-    background: linear-gradient(180deg, var(--neg-soft), transparent 140%);
+    color: var(--ink);
 }
 
 .stat-strip .is-positive strong {
@@ -4798,9 +4794,9 @@ html.is-theme-to-light::view-transition-new(root) {
 
 .stat-cell.is-positive strong { color: var(--pos); }
 .stat-cell.is-positive .stat-icon { background: var(--pos-soft); color: var(--pos); }
-.stat-cell.is-balance strong { color: var(--neg); }
-.stat-cell.is-balance .stat-icon { background: var(--neg-soft); color: var(--neg); }
-.stat-cell.is-balance { background: linear-gradient(180deg, color-mix(in srgb, var(--neg-soft) 70%, transparent), transparent 160%); }
+.stat-cell.is-balance strong { color: var(--ink); }
+.stat-cell.is-balance .stat-icon { background: var(--surface-sunken); color: var(--muted); }
+.stat-cell.is-balance { background: var(--surface); }
 .stat-cell.is-accent { background: linear-gradient(180deg, var(--accent-soft), transparent 140%); }
 .stat-cell.is-accent strong { color: var(--accent-ink); }
 .stat-cell.is-accent .stat-icon { background: var(--accent); color: #fff; }
@@ -5586,7 +5582,7 @@ tr.is-selected > td {
 .stat-strip > :nth-child(4n + 3) { --tone: var(--tint-3); }
 .stat-strip > :nth-child(4n + 4) { --tone: var(--tint-4); }
 .stat-strip > .is-positive { --tone: var(--pos); }
-.stat-strip > .is-balance { --tone: var(--neg); }
+.stat-strip > .is-balance { --tone: var(--muted); }
 .stat-strip > .is-accent { --tone: var(--accent); }
 .stat-strip > .is-warn { --tone: var(--warn); }
 
@@ -6016,7 +6012,7 @@ a.notification-dock-item:hover {
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .section-heading h2 { font-size: 1.12rem; font-weight: 720; letter-spacing: -.02em; margin: 0; }
 .daily-agenda { margin: 28px 0 32px; }
-.agenda-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.agenda-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .agenda-card { display: flex; flex-direction: column; position: relative; gap: 4px; padding: 18px 16px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; background: var(--surface); transition: border-color .16s var(--ease), transform .16s var(--ease); }
 .agenda-card > .bi { color: var(--accent); margin-bottom: 12px; font-size: 1.2rem; }
 .agenda-card > strong { font-size: 1.5rem; font-weight: 730; letter-spacing: -.04em; line-height: 1.2; }
@@ -6083,7 +6079,7 @@ a.agenda-card.is-warn:hover { border-top-color: var(--neg); }
     .agenda-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .agenda-card { padding: 14px; }
     .agenda-card > strong { font-size: 1.35rem; }
-    .agenda-card:last-child { grid-column: 1 / -1; }
+
     .data-table-toolbar { padding: 14px; flex-wrap: wrap; }
     .data-table-scroll { overflow: visible; max-height: none; }
     .data-table, .data-table tbody { display: block; }
@@ -6165,3 +6161,68 @@ main p a { text-decoration: underline; text-underline-offset: 3px; }
     .overview-orders tbody td:last-child { text-align: left !important; }
     .overview-orders tbody tr + tr { border-top: 1px solid var(--line); }
 }
+
+/* V7.5 günlük akış: mevcut hareketler, arama ve kısayollar korunur. */
+.account-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.agenda-clear { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); font-size: .84rem; }
+.agenda-clear > .bi { color: var(--pos); }
+.system-health { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 14px; padding: 12px 0; font-size: .75rem; color: var(--muted); }
+.system-health__item { display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink-2); text-decoration: none; }
+.system-health__item.is-warn { color: var(--neg); }
+.system-health form { margin: 0; }
+.system-health button { font: inherit; padding: 0; border: 0; background: transparent; }
+.insight-disclosure { margin-top: 20px; }
+.insight-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; color: var(--ink-2); padding: 12px 0; font-size: .84rem; font-weight: 650; list-style: none; }
+.insight-disclosure > summary::-webkit-details-marker { display: none; }
+.insight-disclosure > summary > span { display: flex; align-items: center; gap: 8px; }
+.insight-disclosure .insight-grid { margin-top: 0; }
+.import-menu { max-width: calc(100vw - 32px); }
+.import-menu .dropdown-item { white-space: normal; }
+.import-menu small { display: block; color: var(--muted); font-size: .72rem; margin-top: 3px; }
+.open-period-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: .84rem; }
+.open-period-row small { display: block; margin-top: 4px; color: var(--muted); font-size: .72rem; }
+a.open-period-row:hover { background: var(--surface-hover); }
+.open-period-row strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.account-send-status { padding: 14px 20px; margin: 0; font-size: .75rem; color: var(--muted); }
+.pending-doctor { padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.pending-doctor:last-child { border-bottom: 0; }
+.pending-doctor__heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.pending-doctor__heading > strong { white-space: nowrap; }
+.pending-doctor__actions { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.pending-doctor__actions > .btn { flex-shrink: 0; }
+.pending-periods { flex: 1; min-width: 0; }
+.pending-periods > summary { cursor: pointer; color: var(--muted); font-size: .78rem; padding: 8px 0; }
+.pending-periods > summary > i { margin-left: 8px; }
+.pending-periods .open-period-row { padding: 12px 0; }
+.notification-preview-row { position: relative; }
+.notification-preview-row .notification-dock-item { padding-right: 64px; }
+.notification-preview-row form { position: absolute; right: 12px; top: 14px; margin: 0; }
+.notification-read-toggle { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink-2); background: var(--surface); }
+.notification-read-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.notification-read-toggle:disabled { opacity: .6; }
+.notification-check-time, [data-notification-feedback]:not(.visually-hidden) { padding: 10px 16px; margin: 0; color: var(--muted); font-size: .7rem; }
+.document-identifier { margin-top: 6px; font-size: .73rem; }
+.document-identifier > summary { color: var(--muted); cursor: pointer; }
+.document-identifier > code { display: block; max-width: 18rem; overflow-wrap: anywhere; color: var(--ink-2); padding-top: 6px; }
+@media (max-width: 575.98px) {
+    .daily-agenda { margin: 20px 0; }
+    .agenda-grid { grid-template-columns: 1fr; }
+    .agenda-card { display: grid; grid-template-columns: 28px auto 1fr; align-items: center; gap: 4px 10px; padding: 12px; }
+    .agenda-card.is-warn { padding-top: 10px; }
+    .agenda-card > .bi { margin: 0; }
+    .agenda-card small { grid-column: 2 / -1; margin-top: 0; }
+    .system-health { gap: 10px; }
+    .system-health__item { flex-basis: 100%; }
+    .account-overview { grid-template-columns: 1fr; }
+    .pending-doctor { padding: 16px; }
+    .pending-doctor__heading { align-items: start; }
+    .pending-doctor__actions { flex-wrap: wrap; }
+    .pending-periods { flex-basis: 100%; }
+}
+
+.notification-row.is-unread .page-eyebrow,
+.notification-row.is-unread small { color: var(--ink-2); }
+
+#period-bulk-actions > summary > span { display: block; }
+#period-bulk-actions > summary small { display: block; margin-top: 4px; }
+.receivable-amount:not(.is-credit) { color: var(--ink); }

@@ -17,6 +17,7 @@
     <a href="{{ url_for('notifications.index', durum='okunmadi') }}" class="{% if request.args.get('durum') == 'okunmadi' %}active{% endif %}">Okunmamış</a>
     <a href="{{ url_for('notifications.index', tab='hareketler') }}" class="{% if tab == 'hareketler' %}active{% endif %}">Son Hareketler</a>
 </nav>
+{% if tab != 'hareketler' %}<p class="text-muted small">{% if notifications_checked_at %}Son başarılı denetim: <time datetime="{{ notifications_checked_at.isoformat() }}">{{ notifications_checked_at.strftime('%d.%m.%Y %H:%M') }}</time>{% else %}Uyarılar henüz denetlenmedi. Güncel durum için denetimi başlatın.{% endif %}</p>{% endif %}
 
 {% if tab == 'hareketler' %}
 <section class="work-panel" aria-label="Son hareketler listesi">

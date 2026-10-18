@@ -83,7 +83,7 @@ def test_new_form_lists_active_doctors_and_preselects(client, app):
     html = client.get("/parties/work-orders/new").get_data(as_text=True)
     assert 'id="party-search"' in html
     assert "Dr. Aktif Hekim" in html
-    assert "Dr. Pasif Hekim" not in html
+    assert "Dr. Pasif Hekim" not in html.rsplit("</header>", 1)[-1]
 
     html = client.get(f"/parties/work-orders/new?party_id={party_id}&work_date=2026-05-03").get_data(as_text=True)
     assert f'name="party_id" value="{party_id}"' in html

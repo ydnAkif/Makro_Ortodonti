@@ -90,7 +90,7 @@ def test_turkish_search_in_browser_filters(authenticated_page, live_server_url):
 
     # Sunucu tarafı: diş hekimi listesi araması
     page.goto(f"{live_server_url}/parties/?search=pinar")
-    assert page.get_by_text("Dr. Pınar Şahin").first.is_visible()
+    assert page.locator("#parties-results").get_by_text("Dr. Pınar Şahin").first.is_visible()
 
     # İstemci tarafı: WhatsApp toplu mesaj kişi filtresi
     page.goto(f"{live_server_url}/whatsapp/")
@@ -119,7 +119,7 @@ def test_parties_live_search_without_page_reload(authenticated_page, live_server
         "() => document.querySelectorAll('#parties-results tbody tr').length === 1",
         timeout=5000,
     )
-    assert page.get_by_text("Dr. Pınar Şahin").first.is_visible()
+    assert page.locator("#parties-results").get_by_text("Dr. Pınar Şahin").first.is_visible()
 
     # Sayfa yenilenmedi: işaret hâlâ duruyor ve odak kutuda kaldı
     assert page.evaluate("window.__notReloaded") is True

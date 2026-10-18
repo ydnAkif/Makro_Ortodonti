@@ -1,12 +1,31 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from urllib.parse import urlsplit
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.authz import permissions_required
 from app.extensions import db
 from app.models.models import Notification, NotificationRead
-from app.services.notification_service import refresh_notifications
+from app.services.notification_service import refresh_notifications, unread_count
 
 notifications_bp = Blueprint("notifications", __name__)
+
+
+def _return_url() -> str:
+    """Keep panel actions on the originating local page."""
+    target = request.referrer or ""
+    fallback = url_for("notifications.index")
+    try:
+        parts = urlsplit(target)
+    except ValueError:
+        return fallback
+    if parts.scheme and parts.scheme not in {"http", "https"}:
+        return fallback
+    if parts.netloc and parts.netloc != request.host:
+        return fallback
+    if not parts.path.startswith("/") or parts.path.startswith("//") or "\\" in parts.path:
+        return fallback
+    return parts.path + ("?" + parts.query if parts.query else "")
 
 
 @notifications_bp.route("/")
@@ -43,8 +62,7 @@ def index():
 def refresh():
     refresh_notifications()
     flash("Bildirimler güncellendi.", "success")
-    target = request.referrer or url_for("notifications.index")
-    return redirect(target)
+    return redirect(_return_url())
 
 
 @notifications_bp.post("/<int:notification_id>/read")
@@ -60,4 +78,8 @@ def mark_read(notification_id):
     elif not read:
         db.session.add(NotificationRead(notification_id=notification_id, user_id=current_user.id))
     db.session.commit()
-    return redirect(url_for("notifications.index"))
+    if request.accept_mimetypes.best == "application/json":
+        return jsonify(
+            id=notification_id, is_read=request.form.get("unread") != "1", count=unread_count(current_user.id)
+        )
+    return redirect(_return_url())

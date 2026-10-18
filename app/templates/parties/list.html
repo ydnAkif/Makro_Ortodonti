@@ -5,8 +5,17 @@
 <header class="page-head">
   <div><h1 class="page-title">Doktorlar</h1><p class="page-lede">Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="page-actions">
-    <a href="{{ url_for('party_imports.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
-    {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('party_imports.doctor_info_import') }}" class="btn btn-outline-secondary btn-sm">Bilgileri toplu güncelle</a><a href="{{ url_for('party_imports.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Aktarım</button>
+      <ul class="dropdown-menu dropdown-menu-end import-menu">
+        <li><a href="{{ url_for('party_imports.import_parties') }}" class="dropdown-item">İçe aktar<small>Excel dosyasından doktor ekle</small></a></li>
+        {% if has_permission(current_user, 'settings.manage') %}
+        <li><a href="{{ url_for('party_imports.doctor_info_import') }}" class="dropdown-item">Bilgileri toplu güncelle<small>Mevcut doktorların fatura ve iletişim bilgileri</small></a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a href="{{ url_for('party_imports.migration_import') }}" class="dropdown-item">Geçiş aktarımı<small>İlk kurulum: eski iş emirleri ve açılış borçları</small></a></li>
+        {% endif %}
+      </ul>
+    </div>
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
     {% include 'components/header_actions.html' %}
   </div>

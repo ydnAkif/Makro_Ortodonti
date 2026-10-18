@@ -1,4 +1,4 @@
-# Makro Ortodonti · V7.3
+# Makro Ortodonti · V7.5
 
 Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat takibi. Flask, SQLAlchemy ve SQLite kullanır. Tutarlar TL olarak saklanır; işlem kataloğu EUR, USD ve TL fiyatlarını destekler.
 
@@ -15,6 +15,8 @@ V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında apa
 **V7 / V7.1 / V7.2:** iki seviyeli menü, tek merkezli "Tahsilat al" akışı, sayfa başlıklarında hızlı arama (⌘K), çift sekmeli bildirim merkezi ("Uyarılar" ve denetim kayıtlarından beslenen "Son Hareketler" sekmesi), saf beyaz ve nötr serin gri tablo tasarımı, doktor çalışma alanı, ortak tablolar, doktor bilgisi aktarımı ve sağlayıcısız e-Fatura hazırlığı. Windows kurulumu için [WINDOWS.md](docs/WINDOWS.md), doğrulama için [V7_QA.md](docs/V7_QA.md).
 
 **V7.3:** Özel fiyatı koruyan form, kalem/kur anlık görüntüleri, kalıcı fiş sayacı ve iptal geçmişi, dönem KDV tutarlılığı, yeniden denenebilir gönderim, hazırlık güncelliği ve SQL sayfalaması. **Güncelleme ve migration:** [V7_3.md](docs/V7_3.md).
+
+**V7.5:** Mevcut animasyonlar, çift sekmeli bildirim merkezi, hızlı arama ve klavye kısayolları korunur. Son hareketler ham JSON/teknik satırlar yerine okunabilir iş olayları gösterir; panelden okundu durumu değişir ve son denetim zamanı görünür. Genel bakış, doktor hesabı ve doktor bazlı tahsilat sadeleştirilir. [Sürüm ve kabul notları](docs/V7_5.md).
 
 ## Kullanım
 

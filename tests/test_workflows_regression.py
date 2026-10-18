@@ -285,7 +285,7 @@ def test_paginated_work_orders_keep_total_and_navigation(client, app, account):
     assert "Sonraki" in first
     second = client.get("/parties/work-orders?view=month&year=2026&month=6&page=2").get_data(as_text=True)
     assert "Sayfa Hasta 00" in second
-    assert "Sayfa Hasta 50" not in second
+    assert "Sayfa Hasta 50" not in second.rsplit("</header>", 1)[-1]
     assert "₺6.200,00" in second
     assert "Önceki" in second
 

@@ -1,3 +1,5 @@
+**7.5 kullanıcı kararı:** Animasyonlar, çift sekmeli bildirim merkezi, arama ekranı ve klavye kısayolları korunur. Bu belgede hareket/kutlamaları azaltma önerisi kabul edilmedi. Uygulanan kapsam ve güncel kabul durumu [V7_5.md](V7_5.md) içindedir; aşağıdaki metin tarihsel inceleme kaydıdır.
+
 **7.3 durum notu:** Bu belge incelemenin tarihsel kaydıdır. Doğrulanmış hatalar 7.3 düzeltme sürümünde ele alındı; güncel davranış, testler ve migration için [V7_3.md](V7_3.md) dosyasına bakın. Geniş tasarım/işlev önerileri 7.5 değerlendirmesinde kalır. Aşağıdaki sonuçlar inceleme anını anlatır.
 
 **Makro Ortodonti — mevcut sürüm incelemesi ve v7.5 önerisi**

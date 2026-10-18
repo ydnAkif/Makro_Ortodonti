@@ -3,7 +3,7 @@
 from datetime import date, datetime, timedelta
 
 from app.extensions import db
-from app.models.models import MakbuzSendLog, Notification, NotificationRead
+from app.models.models import MakbuzSendLog, Notification, NotificationRead, Settings
 from app.services.backup_service import latest_backup_time
 from app.services.cashflow_service import build_cashflow
 from app.services.exchange_service import get_rate_health
@@ -89,10 +89,26 @@ def refresh_notifications(today: date | None = None) -> None:
                     db.session.delete(read)
             row.is_active = True
             row.title = title
+            row.target_url = target
     for key, row in existing.items():
         if key not in signals:
             row.is_active = False
+    checked = db.session.scalar(db.select(Settings).where(Settings.key == "notifications_last_checked_at"))
+    if checked is None:
+        checked = Settings(key="notifications_last_checked_at")
+        db.session.add(checked)
+    checked.value = datetime.now().isoformat(timespec="seconds")
     db.session.commit()
+
+
+def last_checked_at() -> datetime | None:
+    """Only a completed check may claim that the operational alerts are current."""
+    from app.services.settings_service import get_setting
+
+    try:
+        return datetime.fromisoformat(get_setting("notifications_last_checked_at"))
+    except ValueError:
+        return None
 
 
 def notification_overview(user_id: int, preview_limit: int = 6) -> tuple[int, list[dict]]:

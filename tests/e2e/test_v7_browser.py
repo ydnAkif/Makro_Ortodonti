@@ -40,6 +40,8 @@ def test_v7_pages_accessible_at_both_widths_and_themes(authenticated_page, live_
         "/parties/add",
         "/treatments/add",
         "/notifications/",
+        "/payments/",
+        "/payments/?tab=paid",
         "/einvoices/",
         "/parties/bilgi-aktarimi",
     ):

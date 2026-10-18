@@ -602,6 +602,11 @@ def detail_party(party_id):
         party=party,
         portal_user=portal_user,
         account_outstanding=account_outstanding,
+        open_summaries=sorted(
+            (m for m in account_summaries if m.affects_balance and m.outstanding_amount > 0),
+            key=lambda m: (m.year, m.month),
+        ),
+        last_sent_summary=max((m for m in account_summaries if m.sent_at), key=lambda m: m.sent_at, default=None),
         period_collected=period_collected,
         period_grand_total=period_grand_total,
         collection_url=collection_url,

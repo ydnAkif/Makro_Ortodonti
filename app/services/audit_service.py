@@ -11,7 +11,7 @@ from flask_login import current_user
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
 
-from app.models.models import AuditLog
+from app.models.models import AuditLog, Party
 
 
 REDACTED_FIELDS = {"password_hash", "api_token_hash", "smtp_password", "luca_password", "qr_code", "session_data"}
@@ -60,22 +60,37 @@ def create_audit_rows(session: Session, _flush_context, _instances) -> None:
             if "key" not in changes:
                 changes["key"] = {"old": [obj.key], "new": [obj.key]}
 
+        # Keep the business description even when the source is later deleted.
+        context = {}
+        for key in ("party_id", "patient_name", "apparatus_type", "year", "month", "receipt_no", "name", "username"):
+            value = getattr(obj, key, None)
+            if value is not None:
+                context[key] = _json_value(value)
+        party_id = context.get("party_id")
+        if party_id and obj.__class__.__name__ in {"WorkOrder", "Makbuz", "Receipt", "PartyPayment"}:
+            party = session.get(Party, party_id)
+            if party:
+                context["party_name"] = party.display_name
+        if context:
+            changes["_context"] = {"old": [], "new": [context]}
+
         identity = state.identity
-        rows.append(
-            AuditLog(
-                actor_user_id=int(current_user.id) if has_request_context() and current_user.is_authenticated else None,
-                actor_username=current_user.username
-                if has_request_context() and current_user.is_authenticated
-                else "system",
-                action=action,
-                entity_type=obj.__class__.__name__,
-                entity_id=str(identity[0]) if identity else None,
-                request_id=getattr(g, "request_id", None) if has_request_context() else None,
-                ip_address=request.remote_addr if has_request_context() else None,
-                endpoint=request.endpoint if has_request_context() else None,
-                changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
-            )
+        row = AuditLog(
+            actor_user_id=int(current_user.id) if has_request_context() and current_user.is_authenticated else None,
+            actor_username=current_user.username
+            if has_request_context() and current_user.is_authenticated
+            else "system",
+            action=action,
+            entity_type=obj.__class__.__name__,
+            entity_id=str(identity[0]) if identity else None,
+            request_id=getattr(g, "request_id", None) if has_request_context() else None,
+            ip_address=request.remote_addr if has_request_context() else None,
+            endpoint=request.endpoint if has_request_context() else None,
+            changes_json=json.dumps(changes, ensure_ascii=False, sort_keys=True),
         )
+        rows.append(row)
+        if action == "create" and not identity:
+            session.info.setdefault("audit_pending_identities", []).append((row, obj))
 
     if rows:
         session.info["audit_in_progress"] = True
@@ -83,6 +98,19 @@ def create_audit_rows(session: Session, _flush_context, _instances) -> None:
             session.add_all(rows)
         finally:
             session.info.pop("audit_in_progress", None)
+
+
+@event.listens_for(Session, "after_flush_postexec")
+def fill_audit_identities(session: Session, _flush_context) -> None:
+    for row, obj in session.info.pop("audit_pending_identities", []):
+        identity = inspect(obj).identity
+        if identity:
+            row.entity_id = str(identity[0])
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def clear_audit_identities(session: Session, _previous_transaction) -> None:
+    session.info.pop("audit_pending_identities", None)
 
 
 ENTITY_LABELS = {
@@ -135,11 +163,36 @@ def _format_currency_try(val: Any) -> str:
 
 
 def _changed_value(changes: dict, key: str):
-    value = changes.get(key, {}).get("new")
+    field = changes.get(key)
+    if not isinstance(field, dict):
+        return None
+    value = field.get("new")
     return value[0] if isinstance(value, list) and value else (value if not isinstance(value, list) else None)
 
 
-def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) -> dict[str, Any]:
+def _item_description(raw: Any) -> str | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    raw = raw.strip()
+    if raw.startswith(("[", "{")):
+        try:
+            items = json.loads(raw)
+        except ValueError:
+            return "İşlem bilgisi okunamadı"
+        if not isinstance(items, list):
+            return "İşlem bilgisi okunamadı"
+        names = [
+            item["name"].strip()
+            for item in items
+            if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip()
+        ]
+        return ", ".join(names[:2]) + (f" +{len(names) - 2} işlem" if len(names) > 2 else "") if names else None
+    return raw[:160] + ("…" if len(raw) > 160 else "")
+
+
+def format_audit_log(
+    log: AuditLog, settings_map: dict[int, str] | None = None, context: dict[str, Any] | None = None
+) -> dict[str, Any]:
     changes: dict[str, dict[str, list[Any]]] = {}
     if log.changes_json:
         try:
@@ -148,6 +201,22 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
                 changes = {key: value for key, value in parsed.items() if isinstance(value, dict)}
         except Exception:
             changes = {}
+
+    context = dict(context or {})
+    saved_context = _changed_value(changes, "_context")
+    if isinstance(saved_context, dict):
+        context.update(saved_context)
+
+    def value(key):
+        changed = _changed_value(changes, key)
+        if changed is not None:
+            return changed
+        previous = changes.get(key, {}).get("old")
+        return context.get(key) or (previous[0] if isinstance(previous, list) and previous else None)
+
+    def describe(title, *details):
+        text = " · ".join(str(part) for part in details if part)
+        return f"{title}: {text}" if text else title
 
     entity_type = log.entity_type or ""
     action = log.action or ""
@@ -192,73 +261,66 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
     elif entity_type in ("PartyPayment", "MakbuzPayment", "Receipt"):
         entity_label = "Tahsilat"
         icon = "bi-wallet2"
-        target_url = "/payments/"
+        target_url = (
+            f"/payments/receipts/{log.entity_id}"
+            if entity_type == "Receipt" and log.entity_id and action != "delete"
+            else "/payments/"
+        )
         if action == "delete":
-            title = f"Tahsilat silindi (#{log.entity_id})" if log.entity_id else "Tahsilat silindi"
+            title = describe("Tahsilat silindi", value("receipt_no"), value("party_name"))
         elif action == "update":
-            title = f"Tahsilat güncellendi (#{log.entity_id})" if log.entity_id else "Tahsilat güncellendi"
+            label = "Tahsilat iptal edildi" if _changed_value(changes, "voided_at") else "Tahsilat güncellendi"
+            title = describe(label, value("receipt_no"), value("party_name"))
         else:
-            amount_val = _changed_value(changes, "amount")
-            if amount_val is not None:
-                title = f"Tahsilat alındı: {_format_currency_try(amount_val)} ₺"
-            else:
-                title = f"Tahsilat alındı (#{log.entity_id})" if log.entity_id else "Tahsilat kaydedildi"
+            amount_val = value("amount")
+            title = describe(
+                "Tahsilat alındı",
+                value("party_name"),
+                f"{_format_currency_try(amount_val)} ₺" if amount_val is not None else value("receipt_no"),
+            )
 
     elif entity_type == "WorkOrder":
         entity_label = "İş Emri"
         icon = "bi-clipboard2-check"
         target_url = "/parties/work-orders"
-        app_type = _changed_value(changes, "apparatus_type")
-        if action == "delete":
-            title = f"İş emri silindi (#{log.entity_id})" if log.entity_id else "İş emri silindi"
-        elif action == "update":
-            title = f"İş emri güncellendi (#{log.entity_id})" if log.entity_id else "İş emri güncellendi"
-        else:
-            if app_type and log.entity_id:
-                title = f"Yeni iş emri: {app_type} (#{log.entity_id})"
-            elif app_type:
-                title = f"Yeni iş emri: {app_type}"
-            elif log.entity_id:
-                title = f"Yeni iş emri (#{log.entity_id})"
-            else:
-                title = "Yeni iş emri oluşturuldu"
+        if value("party_id") and log.entity_id and action != "delete":
+            target_url = f"/parties/{value('party_id')}/work-orders/{log.entity_id}/edit"
+        label = {"delete": "İş emri silindi", "update": "İş emri güncellendi"}.get(action, "Yeni iş emri")
+        title = describe(label, value("party_name"), value("patient_name"), _item_description(value("apparatus_type")))
 
     elif entity_type == "Party":
         entity_label = "Doktor"
         icon = "bi-person-vcard"
         target_url = f"/parties/{log.entity_id}" if log.entity_id and action != "delete" else "/parties/"
         if action == "delete":
-            title = f"Doktor kaydı silindi (#{log.entity_id})" if log.entity_id else "Doktor kaydı silindi"
+            label = "Doktor kaydı silindi"
         elif action == "update":
-            if "is_active" in changes and changes["is_active"].get("new"):
-                is_act = changes["is_active"]["new"][0]
-                title = "Doktor aktifleştirildi" if str(is_act).lower() in ("true", "1") else "Doktor pasife alındı"
-            else:
-                title = (
-                    f"Doktor bilgileri güncellendi (#{log.entity_id})"
-                    if log.entity_id
-                    else "Doktor bilgileri güncellendi"
-                )
+            active = _changed_value(changes, "is_active")
+            label = (
+                ("Doktor aktifleştirildi" if str(active).lower() in ("true", "1") else "Doktor pasife alındı")
+                if active is not None
+                else "Doktor bilgileri güncellendi"
+            )
         else:
-            title = f"Yeni doktor eklendi (#{log.entity_id})" if log.entity_id else "Yeni doktor eklendi"
+            label = "Yeni doktor eklendi"
+        title = describe(label, value("name"))
 
     elif entity_type == "Makbuz":
         entity_label = "Hesap Özeti"
         icon = "bi-file-text"
-        pid = _changed_value(changes, "party_id")
+        pid, year, month = value("party_id"), value("year"), value("month")
         target_url = f"/makbuzlar/{pid}" if pid and action != "delete" else "/makbuzlar/"
-        if action == "delete":
-            title = f"Hesap özeti silindi (#{log.entity_id})" if log.entity_id else "Hesap özeti silindi"
-        elif action == "update":
-            title = f"Hesap özeti güncellendi (#{log.entity_id})" if log.entity_id else "Hesap özeti güncellendi"
-        else:
-            title = f"Hesap özeti oluşturuldu (#{log.entity_id})" if log.entity_id else "Hesap özeti oluşturuldu"
+        if pid and year and month and action != "delete":
+            target_url += f"?year={int(year)}&month={int(month)}"
+        label = "Hesap özeti " + ACTION_LABELS.get(action, "güncellendi")
+        period = f"{int(month):02d}/{int(year)}" if year and month else None
+        title = describe(label, value("party_name"), period)
 
     elif entity_type == "User":
         entity_label = "Kullanıcı"
         icon = "bi-person"
         target_url = "/settings/#users"
-        uname = _changed_value(changes, "username")
+        uname = value("username")
         if action == "delete":
             title = (
                 f"Kullanıcı silindi: {uname}"
@@ -282,7 +344,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         entity_label = "Katalog"
         icon = "bi-journal-text"
         target_url = "/treatments/"
-        tname = _changed_value(changes, "name")
+        tname = value("name")
         if action == "delete":
             title = f"İşlem silindi: {tname}" if tname else "İşlem silindi"
         elif action == "update":
@@ -308,7 +370,7 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
         icon = "bi-receipt"
         target_url = "/einvoices/"
         inv_no = _changed_value(changes, "invoice_no")
-        title = f"E-Fatura hazırlandı: {inv_no}" if inv_no else "E-Fatura hazırlandı"
+        title = f"e-Fatura hazırlığı oluşturuldu: {inv_no}" if inv_no else "e-Fatura hazırlığı güncellendi"
 
     else:
         action_tr = ACTION_LABELS.get(action, action)
@@ -332,34 +394,96 @@ def format_audit_log(log: AuditLog, settings_map: dict[int, str] | None = None) 
 
 
 def get_recent_audit_logs(limit: int = 10) -> list[dict[str, Any]]:
-    """Son eylemleri (AuditLog) kullanıcı dostu başlık ve detaylarla çeker."""
+    """Business activity feed; the complete technical trail stays in privacy/audit."""
     try:
         from app.extensions import db
-        from app.models.models import Settings
+        from app.models.models import Makbuz, Receipt, Settings, WorkOrder
 
         rows = list(
             db.session.scalars(
-                db.select(AuditLog).order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).limit(limit)
+                db.select(AuditLog)
+                .where(AuditLog.entity_type.in_(ENTITY_LABELS))
+                .order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc())
+                .limit(max(100, limit * 10))
             )
         )
         if not rows:
             return []
 
-        setting_ids = [
-            int(r.entity_id) for r in rows if r.entity_type == "Settings" and r.entity_id and str(r.entity_id).isdigit()
-        ]
-        settings_map: dict[int, str] = {}
-        if setting_ids:
-            try:
-                settings_rows = db.session.scalars(db.select(Settings).where(Settings.id.in_(setting_ids)))
-                settings_map = {s.id: s.key for s in settings_rows}
-            except Exception:
-                settings_map = {}
+        setting_ids = {
+            int(r.entity_id) for r in rows if r.entity_type == "Settings" and r.entity_id and r.entity_id.isdigit()
+        }
+        settings_map = dict(
+            db.session.execute(db.select(Settings.id, Settings.key).where(Settings.id.in_(setting_ids))).all()
+        )
+        contexts: dict[tuple[str, str], dict] = {}
+        party_ids = set()
+        for model in (WorkOrder, Makbuz, Receipt, Party):
+            ids = {
+                int(r.entity_id)
+                for r in rows
+                if r.entity_type == model.__name__ and r.entity_id and r.entity_id.isdigit() and r.action != "delete"
+            }
+            if not ids:
+                continue
+            fields = [
+                key
+                for key in ("party_id", "patient_name", "apparatus_type", "year", "month", "receipt_no", "name")
+                if hasattr(model, key)
+            ]
+            query = db.select(model.id, *(getattr(model, key) for key in fields)).where(model.id.in_(ids))
+            for source in db.session.execute(query).mappings():
+                context = {key: source[key] for key in fields}
+                contexts[(model.__name__, str(source["id"]))] = context
+                if context.get("party_id"):
+                    party_ids.add(context["party_id"])
+        parties = dict(db.session.execute(db.select(Party.id, Party.name).where(Party.id.in_(party_ids))).all())
+        for context in contexts.values():
+            if context.get("party_id") in parties:
+                context["party_name"] = parties[context["party_id"]]
 
+        request_entities: dict[str, set[str]] = {}
+        for row in rows:
+            if row.request_id:
+                request_entities.setdefault(row.request_id, set()).add(row.entity_type)
+        created = {
+            (r.request_id, r.entity_type, r.entity_id)
+            for r in rows
+            if r.request_id and r.entity_id and r.action == "create"
+        }
+        shown = set()
         formatted = []
         for row in rows:
             try:
-                formatted.append(format_audit_log(row, settings_map=settings_map))
+                identity = (row.request_id, row.entity_type, row.entity_id)
+                if row.request_id and row.entity_id:
+                    if identity in shown or (row.action == "update" and identity in created):
+                        continue
+                entities = request_entities.get(row.request_id, set())
+                # One collection has one receipt and several allocations. An order
+                # edit also recalculates a summary. Show the user's primary action.
+                if row.entity_type in {"PartyPayment", "MakbuzPayment", "Makbuz"} and "Receipt" in entities:
+                    continue
+                if row.entity_type == "Makbuz" and "WorkOrder" in entities:
+                    continue
+                if row.entity_type == "Settings":
+                    changes = json.loads(row.changes_json or "{}")
+                    if not isinstance(changes, dict):
+                        continue
+                    key = _changed_value(changes, "key")
+                    if not key and row.entity_id and row.entity_id.isdigit():
+                        key = settings_map.get(int(row.entity_id))
+                    if key not in SETTING_LABELS:
+                        continue
+                formatted.append(
+                    format_audit_log(
+                        row, settings_map=settings_map, context=contexts.get((row.entity_type, row.entity_id))
+                    )
+                )
+                if row.request_id and row.entity_id:
+                    shown.add(identity)
+                if len(formatted) >= limit:
+                    break
             except (TypeError, ValueError, KeyError, IndexError):
                 logging.getLogger(__name__).exception("Denetim kaydı biçimlendirilemedi: %s", row.id)
         return formatted

@@ -125,6 +125,7 @@ class TestTurkishOrdering:
                 db.session.add(Party(party_type=PartyType.DENTIST, name=n))
             db.session.commit()
         html = client.get("/parties/").get_data(as_text=True)
+        html = html.split('id="parties-results"', 1)[-1]
         # True Turkish order: Ahmet < Canan < Çağla < Zümrüt
         assert html.index("Ahmet") < html.index("Canan") < html.index("Çağla") < html.index("Zümrüt")
 
@@ -159,7 +160,7 @@ class TestPartySearch:
         login(client, "admin", "admin-pass")
         _seed_dentist(app, "Şahin İşcan")
         response = client.get("/parties/?search=olmayanisim")
-        assert "Şahin İşcan".encode() not in response.data
+        assert "Şahin İşcan" not in response.get_data(as_text=True).split('id="parties-results"', 1)[-1]
 
     def test_partial_returns_only_results_fragment(self, client, app):
         """Canlı arama sadece sonuç tablosunu ister: tam sayfa (layout, arama
@@ -206,7 +207,7 @@ class TestPartySearch:
 
         # Default first page must NOT contain the Ö name (it paginates later)
         first_page = client.get("/parties/").get_data(as_text=True)
-        assert "Ömer Özkan" not in first_page
+        assert "Ömer Özkan" not in first_page.split('id="parties-results"', 1)[-1]
         # Server-side search finds it regardless of page
         found = client.get("/parties/?search=omer").get_data(as_text=True)
         assert "Ömer Özkan" in found

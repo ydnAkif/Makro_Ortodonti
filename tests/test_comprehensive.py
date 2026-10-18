@@ -791,7 +791,8 @@ def test_party_work_order_totals_on_detail(client, app):
     html = response.get_data(as_text=True)
     assert "600,00" in html
     # Zaman çizelgesi bütün son hareketleri gösterir; ay filtresi iş emri listesine uygulanır.
-    assert "Önceki Ay Detay Hastası" not in html.split('id="timeline-title"')[0]
+    orders = client.get(f"/parties/{party_id}?sekme=isler").get_data(as_text=True).rsplit("</header>", 1)[-1]
+    assert "Önceki Ay Detay Hastası" not in orders
 
     previous_response = client.get(
         f"/parties/{party_id}?year={previous_month_date.year}&month={previous_month_date.month}"
@@ -845,7 +846,7 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
 
     day_html = client.get("/parties/work-orders").get_data(as_text=True)
     assert "Bugünkü Hasta" in day_html
-    assert "Önceki Ay Hastası" not in day_html
+    assert "Önceki Ay Hastası" not in day_html.rsplit("</header>", 1)[-1]
     assert "Günlük Test Apareyi" in day_html
     assert "İkinci Test Apareyi" in day_html
     assert "Test Ekstra İşlemi" in day_html
@@ -883,8 +884,8 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
         f"/parties/work-orders?view=month&year={previous_month_date.year}&month={previous_month_date.month}"
     ).get_data(as_text=True)
     assert "Önceki Ay Hastası" in month_html
-    assert "Bugünkü Hasta" not in month_html
-    previous_row = month_html.split("Önceki Ay Hastası", 1)[1].split("</tr>", 1)[0]
+    assert "Bugünkü Hasta" not in month_html.rsplit("</header>", 1)[-1]
+    previous_row = month_html.rsplit("</header>", 1)[-1].split("Önceki Ay Hastası", 1)[1].split("</tr>", 1)[0]
     # Ekstrası olmayan iş emrinde boş "Ekstra -" satırı ya da "None" görünmez.
     assert "table-item-line" in previous_row
     assert ">-<" not in previous_row

@@ -874,6 +874,64 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+// Bildirim panelinde okundu durumu; masaüstü ve mobil ziller birlikte güncellenir.
+document.addEventListener('submit', async function (event) {
+    var form = event.target.closest('[data-notification-read]');
+    if (!form) return;
+    event.preventDefault();
+    var button = form.querySelector('button');
+    if (button.disabled) return;
+    button.disabled = true;
+    var feedback = form.closest('[data-notification-dock]').querySelector('[data-notification-feedback]');
+    try {
+        var response = await fetch(form.action, {
+            method: 'POST', body: new FormData(form), headers: {Accept: 'application/json'}
+        });
+        if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) {
+            throw new Error('Bildirim güncellenemedi');
+        }
+        var result = await response.json();
+        document.querySelectorAll('[data-notification-id="' + result.id + '"]').forEach(function (row) {
+            var item = row.querySelector('.notification-dock-item');
+            var readButton = row.querySelector('.notification-read-toggle');
+            var label = (result.is_read ? 'Okunmadı' : 'Okundu') + ' işaretle';
+            item.classList.toggle('is-unread', !result.is_read);
+            row.querySelector('[name="unread"]').value = result.is_read ? '1' : '0';
+            readButton.title = label;
+            readButton.setAttribute('aria-label', label + ': ' + row.querySelector('.notification-dock-text').textContent);
+            readButton.querySelector('i').className = 'bi ' + (result.is_read ? 'bi-envelope-open' : 'bi-check2');
+        });
+        document.body.dataset.notificationCount = String(result.count);
+        document.querySelectorAll('[data-notification-dock]').forEach(function (dock) {
+            var toggle = dock.querySelector('.notification-dock-toggle');
+            toggle.classList.toggle('has-unread', result.count > 0);
+            toggle.setAttribute('aria-label', 'Bildirimler, ' + (result.count ? result.count + ' okunmamış' : 'yeni bildirim yok'));
+            ['notification-dock-badge', 'notification-tab-badge'].forEach(function (className) {
+                var badge = dock.querySelector('.' + className);
+                if (!badge && result.count) {
+                    badge = document.createElement('span');
+                    badge.className = className;
+                    if (className === 'notification-dock-badge') badge.setAttribute('aria-hidden', 'true');
+                    (className === 'notification-dock-badge' ? toggle : dock.querySelector('.notification-tab-btn')).appendChild(badge);
+                }
+                if (badge) { badge.textContent = result.count; badge.hidden = !result.count; }
+            });
+        });
+        feedback.classList.add('visually-hidden');
+        feedback.textContent = result.is_read ? 'Bildirim okundu işaretlendi.' : 'Bildirim okunmadı işaretlendi.';
+    } catch (_) {
+        feedback.classList.remove('visually-hidden');
+        feedback.textContent = 'Bildirim güncellenemedi. Yeniden deneyin.';
+    } finally { button.disabled = false; }
+});
+
+// Mobilde ikincil grafikler açılabilir; masaüstü görünümü açık kalır.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-mobile-collapse]').forEach(function (panel) {
+        panel.open = !window.matchMedia('(max-width: 575.98px)').matches;
+    });
+});
+
 // v7 gezinme tercihleri; daraltma yalnız masaüstü kabuğunu etkiler.
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-nav-group]').forEach(function (group) {

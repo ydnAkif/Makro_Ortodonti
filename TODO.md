@@ -1,4 +1,4 @@
-# Yapılacaklar · V7.2
+# Yapılacaklar · V7.5
 
 Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 
@@ -72,6 +72,16 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] Kalıcı yeniden denenebilir gönderim kilidi ve hazırlık güncelliği.
 - [x] Sunucu doğrulaması, sağlam denetim, SQL sayfalaması ve ekran hataları.
 - [x] Migration ve regresyonlar; [V7_3.md](docs/V7_3.md).
+
+## V7.5 · Günlük kullanım ve anlaşılır hareket geçmişi
+
+- [x] Animasyonlar, bildirim merkezi, arama ekranı ve klavye kısayolları kullanıcı tercihiyle korundu.
+- [x] Son hareketlerde katalog JSON'u yerine işlem adları; doktor/hasta/dönem bağlamı, doğru detay bağlantıları ve yeni kayıt kimlikleri.
+- [x] Teknik kayıtlar günlük hareket listesinden ayrıldı; tahsilat parçaları ve iş emrinin otomatik özet güncellemeleri aynı istek içinde tek olayla temsil edilir. Tam denetim geçmişi korunur.
+- [x] Bildirim panelinden okundu/okunmadı işlemi, iki zilin birlikte güncellenmesi ve son başarılı denetim zamanı.
+- [x] Mobilde kısa gündem, kompakt bağlantı/yedek durumu, açılabilir grafikler; ana iki eylem ilk ekranda.
+- [x] Doktor bazlı tahsilat ve açılabilir dönem dökümü; dönem bazlı toplu işlemler korunur. Filtreler tüm sekmelerde kullanılabilir.
+- [x] Doktor özetinde açık dönemler ve son gönderim; aktarım menüsü ve ETTN ayrıntısı. [V7_5.md](docs/V7_5.md).
 
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 

@@ -452,7 +452,7 @@ def test_missing_fields_badge_and_filter(app, client):
     login(client, "admin", "admin-pass")
     filtered = client.get("/parties/?eksik=1").get_data(as_text=True)
     assert "Dr. Faturalı Kurgu" in filtered and "Dr. Telefonsuz Eksik" in filtered
-    assert "Dr. Eksiksiz Kurgu" not in filtered
+    assert "Dr. Eksiksiz Kurgu" not in filtered.split('id="parties-results"', 1)[-1]
     assert "Eksik bilgi: e-posta, TCKN/VKN, vergi dairesi" in client.get(f"/parties/{kdv}").get_data(as_text=True)
 
 

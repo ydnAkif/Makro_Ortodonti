@@ -1,4 +1,4 @@
-# Makro Ortodonti — Codebase Guide (v7.3.0)
+# Makro Ortodonti — Codebase Guide (v7.5.0)
 
 ## What this application is
 
@@ -65,6 +65,16 @@ run.py           Application entry point
 Routes: `parties.py` (doctor CRUD, workspace tabs, notes, selected export), `work_orders.py` (work orders, copy, undo and exports), `party_imports.py` (doctor import, go-live import and doctor-info preview/confirmation), `ledger.py` (cari ekstre + PDF/WhatsApp), `makbuzlar.py` (statements/month close), `payments.py` (collections/receipts/void), `notifications.py` (persistent centre/read state), `einvoices.py` (provider-free preparations), `whatsapp.py`, `reports.py`, `treatments.py`, `settings.py`, `privacy.py`, `api.py`, `health.py`, `portal.py`. Public URLs under `/parties` remain unchanged. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
 
 ---
+
+## V7.5 daily workflow contracts
+
+- Preserve animations, the alert/activity notification centre, command palette and keyboard shortcuts: the owner explicitly likes them.
+- Daily activity is a business feed, not raw ORM output. Never show catalogue JSON, internal setting keys or technical entity names. Keep the complete AuditLog in the admin privacy view.
+- Audit creation identities are filled after flush; human context is saved in `_context` within changes_json. Old logs use the surviving source record as a fallback; missing history is never fabricated.
+- Same-request receipt allocations and order-triggered summary changes collapse into their primary business action. Independent requests remain separate.
+- Notification read POSTs retain CSRF and per-user state; JSON responses update both visible/hidden docks. Successful refresh stores `notifications_last_checked_at`; no timestamp means no completed check.
+- Payments default to doctor rows; expanded periods show their own outstanding only, plus opening debt once. Period bulk operations remain under a disclosure. Year filters describe displayed balances; the doctor collection form retains its full-account allocation rules.
+- No new database migration in 7.5. Existing installs still require the 7.3 migration `20261018_05`.
 
 ## V7.3 integrity contracts
 

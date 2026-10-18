@@ -26,17 +26,24 @@
             <div class="tab-pane fade show active" id="{{ did }}-pane-alerts" role="tabpanel" aria-labelledby="{{ did }}-tab-alerts">
                 <ul class="notification-dock-list">
                     {% for item in notification_preview %}
-                    <li>
+                    <li class="notification-preview-row" data-notification-id="{{ item.id }}">
                         <a class="notification-dock-item{% if not item.is_read %} is-unread{% endif %}" href="{{ item.target_url }}">
                             <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
                             <span class="notification-dock-text">{{ item.title }}</span>
                             <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</time>
                         </a>
+                        <form method="POST" action="{{ url_for('notifications.mark_read', notification_id=item.id) }}" data-notification-read>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="unread" value="{{ '1' if item.is_read else '0' }}">
+                            <button class="notification-read-toggle" type="submit" aria-label="{{ 'Okunmadı' if item.is_read else 'Okundu' }} işaretle: {{ item.title }}" title="{{ 'Okunmadı' if item.is_read else 'Okundu' }} işaretle"><i class="bi {{ 'bi-envelope-open' if item.is_read else 'bi-check2' }}" aria-hidden="true"></i></button>
+                        </form>
                     </li>
                     {% else %}
-                    <li><p class="notification-dock-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> Bekleyen uyarı yok.</p></li>
+                    <li><p class="notification-dock-empty"><i class="bi {{ 'bi-check2-circle' if notifications_checked_at else 'bi-clock' }}" aria-hidden="true"></i> {{ 'Bekleyen uyarı yok.' if notifications_checked_at else 'Uyarılar henüz denetlenmedi.' }}</p></li>
                     {% endfor %}
                 </ul>
+                <p class="notification-check-time">{% if notifications_checked_at %}Son denetim: <time datetime="{{ notifications_checked_at.isoformat() }}">{{ notifications_checked_at.strftime('%d.%m.%Y %H:%M') }}</time>{% else %}Güncel durum için uyarıları denetleyin.{% endif %}</p>
+                <p class="visually-hidden" data-notification-feedback role="status"></p>
                 <a class="notification-dock-all" href="{{ url_for('notifications.index') }}">Tüm uyarıları gör<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
             </div>
             <div class="tab-pane fade" id="{{ did }}-pane-actions" role="tabpanel" aria-labelledby="{{ did }}-tab-actions">

@@ -32,12 +32,15 @@ def _get_payments_overview_data(search: str = "", year: int | None = None, activ
     if search:
         from app.services.search_service import tr_contains
 
-        doctors_query = doctors_query.where(tr_contains(Party.name, search))
+        doctors_query = doctors_query.where(
+            db.or_(tr_contains(Party.name, search), tr_contains(Party.phone, search), tr_contains(Party.tax_id, search))
+        )
     from app.services.search_service import tr_order
 
     doctors = db.session.execute(doctors_query.order_by(tr_order(Party.name))).scalars().all()
+    visible_party_ids = {party.id for party in doctors}
 
-    makbuz_query = db.select(Makbuz)
+    makbuz_query = db.select(Makbuz).where(Makbuz.party_id.in_(visible_party_ids))
     if year:
         makbuz_query = makbuz_query.where(Makbuz.year == year)
     all_makbuzlar = db.session.execute(makbuz_query).scalars().all()
@@ -46,7 +49,7 @@ def _get_payments_overview_data(search: str = "", year: int | None = None, activ
     for m in all_makbuzlar:
         by_party.setdefault(m.party_id, []).append(m)
 
-    party_payment_query = db.select(PartyPayment)
+    party_payment_query = db.select(PartyPayment).where(PartyPayment.party_id.in_(visible_party_ids))
     if year:
         party_payment_query = party_payment_query.where(db.extract("year", PartyPayment.payment_date) == year)
     all_party_payments = db.session.execute(party_payment_query).scalars().all()
@@ -112,6 +115,9 @@ def _get_payments_overview_data(search: str = "", year: int | None = None, activ
                 "carried_over_balance": carried_over_balance,
                 "outstanding": outstanding,
                 "makbuz_count": len(m_list),
+                "open_periods": sorted(
+                    (m for m in financial_makbuzlar if m.outstanding_amount > 0), key=lambda m: (m.year, m.month)
+                ),
             }
         )
 

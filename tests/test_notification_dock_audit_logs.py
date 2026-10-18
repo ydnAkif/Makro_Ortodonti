@@ -103,7 +103,7 @@ def test_format_audit_log_entities():
     )
     res_wo = format_audit_log(log_wo)
     assert "Monoblok" in res_wo["title"]
-    assert "#12" in res_wo["title"]
+    assert "#12" not in res_wo["title"]
     assert res_wo["target_url"] == "/parties/work-orders"
 
     # Party: new doctor
@@ -116,7 +116,7 @@ def test_format_audit_log_entities():
         changes_json=json.dumps({"name": {"new": ["Dr. Fatma Sezen"]}}),
     )
     res_doc = format_audit_log(log_doc)
-    assert "#7" in res_doc["title"]
+    assert "Dr. Fatma Sezen" in res_doc["title"]
     assert "Yeni doktor eklendi" in res_doc["title"]
     assert res_doc["target_url"] == "/parties/7"
 
@@ -194,7 +194,7 @@ def test_notification_dock_staff_view(client, app):
     # Both tabs exist
     assert "Uyarılar" in html
     assert "Son Hareketler" in html
-    assert "Yeni iş emri (#202)" in html
+    assert "Yeni iş emri: Ali Veli" in html
 
     # Staff does NOT have privacy.audit, so link to /privacy/audit is hidden
     assert "Tüm denetim kayıtlarını gör" not in html
@@ -227,7 +227,7 @@ def test_notifications_page_with_hareketler_tab(client, app):
     resp2 = client.get("/notifications/?tab=hareketler")
     assert resp2.status_code == 200
     html2 = resp2.get_data(as_text=True)
-    assert "Yeni doktor eklendi (#303)" in html2
+    assert "Yeni doktor eklendi: Dr. Oya Basar" in html2
     assert "/parties/303" in html2
 
 
@@ -285,7 +285,7 @@ def test_format_audit_log_additional_entities():
     )
     res_makbuz = format_audit_log(log_makbuz)
     assert res_makbuz["target_url"] == "/makbuzlar/42"
-    assert "#15" in res_makbuz["title"]
+    assert "#15" not in res_makbuz["title"]
 
     # WorkOrder URL points to /parties/work-orders (not 404 /work-orders)
     log_wo = AuditLog(

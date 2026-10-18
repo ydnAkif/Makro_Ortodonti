@@ -243,6 +243,8 @@ def index():
     hour = datetime.now().hour
     greeting = "Günaydın" if hour < 12 else ("İyi akşamlar" if hour >= 18 else "İyi günler")
 
+    last_backup = latest_backup_time()
+    backup_stale = last_backup is None or datetime.now() - last_backup > timedelta(hours=26)
     return render_template(
         "dashboard/index.html",
         reminders=list(
@@ -263,7 +265,8 @@ def index():
         pending_send_count=pending_send_count,
         prev_period=(prev_year, prev_month),
         overdue_count=overdue_count,
-        last_backup=latest_backup_time(),
+        last_backup=last_backup,
+        backup_stale=backup_stale,
         recent_receipts=recent_receipts,
         today=today,
         current_year=current_year,
