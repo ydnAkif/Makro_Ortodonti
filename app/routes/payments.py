@@ -417,6 +417,10 @@ def bulk_pending():
             if makbuz.payment_entries or makbuz.collected_amount > 0:
                 skipped.append(f"{makbuz.party.display_name if makbuz.party else '-'} {makbuz.month:02d}/{makbuz.year}")
                 continue
+            from app.models.models import EInvoiceDocument
+
+            if db.session.scalar(db.select(EInvoiceDocument.id).where(EInvoiceDocument.makbuz_id == makbuz.id)):
+                continue
             db.session.execute(
                 db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz.id).values(makbuz_id=None)
             )

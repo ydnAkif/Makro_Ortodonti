@@ -69,10 +69,10 @@ def export_invoice_list_xlsx(year: int, month: int) -> io.BytesIO:
         if makbuz.grand_total <= Decimal("0.00"):
             continue
         tax_id = (doc.tax_id or "").strip()
-        fatura_turu = "e-Fatura" if len(tax_id) == 10 else "e-Arşiv Fatura"
+        fatura_turu = "Mükellef sorgusu bekliyor"
         ws.append(
             [
-                makbuz.luca_invoice_no or "",
+                makbuz.einvoice_invoice_no or "",
                 today_str,
                 doc.billing_title or doc.display_name,
                 tax_id,
@@ -87,10 +87,12 @@ def export_invoice_list_xlsx(year: int, month: int) -> io.BytesIO:
                 doc.email or "",
                 doc.phone or "",
                 doc.address or "",
-                "Kesildi" if makbuz.luca_status == "sent" else "Bekliyor",
+                "Kesildi" if makbuz.einvoice_status == "sent" else "Bekliyor",
             ]
         )
 
+    note = wb.create_sheet("Bilgilendirme")
+    note.append(["Bu liste resmi fatura değildir. Mükellefiyet sorgulanmadan belge türü belirlenmez."])
     out = io.BytesIO()
     wb.save(out)
     out.seek(0)

@@ -1255,8 +1255,8 @@ def test_provider_independent_invoice_export_and_kdv_detail(client, app):
     workbook.close()
     with app.app_context():
         m = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == pid)).scalar_one()
-        assert m.luca_status != "sent"
-        assert m.luca_invoice_no is None
+        assert m.einvoice_status != "sent"
+        assert m.einvoice_invoice_no is None
     detail = client.get(f"/makbuzlar/{pid}?year={today.year}&month={today.month}")
     assert detail.status_code == 200
     assert "Luca e-Fatura" not in detail.get_data(as_text=True)

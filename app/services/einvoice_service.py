@@ -1,0 +1,181 @@
+"""UBL-TR hazırlık çekirdeği. Entegratör, gönderim veya resmi belge üretmez.
+
+Model UBL 2.1 alanlarını temsil eder; GİB XSD/Schematron doğrulaması ve imza
+seçilen entegratörün test ortamında ayrıca yapılacaktır. VKN uzunluğundan
+mükellefiyet veya e-Fatura/e-Arşiv kararı türetilmez.
+"""
+
+from dataclasses import asdict, dataclass
+from datetime import date
+from decimal import Decimal
+import json
+import re
+from typing import Protocol, runtime_checkable
+from uuid import uuid4
+
+from sqlalchemy.dialects.sqlite import insert
+
+from app.constants import MONTH_NAMES
+from app.extensions import db
+from app.models.models import EInvoiceDocument, EInvoiceSequence, Makbuz, Party, money
+from app.services.settings_service import get_setting
+
+
+@dataclass(frozen=True)
+class InvoiceParty:
+    title: str
+    tax_id: str
+    tax_office: str
+    email: str
+    address: str
+
+
+@dataclass(frozen=True)
+class InvoiceLine:
+    description: str
+    net: Decimal
+    vat_rate: Decimal
+    vat: Decimal
+
+
+@dataclass(frozen=True)
+class UBLTRDocument:
+    invoice_no: str
+    ettn: str
+    issue_date: date
+    seller: InvoiceParty
+    buyer: InvoiceParty
+    lines: tuple[InvoiceLine, ...]
+    subtotal: Decimal
+    vat_amount: Decimal
+    payable: Decimal
+    currency: str = "TRY"
+    ubl_version: str = "2.1"
+    customization_id: str = "TR1.2"
+    invoice_type: str = "UNRESOLVED"
+    note: str = "Hazırlık belgesidir; resmi fatura değildir."
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), ensure_ascii=False, default=str, sort_keys=True)
+
+
+@dataclass(frozen=True)
+class TaxpayerResult:
+    registered: bool
+    alias: str | None = None
+
+
+@dataclass(frozen=True)
+class ProviderResult:
+    status: str
+    reference: str
+
+
+@runtime_checkable
+class EInvoiceProvider(Protocol):
+    def lookup_taxpayer(self, tax_id: str) -> TaxpayerResult: ...
+    def submit(self, document: UBLTRDocument) -> ProviderResult: ...
+    def status(self, reference: str) -> ProviderResult: ...
+
+
+def resolve_invoice_type(provider: EInvoiceProvider, tax_id: str) -> str:
+    """Yalnız mükellef sorgusunun sonucu; kimlik uzunluğu bir karar değildir."""
+    return "EFATURA" if provider.lookup_taxpayer(tax_id).registered else "EARSIV"
+
+
+def missing_invoice_fields(party: Party) -> list[str]:
+    fields = [
+        ("e-posta", party.email),
+        ("TCKN/VKN", party.tax_id),
+        ("vergi dairesi", party.tax_office),
+        ("fatura ünvanı", party.billing_title),
+        ("adres", party.address),
+    ]
+    missing = [label for label, value in fields if not (value or "").strip()]
+    if party.tax_id and not re.fullmatch(r"\d{10,11}", party.tax_id.strip()):
+        missing.append("geçerli TCKN/VKN")
+    if party.email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", party.email.strip()):
+        missing.append("geçerli e-posta")
+    return missing
+
+
+def next_invoice_number(year: int, prefix: str = "MKR") -> str:
+    if not re.fullmatch(r"[A-Z]{3}", prefix) or not 2000 <= year <= 9999:
+        raise ValueError("Belge ön eki üç büyük harf, yıl 2000–9999 olmalıdır.")
+    # SQLite upsert tek yazma kilidi altında sayıyı ayırır; aynı süreçteki
+    # Waitress iş parçacıkları da aynı numarayı alamaz. Commit çağırana aittir.
+    initial = insert(EInvoiceSequence).values(prefix=prefix, year=year, last_number=1)
+    statement = initial.on_conflict_do_update(
+        index_elements=["prefix", "year"], set_={"last_number": EInvoiceSequence.last_number + 1}
+    ).returning(EInvoiceSequence.last_number)
+    number = db.session.scalar(statement)
+    if number is None or number > 999999999:
+        raise ValueError("Belge numara aralığı doldu.")
+    return f"{prefix}{year}{number:09d}"
+
+
+def prepare_document(summary: Makbuz) -> EInvoiceDocument:
+    party = summary.party
+    if not party.applies_kdv:
+        raise ValueError("Yalnız KDV uygulanan doktorlar hazırlanabilir.")
+    missing = missing_invoice_fields(party)
+    if missing:
+        raise ValueError("Eksik veya geçersiz doktor bilgileri: " + ", ".join(missing))
+    if summary.einvoice_status not in (None, "prepared", "error"):
+        raise ValueError("İşlenmiş belge yeniden hazırlanamaz.")
+    if (
+        not summary.vat_applied
+        or summary.subtotal <= 0
+        or money(summary.subtotal + summary.vat_amount) != money(summary.grand_total)
+        or money(summary.subtotal * summary.vat_rate / Decimal("100")) != money(summary.vat_amount)
+    ):
+        raise ValueError("Dönemin KDV ve tutarlarını kontrol edin.")
+    seller = InvoiceParty(
+        get_setting("clinic_name"),
+        get_setting("tax_id"),
+        get_setting("clinic_tax_office"),
+        get_setting("clinic_email"),
+        get_setting("clinic_address"),
+    )
+    if not all((seller.title, seller.tax_id, seller.tax_office, seller.email, seller.address)):
+        raise ValueError("Önce laboratuvarın ünvan, vergi no, vergi dairesi, e-posta ve adres bilgilerini tamamlayın.")
+    existing = db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.makbuz_id == summary.id))
+    # Legacy alanlarda kayıtlı numara/ETTN korunur; yeni hazırlık kendi sırasını alır.
+    if existing is None and (summary.einvoice_invoice_no or summary.einvoice_ettn):
+        raise ValueError("Önceden belge bilgisi kayıtlı; sahibiyle kontrol edin.")
+    invoice_no = existing.invoice_no if existing else next_invoice_number(summary.year)
+    ettn = existing.ettn if existing else str(uuid4())
+    document = UBLTRDocument(
+        invoice_no,
+        ettn,
+        date.today(),
+        seller,
+        InvoiceParty(
+            party.billing_title or "",
+            party.tax_id or "",
+            party.tax_office or "",
+            party.email or "",
+            party.address or "",
+        ),
+        (
+            InvoiceLine(
+                f"{MONTH_NAMES[summary.month]} {summary.year} ortodontik laboratuvar hizmeti",
+                money(summary.subtotal),
+                summary.vat_rate,
+                money(summary.vat_amount),
+            ),
+        ),
+        money(summary.subtotal),
+        money(summary.vat_amount),
+        money(summary.grand_total),
+    )
+    row = existing or EInvoiceDocument(makbuz_id=summary.id, invoice_no=invoice_no, ettn=ettn)
+    row.payload_json = document.to_json()
+    row.status = "prepared"
+    db.session.add(row)
+    summary.einvoice_invoice_no = invoice_no
+    summary.einvoice_ettn = ettn
+    summary.einvoice_status = "prepared"
+    summary.einvoice_error = None
+    db.session.flush()
+    return row

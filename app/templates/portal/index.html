@@ -126,7 +126,7 @@
                         <strong>{{ months[m.month - 1][1] }} {{ m.year }}</strong>
                         <div class="small text-muted">
                             Toplam: {{ (m.grand_total)|tl }}
-                            {% if m.luca_invoice_no %} · <span class="text-success">Fatura: {{ m.luca_invoice_no }}</span>{% endif %}
+                            {% if m.einvoice_invoice_no %} · <span class="text-success">Fatura: {{ m.einvoice_invoice_no }}</span>{% endif %}
                         </div>
                     </div>
                     <a href="{{ url_for('portal.pdf_makbuz', makbuz_id=m.id) }}" target="_blank" class="btn btn-sm btn-outline-primary">

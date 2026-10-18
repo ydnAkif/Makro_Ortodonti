@@ -350,6 +350,11 @@ def delete_makbuz(makbuz_id):
         flash("Bu hesap özetinde tahsilat hareketi var. Silmek için önce tahsilat kaydını geri alın.", "danger")
         return redirect(url_for("makbuzlar.detail_makbuz", party_id=party_id, year=year, month=month))
 
+    from app.models.models import EInvoiceDocument
+
+    if db.session.scalar(db.select(EInvoiceDocument.id).where(EInvoiceDocument.makbuz_id == makbuz.id)):
+        flash("e-Fatura hazırlığı bulunan hesap özeti silinemez.", "danger")
+        return redirect(url_for("makbuzlar.list_makbuzlar"))
     db.session.execute(db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz_id).values(makbuz_id=None))
     db.session.delete(makbuz)
     db.session.commit()

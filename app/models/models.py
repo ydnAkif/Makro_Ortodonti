@@ -377,11 +377,11 @@ class Makbuz(Base, TimestampMixin):
     payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     payment_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    luca_invoice_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    luca_ettn: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    luca_status: Mapped[str | None] = mapped_column(String(30), nullable=True)  # pending | sent | error
-    luca_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    luca_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    einvoice_invoice_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    einvoice_ettn: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    einvoice_status: Mapped[str | None] = mapped_column(String(30), nullable=True)  # pending | sent | error
+    einvoice_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    einvoice_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -581,3 +581,22 @@ class NotificationRead(Base):
     notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     read_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
+
+
+class EInvoiceSequence(Base):
+    __tablename__ = "einvoice_sequences"
+    prefix: Mapped[str] = mapped_column(String(3), primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    last_number: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class EInvoiceDocument(Base, TimestampMixin):
+    """Entegratöre gönderilmemiş UBL-TR hazırlık modeli; resmi fatura değildir."""
+
+    __tablename__ = "einvoice_documents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    makbuz_id: Mapped[int] = mapped_column(ForeignKey("makbuzlar.id"), nullable=False, unique=True)
+    invoice_no: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
+    ettn: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="prepared")
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)

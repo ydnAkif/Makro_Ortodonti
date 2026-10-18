@@ -196,6 +196,8 @@ def anonymize_party(party_id: int):
     if getattr(party, "billing_title", None):
         party.billing_title = mask_name(party.billing_title)
     party.notes = None
+    party.quick_note = None
+    party.reminder_date = None
 
     work_orders = db.session.execute(db.select(WorkOrder).where(WorkOrder.party_id == party.id)).scalars().all()
     for wo in work_orders:

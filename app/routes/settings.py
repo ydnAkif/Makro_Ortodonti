@@ -48,6 +48,7 @@ def update_settings():
         "clinic_phone",
         "clinic_email",
         "tax_id",
+        "clinic_tax_office",
         "invoice_prefix",
         "invoice_footer_text",
         "smtp_server",

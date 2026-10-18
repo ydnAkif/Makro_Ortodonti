@@ -19,6 +19,7 @@
                 <div class="row g-3">
                     <div class="col-md-7"><label class="form-label" for="setting-clinic_name">Laboratuvar adı</label><input id="setting-clinic_name" type="text" class="form-control" name="clinic_name" value="{{ settings.get('clinic_name', '') }}"></div>
                     <div class="col-md-5"><label class="form-label" for="setting-tax_id">Vergi no</label><input id="setting-tax_id" type="text" class="form-control" name="tax_id" value="{{ settings.get('tax_id', '') }}"></div>
+                    <div class="col-md-6"><label class="form-label" for="setting-clinic_tax_office">Vergi dairesi</label><input id="setting-clinic_tax_office" class="form-control" name="clinic_tax_office" value="{{ settings.get('clinic_tax_office', '') }}"></div>
                     <div class="col-12"><label class="form-label" for="setting-clinic_address">Adres</label><textarea id="setting-clinic_address" class="form-control" name="clinic_address" rows="2">{{ settings.get('clinic_address', '') }}</textarea></div>
                     <div class="col-md-6"><label class="form-label" for="setting-clinic_phone">Telefon</label><input id="setting-clinic_phone" type="tel" class="form-control" name="clinic_phone" value="{{ settings.get('clinic_phone', '') }}"></div>
                     <div class="col-md-6"><label class="form-label" for="setting-clinic_email">E-posta</label><input id="setting-clinic_email" type="email" class="form-control" name="clinic_email" value="{{ settings.get('clinic_email', '') }}"></div>

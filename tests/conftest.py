@@ -75,6 +75,7 @@ def app(tmp_path, test_password_hashes):
     class IsolatedTestConfig(TestConfig):
         SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'test.db'}"
         SQLALCHEMY_ENGINE_OPTIONS = {"poolclass": NullPool}
+        BACKUP_DIR = str(tmp_path / "backups")
 
     app = create_app(IsolatedTestConfig)
 
@@ -167,6 +168,7 @@ def live_server_url(tmp_path_factory, test_password_hashes):
         SECRET_KEY = "e2e-session-key-longer-than-thirty-two-characters"
         ENCRYPTION_KEY = "e2e-encryption-key-longer-than-thirty-two-characters"
         SQLALCHEMY_DATABASE_URI = f"sqlite:///{db_path}"
+        BACKUP_DIR = str(db_path.parent / "backups")
         SQLALCHEMY_TRACK_MODIFICATIONS = False
         WTF_CSRF_ENABLED = True
         SESSION_COOKIE_SECURE = False

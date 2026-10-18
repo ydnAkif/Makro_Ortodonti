@@ -75,7 +75,11 @@ def create_app(config_class=Config) -> Flask:
         # Flask documents wrapping wsgi_app this way; mypy flags it as method-assign.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
 
-    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data"), exist_ok=True)
+    from sqlalchemy.engine import make_url
+
+    database_url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    if database_url.drivername.startswith("sqlite") and database_url.database not in (None, "", ":memory:"):
+        os.makedirs(os.path.dirname(os.path.abspath(database_url.database)), exist_ok=True)
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -195,6 +199,7 @@ def create_app(config_class=Config) -> Flask:
     from .routes.api import api_bp
     from .routes.portal import portal_bp
     from .routes.notifications import notifications_bp
+    from .routes.einvoices import einvoices_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -213,6 +218,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(portal_bp, url_prefix="/portal")
     app.register_blueprint(notifications_bp, url_prefix="/notifications")
+    app.register_blueprint(einvoices_bp, url_prefix="/einvoices")
 
     _rate_health_cache: dict[str, Any] = {"ts": 0.0, "val": None}
 
