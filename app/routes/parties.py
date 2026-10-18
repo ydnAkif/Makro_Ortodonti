@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from app.extensions import db
-from app.services.validation_service import month_arg, year_arg
+from app.services.validation_service import month_arg, year_arg, parse_date
 from app.services.http_utils import content_disposition
 from app.models.models import Party, PartyType, WorkOrder, Makbuz, money
 from app.authz import permissions_required
@@ -774,3 +774,21 @@ def delete_party(party_id):
     db.session.commit()
     flash(f"{party.display_name} pasife alındı.", "warning")
     return redirect(url_for("parties.list_parties"))
+
+
+@parties_bp.post("/<int:party_id>/quick-note")
+@login_required
+@permissions_required("clinical.edit")
+def quick_note(party_id):
+    party = db.get_or_404(Party, party_id)
+    note = request.form.get("quick_note", "").strip()
+    raw_date = request.form.get("reminder_date", "").strip()
+    reminder = parse_date(raw_date)
+    if len(note) > 280 or (raw_date and reminder is None) or (reminder and not note):
+        flash("Not en fazla 280 karakter olmalı; hatırlatma için not ve geçerli tarih girin.", "danger")
+    else:
+        party.quick_note = note or None
+        party.reminder_date = reminder
+        db.session.commit()
+        flash("Hızlı not kaydedildi.", "success")
+    return redirect(url_for("parties.detail_party", party_id=party.id))

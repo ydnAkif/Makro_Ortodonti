@@ -12,7 +12,7 @@
   <div class="workspace-actions">
     <a href="{{ url_for('parties.edit_party', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm" aria-label="Diş hekimi bilgilerini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i>Düzenle</a>
     <a href="{{ url_for('ledger.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
-    {% if collection_url %}<a href="{{ collection_url }}" class="btn btn-outline-success btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
+    {% if collection_url %}<a href="{{ collection_url }}" data-quick-collect class="btn btn-outline-success btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
     {% if party.is_active %}<a href="{{ url_for('work_orders.add_work_order', party_id=party.id) }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
   </div>
 </header>
@@ -81,6 +81,7 @@
 {% if current_user.role == 'admin' and portal_enabled %}
 <details class="disclosure-panel mt-3"><summary><span><i class="bi bi-person-lock" aria-hidden="true"></i><strong>Doktor portalı</strong><small>Giriş bilgileri</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content"><form method="POST" action="{{ url_for('parties.manage_portal_account', party_id=party.id) }}" class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="portal-user">Kullanıcı adı</label><input id="portal-user" name="portal_username" class="form-control" value="{{ portal_user.username if portal_user else '' }}" required></div><div class="col-sm-5"><label class="form-label" for="portal-pass">Şifre</label><input id="portal-pass" type="password" name="portal_password" class="form-control" minlength="8" required></div><div class="col-sm-2"><button class="btn btn-outline-secondary" type="submit">Kaydet</button></div></form><a class="text-link d-inline-block mt-3" href="{{ url_for('portal.index', party_id=party.id) }}">Portalı görüntüle</a></div></details>
 {% endif %}
+<section class="work-panel p-4" aria-labelledby="quick-note-title"><h2 id="quick-note-title" class="h6">Hızlı not</h2><form method="POST" action="{{ url_for('parties.quick_note', party_id=party.id) }}"><label class="form-label" for="quick-note">Kısa not</label><textarea id="quick-note" class="form-control mb-3" name="quick_note" maxlength="280" rows="2">{{ party.quick_note or '' }}</textarea><label class="form-label" for="reminder-date">Hatırlatma tarihi</label><input id="reminder-date" type="date" class="form-control mb-3" name="reminder_date" value="{{ party.reminder_date.isoformat() if party.reminder_date else '' }}"><button class="btn btn-outline-secondary">Notu kaydet</button></form></section>
 {% endblock %}
 {% block scripts %}<script>
 document.querySelectorAll('.wo-row').forEach(function(row) {

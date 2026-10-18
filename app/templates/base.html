@@ -13,7 +13,7 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
     <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ asset_version }}" rel="stylesheet" />
   </head>
-  <body>
+  <body{% if current_user.is_authenticated %} data-user-id="{{ current_user.id }}"{% endif %}>
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
     {% include 'components/navbar.html' %}
 
@@ -100,6 +100,7 @@
           </div>
           <h2 class="visually-hidden" id="commandPaletteLabel">Arama</h2>
           <div class="modal-body pt-2" id="cmdPaletteResults">
+            <div id="cmdRecent"></div>
             <div class="command-caption">SAYFALAR</div>
             <div class="list-group list-group-flush">
               {% for endpoint, label, icon in [('dashboard.index','Genel bakış','grid-1x2'), ('parties.list_parties','Doktorlar','person-vcard'), ('work_orders.list_work_orders','İş emirleri','clipboard2-check'), ('makbuzlar.list_makbuzlar','Hesap özeti','file-text'), ('payments.list_payments','Tahsilatlar','wallet2'), ('reports.index','Raporlar','bar-chart-line')] %}
@@ -118,7 +119,7 @@
         </div>
       </div>
     </div>
-    <div class="modal fade" id="shortcutsModal" tabindex="-1" aria-labelledby="shortcutsLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="shortcutsLabel">Klavye kısayolları</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div><div class="modal-body"><div class="shortcut-grid"><div><span>Her yerde ara ve sayfa aç</span><kbd>⌘ / Ctrl K</kbd></div><div><span>Bu sayfada ara</span><kbd>/</kbd></div><div><span>Yeni kayıt / iş emri</span><kbd>Alt N</kbd></div><div><span>Tahsilat al</span><kbd>Alt T</kbd></div><div><span>Ay kapanışı</span><kbd>Alt K</kbd></div><div><span>Formu kaydet</span><kbd>⌘ / Ctrl Enter</kbd></div><div><span>Kaydet ve yenisini ekle</span><kbd>⇧ ⌘ / Ctrl Shift Enter</kbd></div><div><span>Kısayolları göster</span><kbd>?</kbd></div></div></div></div></div></div>
+    <div class="modal fade" id="shortcutsModal" tabindex="-1" aria-labelledby="shortcutsLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="shortcutsLabel">Klavye kısayolları</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div><div class="modal-body"><div class="shortcut-grid"><div><span>Her yerde ara ve sayfa aç</span><kbd>⌘ / Ctrl K</kbd></div><div><span>Bu sayfada ara</span><kbd>/</kbd></div><div><span>Yeni kayıt / iş emri</span><kbd>Alt N</kbd></div><div><span>Tahsilat al</span><kbd>Alt T / Alt Enter</kbd></div><div><span>Ay kapanışı</span><kbd>Alt K</kbd></div><div><span>Formu kaydet</span><kbd>⌘ / Ctrl Enter</kbd></div><div><span>Kaydet ve yenisini ekle</span><kbd>⇧ ⌘ / Ctrl Shift Enter</kbd></div><div><span>Kısayolları göster</span><kbd>?</kbd></div></div></div></div></div></div>
     {% endif %}
 
     <div class="modal fade confirm-delete-modal" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteLabel" aria-hidden="true">

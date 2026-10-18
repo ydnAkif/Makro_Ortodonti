@@ -31,6 +31,10 @@
   {% if current_rate %}<span class="today-chip"><i class="bi bi-currency-exchange" aria-hidden="true"></i>Kur · EUR ₺{{ (current_rate.eur_to_try)|num(4) }}{% if current_usd_rate %} · USD ₺{{ (current_usd_rate)|num(4) }}{% endif %}</span>{% endif %}
 </div>
 
+{% if reminders %}
+<section class="work-panel" aria-labelledby="reminders-title"><div class="work-panel__header"><div><h2 id="reminders-title">Bugün hatırlatılacaklar</h2><p>Bugün ve önceki günlerden bekleyen kısa notlar</p></div></div>
+{% for doctor in reminders %}<div class="notification-row"><div><a class="record-name" href="{{ url_for('parties.detail_party', party_id=doctor.id) }}">{{ doctor.display_name }}</a><p class="mb-0">{{ doctor.quick_note }}</p><small>{{ doctor.reminder_date.strftime('%d.%m.%Y') }}</small></div><form method="POST" action="{{ url_for('parties.quick_note', party_id=doctor.id) }}"><input type="hidden" name="quick_note" value="{{ doctor.quick_note or '' }}"><button class="btn btn-sm btn-outline-secondary">Hatırlatmayı tamamla</button></form></div>{% endfor %}</section>
+{% endif %}
 {% set prev_work = work_series[-2].value if work_series|length > 1 else 0 %}
 {% set prev_cf = cf.months[-2].collected if cf.months|length > 1 else 0 %}
 <div class="stat-strip" aria-label="Bu ayın özeti">

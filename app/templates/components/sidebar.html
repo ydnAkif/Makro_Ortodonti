@@ -10,6 +10,7 @@
     <button class="cmd-k-trigger" type="button" data-bs-toggle="modal" data-bs-target="#commandPaletteModal" aria-label="Ara veya bir sayfa aç (⌘K)">
         <i class="bi bi-search" aria-hidden="true"></i><span>Ara</span><span class="cmd-k-badge">⌘K</span>
     </button>
+    <a class="nav-link notification-bell" href="{{ url_for('notifications.index') }}" aria-label="Bildirimler, {{ notification_count }} okunmamış"><i class="bi bi-bell" aria-hidden="true"></i><span>Bildirimler</span>{% if notification_count %}<span class="badge badge-tint-warning">{{ notification_count }}</span>{% endif %}</a>
     <nav class="sidebar-nav" aria-label="Uygulama bölümleri">
         {{ nav('dashboard.index', 'Genel bakış', 'grid-1x2', ep == 'dashboard.index') }}
         {{ nav('parties.list_parties', 'Doktorlar', 'person-vcard', ep.startswith('parties.') and 'work_order' not in ep) }}

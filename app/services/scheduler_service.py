@@ -407,6 +407,16 @@ def _catch_up(app) -> None:
             except Exception:
                 logger.exception("Telafi yedeği alınamadı")
 
+        try:
+            from app.services.notification_service import refresh_notifications
+
+            refresh_notifications()
+        except Exception:
+            from app.extensions import db
+
+            db.session.rollback()
+            logger.exception("Bildirim denetimi başarısız")
+
 
 def init_scheduler(app) -> None:
     """Start the background scheduler once per running process."""

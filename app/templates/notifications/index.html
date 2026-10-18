@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Bildirimler · {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><span class="page-eyebrow">Günlük</span><h1 class="page-title">Bildirimler</h1><p class="page-lede">Gönderimler, geciken borçlar, yedek ve kur uyarıları.</p></div><form method="POST" action="{{ url_for('notifications.refresh') }}"><button class="btn btn-primary" type="submit">Uyarıları denetle</button></form></header>
+<nav class="segmented mb-3" aria-label="Bildirim filtresi"><a href="{{ url_for('notifications.index') }}">Tümü</a><a href="{{ url_for('notifications.index', durum='okunmadi') }}">Okunmamış</a></nav>
+<section class="work-panel" aria-label="Bildirim listesi">
+{% for item in notifications %}<article class="notification-row{% if item.id not in read_ids %} is-unread{% endif %}"><div><span class="page-eyebrow">{{ {'whatsapp':'WhatsApp', 'overdue':'Gecikmiş borç', 'backup':'Yedekleme', 'rate':'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span><h2 class="h6"><a href="{{ item.target_url }}">{{ item.title }}</a></h2><small>{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</small></div><form method="POST" action="{{ url_for('notifications.mark_read', notification_id=item.id) }}">{% if item.id in read_ids %}<input type="hidden" name="unread" value="1">{% endif %}<button class="btn btn-sm btn-outline-secondary">{{ 'Okunmadı işaretle' if item.id in read_ids else 'Okundu işaretle' }}</button></form></article>
+{% else %}<div class="empty-state-card"><i class="bi bi-bell" aria-hidden="true"></i><h2 class="h5">Bekleyen bildirim yok</h2><p>Uyarıları denetleyerek durumu güncelleyebilirsiniz.</p></div>{% endfor %}
+</section>
+{% endblock %}

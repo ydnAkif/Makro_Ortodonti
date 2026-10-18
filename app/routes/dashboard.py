@@ -224,6 +224,13 @@ def index():
 
     return render_template(
         "dashboard/index.html",
+        reminders=list(
+            db.session.scalars(
+                db.select(Party)
+                .where(Party.is_active.is_(True), Party.reminder_date <= today)
+                .order_by(Party.reminder_date, Party.id)
+            )
+        ),
         cf=cashflow,
         greeting=greeting,
         pending_send_count=pending_send_count,

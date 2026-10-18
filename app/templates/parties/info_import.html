@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Doktor bilgilerini güncelle · {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="page-head"><div><span class="page-eyebrow">Doktorlar / Toplu güncelleme</span><h1 class="page-title">Doktor bilgilerini tamamla</h1><p class="page-lede">E-posta, TCKN/VKN, vergi dairesi ve fatura ünvanı. Boş hücreler mevcut bilgiyi korur.</p></div><a class="btn btn-outline-secondary" href="{{ url_for('party_imports.doctor_info_template') }}">Mevcut bilgilerle şablon indir</a></header>
+<section class="work-panel p-4"><form method="POST" enctype="multipart/form-data"><label class="form-label" for="info-file">Excel dosyası (.xlsx)</label><input class="form-control mb-3" type="file" accept=".xlsx" name="file" id="info-file" required><button class="btn btn-primary">Önizle</button></form><p class="text-muted mt-3 mb-0">Doktor ID ile eşleşir. ID yoksa tekil doktor adı aranır. Onaydan önce hiçbir bilgi yazılmaz. Önizleme bir saat geçerlidir.</p></section>
+{% if plan %}
+{% from 'components/stats.html' import stat %}<div class="stat-strip">{{ stat('Güncellenecek doktor', plan.rows|length, icon='people') }}{{ stat('Düzeltilmesi gereken', plan.errors|length, icon='exclamation-circle', tone='warn') }}</div>
+{% for error in plan.errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+<section class="work-panel"><div class="table-responsive"><table class="table"><thead><tr><th>Doktor</th><th>Alan</th><th>Önce</th><th>Sonra</th></tr></thead><tbody>{% for row in plan.rows %}{% for key, value in row.changes.items() %}<tr><td>{{ row.name }}</td><td>{{ {'email':'E-posta','tax_id':'TCKN/VKN','tax_office':'Vergi dairesi','billing_title':'Fatura ünvanı'}[key] }}</td><td>{{ row.before[key] or '—' }}</td><td>{{ value }}</td></tr>{% endfor %}{% endfor %}</tbody></table></div></section>
+{% if plan.rows and not plan.errors %}<form method="POST"><input type="hidden" name="action" value="confirm"><input type="hidden" name="token" value="{{ token }}"><button class="btn btn-primary">Onayla ve güncelle</button></form>{% endif %}
+{% endif %}
+{% endblock %}

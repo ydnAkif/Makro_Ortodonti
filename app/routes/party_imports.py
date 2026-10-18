@@ -202,3 +202,96 @@ def migration_template():
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": content_disposition("gecis_aktarimi_sablonu.xlsx", download=True)},
     )
+
+
+@party_imports_bp.route("/bilgi-aktarimi", methods=["GET", "POST"])
+@login_required
+@permissions_required("settings.manage")
+def doctor_info_import():
+    import os
+    import secrets
+    import time
+    from flask import session
+    from app.services.doctor_info_import_service import build_info_plan, apply_info_plan
+
+    if request.method == "GET":
+        return render_template("parties/info_import.html", plan=None)
+    token = session.get("info_import_token", "")
+    path = _migration_upload_path(token)
+    if request.form.get("action") == "confirm":
+        if (
+            not path
+            or token != request.form.get("token")
+            or not os.path.exists(path)
+            or time.time() - session.get("info_import_time", 0) > 3600
+        ):
+            flash("Önizleme süresi doldu; dosyayı yeniden yükleyin.", "danger")
+            return redirect(url_for("party_imports.doctor_info_import"))
+        try:
+            with open(path, "rb") as handle:
+                plan = build_info_plan(handle.read())
+            count = apply_info_plan(plan, session.get("info_import_digest", ""))
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), "danger")
+            return redirect(url_for("party_imports.doctor_info_import"))
+        finally:
+            os.remove(path)
+            for key in ("info_import_token", "info_import_time", "info_import_digest"):
+                session.pop(key, None)
+        flash(f"{count} doktorun bilgileri güncellendi.", "success")
+        return redirect(url_for("parties.list_parties"))
+    file = request.files.get("file")
+    if not file or not (file.filename or "").lower().endswith(".xlsx"):
+        flash("Bir .xlsx dosyası seçin.", "danger")
+        return redirect(url_for("party_imports.doctor_info_import"))
+    content = file.read()
+    try:
+        plan = build_info_plan(content)
+    except (KeyError, ValueError, OSError, BadZipFile):
+        flash("Dosya okunamadı. Geçerli bir .xlsx dosyası seçin.", "danger")
+        return redirect(url_for("party_imports.doctor_info_import"))
+    if path and os.path.exists(path):
+        os.remove(path)
+    token = secrets.token_hex(16)
+    path = _migration_upload_path(token)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(content)
+    session["info_import_token"] = token
+    session["info_import_time"] = time.time()
+    session["info_import_digest"] = plan["digest"]
+    return render_template("parties/info_import.html", plan=plan, token=token)
+
+
+@party_imports_bp.route("/bilgi-aktarimi/sablon.xlsx")
+@login_required
+@permissions_required("settings.manage")
+def doctor_info_template():
+    import io
+    from openpyxl import Workbook
+    from app.services.validation_service import neutralize_formula_prefix
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Doktor bilgileri"
+    sheet.append(["Doktor ID", "Doktor", "E-posta", "TCKN/VKN", "Vergi dairesi", "Fatura ünvanı"])
+    for doctor in db.session.scalars(db.select(Party).where(Party.party_type == PartyType.DENTIST).order_by(Party.id)):
+        sheet.append(
+            [
+                doctor.id,
+                neutralize_formula_prefix(doctor.name),
+                *[
+                    neutralize_formula_prefix(getattr(doctor, key) or "")
+                    for key in ("email", "tax_id", "tax_office", "billing_title")
+                ],
+            ]
+        )
+    out = io.BytesIO()
+    workbook.save(out)
+    workbook.close()
+    return Response(
+        out.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": content_disposition("doktor_bilgileri.xlsx", download=True)},
+    )

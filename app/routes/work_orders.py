@@ -544,3 +544,20 @@ def undo_delete_work_order():
     db.session.commit()
     flash(f"{snapshot['patient_name']} iş emri geri getirildi.", "success")
     return redirect(target)
+
+
+@work_orders_bp.get("/<int:party_id>/work-orders/<int:wo_id>/copy")
+@login_required
+@permissions_required("clinical.edit")
+def copy_work_order(party_id, wo_id):
+    """İşlemleri yeni forma kopyalar; yeni hasta girilip onaylanana kadar kayıt yoktur."""
+    party = PartyService.get_party_or_404(party_id)
+    source = PartyService.get_work_order_or_404(party_id, wo_id)
+    if not party.is_active:
+        flash("Pasif doktora yeni iş emri eklenemez.", "danger")
+        return redirect(url_for("parties.detail_party", party_id=party_id))
+    form_data = {
+        key: getattr(source, key) or "" for key in ("apparatus_type", "extra_addons", "apparatus_price", "extra_price")
+    }
+    form_data.update(patient_name="", work_date=date.today().isoformat())
+    return _render_work_order_form(party, form_data=form_data)

@@ -110,7 +110,8 @@
                     {% if row.vat %}<small>KDV {{ row.vat|tl }} dahil</small>{% endif %}
                 </div>
                 <div class="wo-item__actions">
-                    <a href="{{ url_for('work_orders.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn-icon" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('work_orders.copy_work_order', party_id=wo.party_id, wo_id=wo.id) }}" aria-label="İş emrini kopyala"><i class="bi bi-copy" aria-hidden="true"></i></a>
+<a href="{{ url_for('work_orders.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn-icon" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                     <form method="POST" action="{{ url_for('work_orders.delete_work_order', party_id=wo.party_id, wo_id=wo.id) }}" data-confirm="Bu iş emrini silmek istediğinize emin misiniz?">
                         <input type="hidden" name="return_to" value="work_orders">
                         <input type="hidden" name="return_view" value="{{ view }}">

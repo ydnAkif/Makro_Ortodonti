@@ -9,6 +9,7 @@ from app.constants import VAT_RATE
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Date,
     ForeignKey,
     Integer,
     Numeric,
@@ -78,6 +79,8 @@ class Party(Base, TimestampMixin):
         String(20), default="whatsapp", nullable=False
     )  # whatsapp | email | both
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quick_note: Mapped[str | None] = mapped_column(String(280), nullable=True)
+    reminder_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     previous_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     applies_kdv: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
@@ -559,3 +562,22 @@ class AuditLog(Base):
     changes_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     actor: Mapped["User | None"] = relationship(lazy="joined")
+
+
+class Notification(Base, TimestampMixin):
+    """Kalıcı operasyon uyarısı; okuma durumu kullanıcıya aittir."""
+
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_key: Mapped[str] = mapped_column(String(150), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    title: Mapped[str] = mapped_column(String(250), nullable=False)
+    target_url: Mapped[str] = mapped_column(String(250), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class NotificationRead(Base):
+    __tablename__ = "notification_reads"
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)

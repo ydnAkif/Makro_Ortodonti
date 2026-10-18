@@ -194,6 +194,7 @@ def create_app(config_class=Config) -> Flask:
     from .routes.privacy import privacy_bp
     from .routes.api import api_bp
     from .routes.portal import portal_bp
+    from .routes.notifications import notifications_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -211,6 +212,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(privacy_bp, url_prefix="/privacy")
     app.register_blueprint(api_bp)
     app.register_blueprint(portal_bp, url_prefix="/portal")
+    app.register_blueprint(notifications_bp, url_prefix="/notifications")
 
     _rate_health_cache: dict[str, Any] = {"ts": 0.0, "val": None}
 
@@ -247,7 +249,16 @@ def create_app(config_class=Config) -> Flask:
         except OSError:
             stamp = 0
 
+        from flask_login import current_user
+        from .services.notification_service import unread_count
+
+        notification_count = (
+            unread_count(current_user.id)
+            if current_user.is_authenticated and has_permission(current_user, "clinical.view")
+            else 0
+        )
         return {
+            "notification_count": notification_count,
             "app_version": f"v{__version__}",
             "asset_version": f"{__version__}.{stamp}",
             "clinic_name": clinic_name,

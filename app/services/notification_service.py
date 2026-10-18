@@ -1,0 +1,70 @@
+"""Kalıcı ve tekilleştirilmiş uyarılar; ağ isteği veya mesaj gönderimi yapmaz."""
+
+from datetime import date, datetime, timedelta
+
+from app.extensions import db
+from app.models.models import MakbuzSendLog, Notification, NotificationRead
+from app.services.backup_service import latest_backup_time
+from app.services.cashflow_service import build_cashflow
+from app.services.exchange_service import get_rate_health
+
+
+def refresh_notifications(today: date | None = None) -> None:
+    today = today or date.today()
+    signals: dict[str, tuple[str, str, str]] = {}
+    # Her doktor/dönemin yalnız son denemesi geçerlidir; başarılı yeniden gönderim uyarıyı kapatır.
+    logs = db.session.scalars(db.select(MakbuzSendLog).order_by(MakbuzSendLog.id.desc()))
+    seen = set()
+    for log in logs:
+        identity = (log.party_id, log.year, log.month)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        if not log.success:
+            signals[f"send:{log.id}"] = (
+                "whatsapp",
+                f"{log.doctor_name}: hesap özeti gönderilemedi",
+                f"/makbuzlar/kapanis?year={log.year}&month={log.month}",
+            )
+    for debtor in build_cashflow(today).debtors:
+        if (debtor.oldest_days or 0) > 60:
+            signals[f"overdue:{debtor.party.id}"] = (
+                "overdue",
+                f"{debtor.party.display_name}: 60 günü aşan borç",
+                f"/payments/collect?party_id={debtor.party.id}",
+            )
+    backup = latest_backup_time()
+    if backup is None or datetime.now() - backup > timedelta(hours=26):
+        signals["backup:stale"] = ("backup", "Yedek güncel değil; doğrulanmış yedek alın", "/settings/#backup")
+    health = get_rate_health(max_age_days=2)
+    if health["is_stale"]:
+        signals["rate:stale"] = ("rate", "Döviz kuru güncel değil", "/settings/#exchange-settings")
+    existing = {n.source_key: n for n in db.session.scalars(db.select(Notification))}
+    for key, (kind, title, target) in signals.items():
+        if key not in existing:
+            db.session.add(Notification(source_key=key, kind=kind, title=title, target_url=target))
+        else:
+            row = existing[key]
+            if not row.is_active:
+                for read in db.session.scalars(
+                    db.select(NotificationRead).where(NotificationRead.notification_id == row.id)
+                ):
+                    db.session.delete(read)
+            row.is_active = True
+            row.title = title
+    for key, row in existing.items():
+        if key not in signals:
+            row.is_active = False
+    db.session.commit()
+
+
+def unread_count(user_id: int) -> int:
+    read = db.select(NotificationRead.notification_id).where(NotificationRead.user_id == user_id)
+    return (
+        db.session.scalar(
+            db.select(db.func.count(Notification.id)).where(
+                Notification.is_active.is_(True), Notification.id.not_in(read)
+            )
+        )
+        or 0
+    )

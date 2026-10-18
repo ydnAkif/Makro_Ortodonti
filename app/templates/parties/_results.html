@@ -38,6 +38,7 @@
         </div>
       </div>
 
+      {% if p.quick_note %}<a class="party-quick-note" href="{{ url_for('parties.detail_party', party_id=p.id) }}"><i class="bi bi-sticky" aria-hidden="true"></i>{{ p.quick_note }}{% if p.reminder_date %}<time>{{ p.reminder_date.strftime('%d.%m.%Y') }}</time>{% endif %}</a>{% endif %}
       <div class="party-card-footer">
         {% if p.is_active %}
         <a href="{{ url_for('work_orders.add_work_order', party_id=p.id) }}" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri</a>

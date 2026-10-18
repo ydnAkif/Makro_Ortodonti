@@ -837,3 +837,37 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
 });
+
+// v7: son açılan doktor/iş ekranları kullanıcıya ve tarayıcı oturumuna aittir.
+document.addEventListener('DOMContentLoaded', function () {
+    var identity = document.body.dataset.userId;
+    if (!identity) return;
+    var key = 'makro-recent-' + identity;
+    var recent = [];
+    try { recent = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch (_) { recent = []; }
+    recent = recent.filter(function (item) { return item && typeof item.url === 'string' && /^\/parties\/(\d+|work-orders)/.test(item.url) && typeof item.label === 'string'; });
+    var container = document.getElementById('cmdRecent');
+    function renderRecent() {
+        if (!container) return;
+        container.replaceChildren();
+        if (!recent.length) return;
+        var caption = document.createElement('div'); caption.className = 'command-caption'; caption.textContent = 'SON AÇILANLAR'; container.appendChild(caption);
+        recent.forEach(function (item) {
+            var link = document.createElement('a'); link.className = 'list-group-item list-group-item-action'; link.href = item.url; link.textContent = item.label; container.appendChild(link);
+        });
+    }
+    renderRecent();
+    var modal = document.getElementById('commandPaletteModal');
+    if (modal) modal.addEventListener('shown.bs.modal', function () { container = document.getElementById('cmdRecent'); renderRecent(); });
+    if (/^\/parties\/(\d+|work-orders)/.test(location.pathname)) {
+        var heading = document.querySelector('h1');
+        var current = {url: location.pathname + location.search, label: heading ? heading.textContent.trim() : 'İş emirleri'};
+        recent = [current].concat(recent.filter(function (item) { return item.url !== current.url; })).slice(0, 6);
+        try { sessionStorage.setItem(key, JSON.stringify(recent)); } catch (_) {}
+    }
+    document.addEventListener('keydown', function (event) {
+        if (!event.altKey || event.key !== 'Enter') return;
+        var action = modal && modal.classList.contains('show') ? modal.querySelector('a[href*="/payments/collect?party_id="]') : document.querySelector('[data-quick-collect]');
+        if (action) { event.preventDefault(); action.click(); }
+    });
+});
