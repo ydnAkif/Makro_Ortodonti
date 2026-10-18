@@ -146,6 +146,13 @@ def detail_makbuz(party_id):
         from app.services.makbuz_account_service import account_statement
 
         statement = account_statement(makbuz)
+    import calendar
+
+    from app.services.makbuz_account_service import received_between
+
+    month_received = received_between(
+        party_id, date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+    )
 
     return render_template(
         "makbuzlar/detail.html",
@@ -157,6 +164,7 @@ def detail_makbuz(party_id):
         status_labels=STATUS_LABELS,
         makbuz=makbuz,
         statement=statement,
+        month_received=month_received,
         total_apparatus=total_apparatus,
         total_extra=total_extra,
         total_price=total_price,

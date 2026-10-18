@@ -241,7 +241,7 @@ def invalidate_preparation(summary: Makbuz) -> None:
 AUTO_MODES = {
     "manual": "Elle · her doktor için düğmeyle",
     "monthly": "Ay sonunda toplu (önerilen) · ayın 1'inde önceki ay için",
-    "payment": "Tahsilat alınınca · ödemenin kapattığı aylar için",
+    "payment": "Tahsilat alınınca · ödenen tutar kadar (KDV dahil)",
 }
 
 
@@ -294,11 +294,15 @@ def period_summaries(year: int, month: int) -> list[Makbuz]:
     )
 
 
-def prepare_after_payment(summaries: list[Makbuz]) -> None:
-    """Ayar "tahsilat alınınca" ise ödemenin dokunduğu aylar için taslak hazırlar; ödemeyi asla engellemez."""
+def prepare_after_payment(receipt) -> None:
+    """Ayar "tahsilat alınınca" ise ödenen tutar kadar fatura taslağı hazırlar; ödemeyi asla engellemez."""
     if auto_mode() != "payment":
         return
-    prepare_many(summaries)
+    try:
+        with db.session.begin_nested():
+            prepare_receipt_document(receipt)
+    except ValueError:
+        pass
 
 
 def delete_draft(summary: Makbuz) -> str:
@@ -318,5 +322,122 @@ def delete_draft(summary: Makbuz) -> str:
     summary.einvoice_ettn = None
     summary.einvoice_status = None
     summary.einvoice_error = None
+    db.session.flush()
+    return number
+
+
+def _seller() -> InvoiceParty:
+    seller = InvoiceParty(
+        get_setting("clinic_name"),
+        get_setting("tax_id"),
+        get_setting("clinic_tax_office"),
+        get_setting("clinic_email"),
+        get_setting("clinic_address"),
+    )
+    if not all((seller.title, seller.tax_id, seller.tax_office, seller.email, seller.address)):
+        raise ValueError("Önce laboratuvarın ünvan, vergi no, vergi dairesi, e-posta ve adres bilgilerini tamamlayın.")
+    return seller
+
+
+def receipt_split(amount: Decimal) -> tuple[Decimal, Decimal]:
+    """Ödenen tutar KDV dahildir: matrah + KDV = ödenen (KDV %10)."""
+    from app.constants import VAT_RATE
+
+    gross = money(amount)
+    net = money(gross * Decimal("100") / (Decimal("100") + VAT_RATE))
+    return net, money(gross - net)
+
+
+def receipt_digest(receipt) -> str:
+    party = receipt.party
+    source = [
+        receipt.id,
+        str(receipt.amount),
+        str(receipt.payment_date),
+        bool(receipt.voided_at),
+        party.billing_title,
+        party.tax_id,
+        party.tax_office,
+        party.email,
+        party.address,
+    ]
+    source += [
+        get_setting(key) for key in ("clinic_name", "tax_id", "clinic_tax_office", "clinic_email", "clinic_address")
+    ]
+    return hashlib.sha256(json.dumps(source, ensure_ascii=False).encode()).hexdigest()
+
+
+def receipt_document(receipt) -> EInvoiceDocument | None:
+    return db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.receipt_id == receipt.id))
+
+
+def receipt_draft_is_current(row: EInvoiceDocument, receipt) -> bool:
+    return row.status == "prepared" and row.source_digest == receipt_digest(receipt)
+
+
+def prepare_receipt_document(receipt) -> EInvoiceDocument:
+    """Tahsilat fişindeki ödenen tutar kadar (KDV dahil) fatura taslağı; hangi borca dağıtıldığına bakmaz."""
+    from app.constants import VAT_RATE
+
+    party = receipt.party
+    if receipt.voided_at:
+        raise ValueError("İptal edilmiş tahsilat için fatura hazırlanamaz.")
+    if not party.applies_kdv:
+        raise ValueError("Yalnız KDV uygulanan doktorlar için fatura hazırlanır.")
+    missing = missing_invoice_fields(party)
+    if missing:
+        raise ValueError("Eksik veya geçersiz doktor bilgileri: " + ", ".join(missing))
+    seller = _seller()
+    existing = receipt_document(receipt)
+    if existing and existing.status not in ("prepared", "stale"):
+        raise ValueError("İşlenmiş belge yeniden hazırlanamaz.")
+    net, vat = receipt_split(receipt.amount)
+    invoice_no = existing.invoice_no if existing else next_invoice_number(date.today().year)
+    ettn = existing.ettn if existing else str(uuid4())
+    document = UBLTRDocument(
+        invoice_no,
+        ettn,
+        date.fromisoformat(json.loads(existing.payload_json)["issue_date"]) if existing else date.today(),
+        seller,
+        InvoiceParty(
+            party.billing_title or "",
+            party.tax_id or "",
+            party.tax_office or "",
+            party.email or "",
+            party.address or "",
+        ),
+        (
+            InvoiceLine(
+                f"Ortodontik laboratuvar hizmeti · {receipt.payment_date.strftime('%d.%m.%Y')} ödemesi ({receipt.receipt_no})",
+                net,
+                VAT_RATE,
+                vat,
+            ),
+        ),
+        net,
+        vat,
+        money(receipt.amount),
+    )
+    row = existing or EInvoiceDocument(receipt_id=receipt.id, invoice_no=invoice_no, ettn=ettn)
+    row.payload_json = document.to_json()
+    row.status = "prepared"
+    row.source_digest = receipt_digest(receipt)
+    db.session.add(row)
+    db.session.flush()
+    return row
+
+
+def delete_receipt_draft(receipt) -> str:
+    row = receipt_document(receipt)
+    if row is None:
+        raise ValueError("Bu tahsilat için silinecek fatura taslağı yok.")
+    if row.status not in ("prepared", "stale"):
+        raise ValueError("Entegratöre gönderilmiş belge silinemez.")
+    number = row.invoice_no
+    prefix, year, serial = number[:3], number[3:7], number[7:]
+    sequence = db.session.get(EInvoiceSequence, (prefix, int(year))) if year.isdigit() else None
+    if sequence is not None and serial.isdigit() and sequence.last_number == int(serial):
+        sequence.last_number -= 1
+    db.session.delete(row)
     db.session.flush()
     return number

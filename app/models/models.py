@@ -625,7 +625,9 @@ class EInvoiceDocument(Base, TimestampMixin):
 
     __tablename__ = "einvoice_documents"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    makbuz_id: Mapped[int] = mapped_column(ForeignKey("makbuzlar.id"), nullable=False, unique=True)
+    # Aylık işe göre taslak makbuz_id, tahsilata göre (ödenen tutar kadar) taslak receipt_id taşır.
+    makbuz_id: Mapped[int | None] = mapped_column(ForeignKey("makbuzlar.id"), nullable=True, unique=True)
+    receipt_id: Mapped[int | None] = mapped_column(ForeignKey("receipts.id"), nullable=True, unique=True)
     invoice_no: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
     ettn: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="prepared")

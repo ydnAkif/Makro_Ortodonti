@@ -5,13 +5,13 @@
   <div>
     <span class="page-eyebrow">Faturalanacaklar / taslak</span>
     <h1 class="page-title">Fatura taslağı {{ doc.invoice_no }}</h1>
-    <p class="page-lede"><a href="{{ url_for('parties.detail_party', party_id=summary.party_id) }}">{{ summary.party.display_name }}</a> · {{ doc.lines[0].description if doc.lines else '' }}</p>
+    <p class="page-lede"><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a> · {{ doc.lines[0].description if doc.lines else '' }}</p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-outline-secondary" href="{{ url_for('einvoices.index', year=summary.year, month=summary.month) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Faturalanacaklar</a>
+    <a class="btn btn-outline-secondary" href="{{ back_url }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Faturalanacaklar</a>
     <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</button>
     {% if has_permission(current_user, 'settings.manage') and document.status in ('prepared', 'stale') %}
-    <form method="POST" action="{{ url_for('einvoices.delete_draft_route', makbuz_id=summary.id) }}" data-confirm="{{ doc.invoice_no }} numaralı fatura taslağı silinsin mi? Hesap özeti ve tahsilatlar etkilenmez.">
+    <form method="POST" action="{{ delete_url }}" data-confirm="{{ doc.invoice_no }} numaralı fatura taslağı silinsin mi? Hesap özeti ve tahsilatlar etkilenmez.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> Taslağı sil</button>
     </form>

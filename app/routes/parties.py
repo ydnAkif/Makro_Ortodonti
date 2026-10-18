@@ -551,7 +551,19 @@ def detail_party(party_id):
         party.previous_balance_outstanding
         + sum((m.outstanding_amount for m in account_summaries if m.affects_balance), Decimal("0.00"))
     )
-    period_collected = money(sum((m.collected_amount for m in period_summaries), Decimal("0.00")))
+    # Dönem tahsilatı = dönemde alınan ödemeler (fiş tarihi); en eski borca düşen ödemeler de görünür.
+    from app.services.makbuz_account_service import received_between
+
+    if view == "all":
+        period_collected = received_between(party_id, date(2000, 1, 1), date(9999, 12, 31))
+    elif view == "year":
+        period_collected = received_between(party_id, date(year, 1, 1), date(year, 12, 31))
+    else:
+        import calendar
+
+        period_collected = received_between(
+            party_id, date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+        )
     period_grand_total = money(total_overall + sum((m.vat_amount for m in period_summaries), Decimal("0.00")))
     open_summary = next(
         (

@@ -11,6 +11,9 @@
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</a>
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id, download=1) }}"><i class="bi bi-download" aria-hidden="true"></i> PDF</a>
         <a class="btn btn-outline-secondary" href="{{ url_for('ledger.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
+        {% if receipt.party.applies_kdv and not receipt.voided_at and has_permission(current_user, 'settings.manage') %}
+        <form method="POST" action="{{ url_for('einvoices.prepare_receipt', receipt_id=receipt.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary" type="submit"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Ödenen kadar fatura taslağı</button></form>
+        {% endif %}
         {% if has_permission(current_user, 'messaging.use') and not receipt.voided_at %}
         <form method="POST" action="{{ url_for('payments.send_receipt', receipt_id=receipt.id) }}" data-confirm="{{ receipt.receipt_no }} numaralı fiş {{ receipt.party.display_name }} adlı doktora WhatsApp ile gönderilsin mi?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

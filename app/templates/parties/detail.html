@@ -22,7 +22,7 @@
 {% endif %}
 <div class="stat-strip account-overview" id="account-overview" aria-label="Doktor hesabı">
   {{ stat(period_label ~ ' · toplam', period_grand_total|tl, note='Net ' ~ (total_overall|tl) ~ ' · KDV ' ~ ((period_grand_total - total_overall)|tl), icon='clipboard2-pulse', href=url_for('makbuzlar.detail_makbuz', party_id=party.id, year=year, month=month) if view == 'month' else none) }}
-  {{ stat('Dönem tahsilatı', period_collected|tl, note='Seçili döneme kaydedilen ödemeler', icon='wallet2', tone='positive', href=url_for('ledger.party_ledger', party_id=party.id)) }}
+  {{ stat('Dönem tahsilatı', period_collected|tl, note='Bu dönemde alınan ödemeler (hangi borca düştüğünden bağımsız)', icon='wallet2', tone='positive', href=url_for('ledger.party_ledger', party_id=party.id)) }}
   {{ stat('Devreden borç', devreden_total|tl, note='Seçili dönemden önceki açık tutar', icon='arrow-return-right') }}
 </div>
 <nav class="doctor-tabs" aria-label="Doktor çalışma alanı">{% for key, label, icon in [('ozet','Özet','grid'), ('isler','İş emirleri','clipboard2-check'), ('ekstre','Ekstre','journal-text'), ('odemeler','Ödemeler','wallet2'), ('bilgiler','Bilgiler','person-vcard')] %}<a href="{{ url_for('parties.detail_party', party_id=party.id, sekme=key, year=year, month=month, view=view) }}"{% if active_tab == key %} class="active" aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}</a>{% endfor %}</nav>

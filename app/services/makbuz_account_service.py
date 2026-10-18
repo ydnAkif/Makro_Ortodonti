@@ -235,7 +235,7 @@ def record_payment(
         raise ValueError("Ödeme dağıtılamadı.")
     from app.services.einvoice_service import prepare_after_payment
 
-    prepare_after_payment([entry.makbuz for entry in receipt.makbuz_entries])
+    prepare_after_payment(receipt)
     return receipt
 
 
@@ -280,6 +280,9 @@ def record_opening_balance_payment(
     db.session.add(payment)
     party.previous_balance_payments.append(payment)
     db.session.flush()
+    from app.services.einvoice_service import prepare_after_payment
+
+    prepare_after_payment(receipt)
     return receipt
 
 
@@ -410,6 +413,11 @@ def void_receipt(
     for makbuz in affected:
         sync_makbuz_collection(makbuz)
     receipt.voided_at = datetime.now().astimezone()
+    from app.models.models import EInvoiceDocument
+
+    draft = db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.receipt_id == receipt.id))
+    if draft is not None and draft.status == "prepared":
+        draft.status = "stale"
     receipt.voided_by_id = actor_id
     receipt.void_reason = reason[:500]
     db.session.flush()
@@ -481,3 +489,16 @@ def balances_for(party_ids: list[int]) -> dict[int, Decimal]:
         .where(Party.id.in_(ids))
     )
     return {party_id: money(balance) for party_id, balance in db.session.execute(query)}
+
+
+def received_between(party_id: int, start: date, end: date) -> Decimal:
+    """Dönemde alınan ödemeler (fiş tarihine göre), hangi borca dağıtıldığından bağımsız; iptaller hariç."""
+    total = db.session.scalar(
+        db.select(func.coalesce(func.sum(Receipt.amount), 0)).where(
+            Receipt.party_id == party_id,
+            Receipt.voided_at.is_(None),
+            Receipt.payment_date >= start,
+            Receipt.payment_date <= end,
+        )
+    )
+    return money(total or 0)

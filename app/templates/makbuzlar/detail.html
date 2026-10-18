@@ -67,12 +67,12 @@
         <small class="stat-note">{% if makbuz.vat_applied %}%{{ '{:.0f}'.format(makbuz.vat_rate) }} · yalnızca bu ayın işine{% else %}Uygulanmıyor{% endif %}</small>
     </div>
     <div class="is-positive">
-        <span class="stat-head"><span class="stat-label">Bu döneme tahsil edilen</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span></span>
-        <strong>{{ makbuz.collected_amount|tl }}</strong>
+        <span class="stat-head"><span class="stat-label">Bu ay alınan ödeme</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span></span>
+        <strong>{{ month_received|tl }}</strong>
         {% if makbuz.grand_total > 0 %}
         {% set pct = [((makbuz.collected_amount / makbuz.grand_total) * 100)|int, 100]|min %}
-        <div class="meter mt-2{% if pct >= 100 %} is-done{% endif %}" role="img" aria-label="Dönem toplamının yüzde {{ pct }}'i tahsil edildi"><span style="width: {{ pct }}%"></span></div>
-        <small class="stat-note mt-1">Dönem toplamı {{ makbuz.grand_total|tl }} · kalan {{ makbuz.outstanding_amount|tl }}</small>
+        <div class="meter mt-2{% if pct >= 100 %} is-done{% endif %}" role="img" aria-label="Bu ayın hesabının yüzde {{ pct }}'i kapandı"><span style="width: {{ pct }}%"></span></div>
+        <small class="stat-note mt-1">{% if month_received > makbuz.collected_amount %}{{ (month_received - makbuz.collected_amount)|tl }} önce eski/açılış borcuna düştü · {% endif %}Bu ayın hesabından kapanan {{ makbuz.collected_amount|tl }} / {{ makbuz.grand_total|tl }}</small>
         {% endif %}
     </div>
     <div class="{% if statement and statement.total_due > 0 %}is-balance{% else %}is-positive{% endif %}">
