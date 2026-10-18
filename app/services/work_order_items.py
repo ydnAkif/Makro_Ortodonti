@@ -104,7 +104,8 @@ def line_items(wo: WorkOrder) -> list[LineItem]:
             lines.extend(_group_lines(items, total, eur_rate, usd_rate))
         elif items is None:  # düz metin (eski kayıt veya Excel aktarımı)
             names = WorkOrder._item_names(raw)
-            lines.append(LineItem(", ".join(names) or fallback, total))
+            if names or total:
+                lines.append(LineItem(", ".join(names) or fallback, total))
         elif total:
             lines.append(LineItem(fallback, total))
     # Düzeltme satırları kalemlerin arasına değil, listenin sonuna yazılır.

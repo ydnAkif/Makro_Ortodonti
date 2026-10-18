@@ -16,7 +16,7 @@
 
 <div class="today-strip" aria-label="Bugün dikkat isteyenler">
   {% if pending_send_count %}
-  <a class="today-chip is-warn" href="{{ url_for('makbuzlar.list_makbuzlar', year=prev_period[0], month=prev_period[1], status_filter='draft') }}"><i class="bi bi-send" aria-hidden="true"></i>{{ months_tr[prev_period[1]] }} özetlerinden {{ pending_send_count }} tanesi gönderilmedi</a>
+  <a class="today-chip is-warn" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ months_tr[prev_period[1]] }} kapanışı: {{ pending_send_count }} özet gönderilmedi</a>
   {% endif %}
   {% if overdue_count %}
   <a class="today-chip is-warn" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i>{{ overdue_count }} doktorun 60 günü aşan borcu var</a>

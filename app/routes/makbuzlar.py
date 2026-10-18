@@ -265,6 +265,8 @@ def bulk_send_makbuzlar():
 
     started, message = MakbuzSendQueue.start_batch(makbuz_ids)
     flash(message, "info" if started else "danger")
+    if request.form.get("return_to") == "close":
+        return redirect(url_for("makbuzlar.month_close", year=year, month=month, sending=1 if started else None))
     return redirect(
         url_for(
             "makbuzlar.list_makbuzlar",
@@ -273,6 +275,54 @@ def bulk_send_makbuzlar():
             sending=1 if started else None,
         )
     )
+
+
+def _default_close_period() -> tuple[int, int]:
+    today = date.today()
+    return (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+
+
+@makbuzlar_bp.route("/kapanis")
+@login_required
+@permissions_required("billing.view")
+def month_close():
+    """Ay kapanışı: özetler, kontrol, gönderim ve başarısızları yeniden deneme."""
+    from app.constants import MONTH_NAMES
+    from app.services.month_close_service import month_close as build_month_close
+
+    default_year, default_month = _default_close_period()
+    year = request.args.get("year", default_year, type=year_arg)
+    month = request.args.get("month", default_month, type=month_arg)
+    prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
+    next_year, next_month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return render_template(
+        "makbuzlar/close.html",
+        close=build_month_close(year, month),
+        year=year,
+        month=month,
+        period_label=f"{MONTH_NAMES[month]} {year}",
+        prev_period=(prev_year, prev_month),
+        next_period=(next_year, next_month),
+        sending=request.args.get("sending") == "1",
+    )
+
+
+@makbuzlar_bp.route("/kapanis/olustur", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def month_close_generate():
+    from app.services.month_close_service import generate_missing
+
+    default_year, default_month = _default_close_period()
+    year = request.form.get("year", default_year, type=year_arg)
+    month = request.form.get("month", default_month, type=month_arg)
+    try:
+        created = generate_missing(year, month)
+        flash(f"{created} doktor için aylık hesap özeti oluşturuldu.", "success")
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+    return redirect(url_for("makbuzlar.month_close", year=year, month=month))
 
 
 @makbuzlar_bp.route("/send-status")

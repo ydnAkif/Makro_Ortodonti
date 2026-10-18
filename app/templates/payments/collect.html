@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Tahsilat al - {{ clinic_name }}{% endblock %}
+
+{% block content %}
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">Tahsilat</span>
+        <h1 class="page-title">Tahsilat al</h1>
+        <p class="page-lede">{% if party %}{{ party.display_name }} · açık bakiye {{ balance|tl }}{% else %}Doktoru seçin; tutar açık hesaplara otomatik dağıtılır.{% endif %}</p>
+    </div>
+    {% if party %}
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger', party_id=party.id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
+    </div>
+    {% endif %}
+</header>
+
+<div class="collect-grid">
+    <section class="panel">
+        <form method="POST" action="{{ url_for('payments.collect') }}" id="collect-form">
+            <div class="mb-3">
+                <label for="collect-party" class="form-label">Doktor <span class="text-danger">*</span></label>
+                <div class="treatment-picker">
+                    <div class="treatment-picker__search">
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        <input type="text" class="form-control" id="collect-party" {% if not party %}autofocus{% endif %}
+                               value="{{ party.display_name if party else '' }}" placeholder="Doktor ara" autocomplete="off"
+                               role="combobox" aria-autocomplete="list" aria-controls="collect-party-dropdown" aria-expanded="false" required
+                               data-party-picker="collect-dentists" data-picker-target="collect-party-id"
+                               data-picker-navigate="{{ url_for('payments.collect') }}?party_id={id}">
+                        <div class="typeahead-list treatment-picker__menu list-group" id="collect-party-dropdown" role="listbox" style="display:none;"></div>
+                    </div>
+                    <input type="hidden" id="collect-party-id" name="party_id" value="{{ party.id if party else '' }}">
+                    <script type="application/json" id="collect-dentists">{{ dentists|tojson }}</script>
+                </div>
+            </div>
+
+            {% if party and balance <= 0 %}
+            <div class="empty-state-card">
+                <div class="empty-state-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+                <h5>Açık bakiye yok</h5>
+                <p>{{ party.display_name }} için bekleyen tahsilat bulunmuyor.</p>
+            </div>
+            {% elif party %}
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label for="paid_amount" class="form-label">Tutar (₺) <span class="text-danger">*</span></label>
+                    <input type="number" step="0.01" min="0.01" max="{{ '%.2f'|format(balance) }}" class="form-control form-control-lg num-cell" id="paid_amount" name="paid_amount"
+                           value="{{ form.get('paid_amount', '%.2f'|format(balance)) }}" autofocus data-select-on-focus required>
+                </div>
+                <div class="col-sm-6">
+                    <label for="paid_at" class="form-label">Tarih <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control form-control-lg" id="paid_at" name="paid_at" value="{{ form.get('paid_at', today.isoformat()) }}" required>
+                </div>
+                <div class="col-12">
+                    <div class="quick-amounts" aria-label="Hızlı tutar">
+                        <button type="button" class="quick-amount" data-amount="{{ '%.2f'|format(balance) }}">Tüm bakiye · {{ balance|tl }}</button>
+                        {% if accounts|length > 1 %}
+                        {# Tutar önce en yeni aya gider; bu yüzden yalnızca o ayın kalanı hızlı seçenektir. #}
+                        <button type="button" class="quick-amount" data-amount="{{ '%.2f'|format(accounts[0].outstanding) }}">Yalnız {{ accounts[0].label }} · {{ accounts[0].outstanding|tl }}</button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label d-block">Ödeme yöntemi</span>
+                    <div class="segmented method-picker" role="radiogroup" aria-label="Ödeme yöntemi">
+                        {% set chosen = form.get('payment_method', 'cash') %}
+                        {% for key, label in method_labels.items() %}
+                        <input type="radio" class="btn-check" name="payment_method" id="method-{{ key }}" value="{{ key }}" {% if key == chosen %}checked{% endif %}>
+                        <label class="btn btn-sm" for="method-{{ key }}">{{ label }}</label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <label for="payment_reference" class="form-label">Referans no</label>
+                    <input type="text" class="form-control" id="payment_reference" name="payment_reference" value="{{ form.get('payment_reference', '') }}" placeholder="Çek no, işlem no vb.">
+                </div>
+                <div class="col-sm-6">
+                    <label for="collect-notes" class="form-label">Not</label>
+                    <input type="text" class="form-control" id="collect-notes" name="notes" value="{{ form.get('notes', '') }}" placeholder="Örn. kalanı gelecek hafta">
+                </div>
+            </div>
+            <hr>
+            <div class="form-actions">
+                <a href="{{ url_for('parties.detail_party', party_id=party.id) }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> İptal</a>
+                <button type="submit" class="btn btn-success"><i class="bi bi-check-lg" aria-hidden="true"></i> <span id="collect-submit-label">{{ balance|tl }} tahsil et</span></button>
+            </div>
+            {% endif %}
+        </form>
+    </section>
+
+    {% if party and balance > 0 %}
+    <aside class="panel collect-preview" aria-live="polite">
+        <h2 class="panel-title">Bu tahsilat şöyle dağıtılacak</h2>
+        <ol class="allocation-list" id="allocation-list"></ol>
+        <dl class="receipt-totals collect-preview__totals">
+            <div><dt>Açık bakiye</dt><dd>{{ balance|tl }}</dd></div>
+            <div class="is-positive"><dt>Bu tahsilat</dt><dd id="allocation-paid">—</dd></div>
+            <div class="is-strong"><dt>Kalan bakiye</dt><dd id="allocation-left">—</dd></div>
+        </dl>
+        <p class="text-muted small mb-0">Önce en yeni ay, sonra eskiden yeniye açık aylar, en son devreden borç kapanır. Tek fiş kesilir; geri alma her zaman fişin tamamı içindir.</p>
+        <script type="application/json" id="collect-accounts">{{ accounts|tojson }}</script>
+    </aside>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var amountInput = document.getElementById('paid_amount');
+    var source = document.getElementById('collect-accounts');
+    if (!amountInput || !source) return;
+    var accounts = JSON.parse(source.textContent);
+    var total = accounts.reduce(function (sum, a) { return sum + a.outstanding; }, 0);
+    var fmt = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    function tl(v) { return '₺' + fmt.format(v); }
+    var list = document.getElementById('allocation-list');
+    var paidEl = document.getElementById('allocation-paid');
+    var leftEl = document.getElementById('allocation-left');
+    var label = document.getElementById('collect-submit-label');
+
+    function render() {
+        var amount = Math.max(0, Math.min(parseFloat(amountInput.value) || 0, total));
+        var remaining = Math.round(amount * 100);
+        list.innerHTML = '';
+        accounts.forEach(function (account) {
+            var cents = Math.round(account.outstanding * 100);
+            var share = Math.min(remaining, cents);
+            remaining -= share;
+            var li = document.createElement('li');
+            li.className = 'allocation-row' + (share === 0 ? ' is-untouched' : (share >= cents ? ' is-closed' : ' is-partial'));
+            var name = document.createElement('span');
+            name.className = 'allocation-row__label';
+            name.textContent = account.label;
+            var bar = document.createElement('span');
+            bar.className = 'allocation-row__bar';
+            var fill = document.createElement('span');
+            fill.style.width = (cents ? (share * 100 / cents) : 0) + '%';
+            bar.appendChild(fill);
+            var value = document.createElement('span');
+            value.className = 'allocation-row__value';
+            value.textContent = share ? tl(share / 100) + (share >= cents ? ' · kapanır' : ' / ' + tl(account.outstanding)) : tl(account.outstanding) + ' açık kalır';
+            li.appendChild(name);
+            li.appendChild(bar);
+            li.appendChild(value);
+            list.appendChild(li);
+        });
+        paidEl.textContent = tl(amount);
+        leftEl.textContent = tl(Math.max(total - amount, 0));
+        if (label) label.textContent = tl(amount) + ' tahsil et';
+        amountInput.setCustomValidity((parseFloat(amountInput.value) || 0) > total + 0.001 ? 'Tutar açık bakiyeyi (' + tl(total) + ') aşamaz.' : '');
+    }
+    amountInput.addEventListener('input', render);
+    document.querySelectorAll('.quick-amount').forEach(function (button) {
+        button.addEventListener('click', function () {
+            amountInput.value = button.dataset.amount;
+            render();
+            amountInput.focus();
+        });
+    });
+    render();
+});
+</script>
+{% endblock %}

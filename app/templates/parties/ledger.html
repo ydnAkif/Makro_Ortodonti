@@ -10,11 +10,14 @@
     <p class="page-lede">{{ ledger.start.strftime('%d.%m.%Y') }} – {{ ledger.end.strftime('%d.%m.%Y') }} · {{ ledger.lines|length }} hareket</p>
   </div>
   <div class="page-actions">
+    {% if has_permission(current_user, 'billing.edit') and current_balance > 0 %}
+    <a class="btn btn-success btn-sm" href="{{ url_for('payments.collect', party_id=party.id) }}"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>
+    {% endif %}
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger_pdf', party_id=party.id, **query) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i>Yazdır</a>
     <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.party_ledger_pdf', party_id=party.id, download=1, **query) }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF</a>
     {% if has_permission(current_user, 'messaging.use') %}
     <form method="POST" action="{{ url_for('parties.send_party_ledger', party_id=party.id, **query) }}" data-confirm="Cari ekstre {{ party.display_name }} adlı doktora WhatsApp ile gönderilsin mi?">
-      <button class="btn btn-primary btn-sm" type="submit" {% if not party.phone %}disabled title="Telefon kayıtlı değil"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp ile gönder</button>
+      <button class="btn btn-outline-primary btn-sm" type="submit" {% if not party.phone %}disabled title="Telefon kayıtlı değil"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp ile gönder</button>
     </form>
     {% endif %}
   </div>
@@ -39,14 +42,14 @@
 <div class="stat-strip">
   <div><span class="stat-label">Açılış bakiyesi</span><strong>{{ ledger.opening_balance|tl }}</strong><small class="stat-note">{{ ledger.start.strftime('%d.%m.%Y') }} öncesi</small></div>
   <div><span class="stat-label">Borç</span><strong>{{ ledger.total_debit|tl }}</strong><small class="stat-note">İş emirleri ve KDV</small></div>
-  <div class="is-positive"><span class="stat-label">Alacak</span><strong>{{ ledger.total_credit|tl }}</strong><small class="stat-note">Tahsilat fişleri</small></div>
+  <div class="is-positive"><span class="stat-label">Ödenen</span><strong>{{ ledger.total_credit|tl }}</strong><small class="stat-note">Ödeme fişleri</small></div>
   <div class="{% if ledger.closing_balance > 0 %}is-balance{% else %}is-positive{% endif %}"><span class="stat-label">Kapanış bakiyesi</span><strong>{{ ledger.closing_balance|tl }}</strong><small class="stat-note">{{ ledger.end.strftime('%d.%m.%Y') }} itibarıyla</small></div>
 </div>
 
 <section class="work-panel">
   <div class="table-responsive">
     <table class="table ledger-table">
-      <thead><tr><th>Tarih</th><th>Açıklama</th><th class="text-end">Borç</th><th class="text-end">Alacak</th><th class="text-end">Bakiye</th></tr></thead>
+      <thead><tr><th>Tarih</th><th>Açıklama</th><th class="text-end">Borç</th><th class="text-end">Ödenen</th><th class="text-end">Bakiye</th></tr></thead>
       <tbody>
         <tr class="is-opening"><td class="ledger-date">{{ ledger.start.strftime('%d.%m.%Y') }}</td><td>Açılış bakiyesi</td><td class="debit"></td><td class="credit"></td><td class="balance">{{ ledger.opening_balance|tl }}</td></tr>
         {% for line in ledger.lines %}

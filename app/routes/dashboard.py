@@ -139,19 +139,7 @@ def index():
         )
         if balance <= 0:
             continue
-        open_summary = next(
-            (
-                m
-                for m in sorted(summaries, key=lambda m: (m.year, m.month), reverse=True)
-                if m.outstanding_amount > 0 and m.affects_balance
-            ),
-            None,
-        )
-        collection_url = (
-            url_for("payments.mark_paid", makbuz_id=open_summary.id)
-            if open_summary
-            else url_for("payments.pay_previous_balance", party_id=doctor.id)
-        )
+        collection_url = url_for("payments.collect", party_id=doctor.id)
         doctor_balances.append({"party": doctor, "balance": balance, "collection_url": collection_url})
     doctor_balances.sort(key=lambda row: row["balance"], reverse=True)
 

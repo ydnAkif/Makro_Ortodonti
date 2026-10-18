@@ -395,7 +395,7 @@ def test_ledger_running_balance_matches_account_balance(app):
 
         full = build_ledger(party, date(2000, 1, 1), date(2026, 12, 31))
         assert full.opening_balance == Decimal("250.00")
-        assert [line.kind for line in full.lines] == ["work", "vat", "work", "payment", "vat"]
+        assert [line.kind for line in full.lines] == ["work", "vat", "work", "vat", "payment"]
         assert len([line for line in full.lines if line.kind == "payment"]) == 1  # bölünmüş ödeme tek satır
         assert full.closing_balance == party_balance(party) == Decimal("500.00")
 
@@ -403,6 +403,35 @@ def test_ledger_running_balance_matches_account_balance(app):
         assert september.opening_balance == Decimal("1350.00")
         assert september.closing_balance == Decimal("500.00")
         assert september.total_debit - september.total_credit == Decimal("-850.00")
+
+
+def test_ledger_mid_month_range_includes_this_months_kdv_after_void_and_repay(app):
+    """Bir ay içinde biten aralık (ör. "Bu yıl" = bugüne kadar) KDV'yi de içermeli.
+
+    KDV ay sonuna yazıldığında, geri alınıp yeniden girilen tam tahsilat ekstrede
+    görünüp KDV görünmüyordu ve doktor KDV kadar alacaklı çıkıyordu.
+    """
+    from app.services.ledger_service import build_ledger
+
+    with app.app_context():
+        pid = _doctor(applies_kdv=True)
+        _work(pid, date(2026, 10, 18), "2800")
+        makbuz = _makbuz(pid, 2026, 10)
+        assert makbuz.grand_total == Decimal("3080.00")
+
+        first = record_payment(makbuz, payment_date=date(2026, 10, 18), amount=Decimal("3080"), method="cash")
+        db.session.commit()
+        void_receipt(first)
+        db.session.commit()
+        record_payment(_makbuz(pid, 2026, 10), payment_date=date(2026, 10, 18), amount=Decimal("3080"), method="cash")
+        db.session.commit()
+
+        party = db.session.get(Party, pid)
+        assert party_balance(party) == Decimal("0.00")
+        this_year = build_ledger(party, date(2026, 1, 1), date(2026, 10, 18))
+        assert [line.kind for line in this_year.lines] == ["work", "vat", "payment"]
+        assert this_year.total_debit == Decimal("3080.00")
+        assert this_year.closing_balance == Decimal("0.00")
 
 
 def test_ledger_range_presets(app):

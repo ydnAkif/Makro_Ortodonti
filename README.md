@@ -4,6 +4,8 @@ Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat 
 
 V6 yeni bir görsel dil ("Kontur": sıcak taş zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/V6.md).
 
+V6.2 günlük akışı hızlandırır: tek ekranda tahsilat (dağılım önizlemeli), ay kapanışı, güne göre gruplanmış iş emri defteri, geçiş için Excel aktarımı ve hareketli geri bildirimler. [V6.2 notları](docs/V6.2.md).
+
 V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında aparey ve ekstra işlemler ayrı sütunlarda değil, tek listede kalem kalem ve TL tutarıyla yazar. Hesap özeti ekranı yeni tasarıma taşındı, açılır listelerdeki görünüm hatası ve rapor PDF'lerindeki taşmalar düzeltildi, kullanılmayan kod kaldırıldı.
 
 **Canlıya geçiş:** Laboratuvar 1 Ocak 2027'de Windows bir bilgisayarda kullanmaya başlar. Açılış borçları ve mevcut işler Excel'den aktarılacak, her ayın 1'inde hesap özetleri WhatsApp'tan gidecek, ardından KDV uygulanan doktorlara e-Fatura entegratörü üzerinden resmi fatura kesilecek. Excel aktarımı, Windows kurulumu ve e-Fatura bağlantısı henüz hazır değildir; ayrıntılar [TODO.md](TODO.md) içinde.

@@ -16,9 +16,11 @@ endblock %} {% block content %}
       </div>
       <div class="card-body">
         {% if status.connected %}
-        <div class="connection-state mb-3">
+        {% set just_connected = request.args.get('baglandi') == '1' %}
+        <div class="connection-state mb-3"{% if just_connected %} data-celebrate="connected"{% endif %}>
+          {% if just_connected %}<span class="connected-burst is-new me-2" data-celebrate-origin aria-hidden="true"><i class="bi bi-whatsapp"></i></span>{% endif %}
           <span class="connection-dot connection-dot--online" aria-hidden="true"></span>
-          <div><strong>Bağlı</strong>
+          <div><strong>Bağlı</strong>{% if just_connected %} <span class="text-muted">· özetler artık tek tıkla gidebilir</span>{% endif %}
           {% if status.phone_number %}
           <span class="text-muted d-block">{{ status.phone_number }}</span>
           {% endif %} {% if status.connected_at %}
@@ -733,6 +735,13 @@ endblock %} {% block content %}
         }
         list.appendChild(li);
       });
+      if (jobRunning && !job.running && window.MakroMotion) {
+        if (job.failed) window.MakroMotion.toast(job.sent + " özet gönderildi, " + job.failed + " gönderilemedi.", "warning");
+        else {
+          window.MakroMotion.toast(job.sent + " aylık hesap özeti WhatsApp ile gönderildi.", "success");
+          window.MakroMotion.confetti(jobEl);
+        }
+      }
       jobRunning = job.running;
     }
 
@@ -747,7 +756,9 @@ endblock %} {% block content %}
         })
         .then(function (data) {
           if (!isConnected && data.connected) {
-            window.location.reload();
+            var connectedUrl = new URL(window.location.href);
+            connectedUrl.searchParams.set("baglandi", "1");
+            window.location.replace(connectedUrl.toString());
             return;
           }
           renderConnection(data);

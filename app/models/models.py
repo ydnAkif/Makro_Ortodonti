@@ -107,6 +107,22 @@ class Party(Base, TimestampMixin):
         )
 
     @property
+    def missing_fields(self) -> list[str]:
+        """WhatsApp gönderimi ve (KDV'li doktorlarda) e-Fatura için eksik bilgiler."""
+        missing = [] if self.phone else ["telefon"]
+        if self.applies_kdv:
+            missing += [
+                label
+                for label, value in (
+                    ("e-posta", self.email),
+                    ("TCKN/VKN", self.tax_id),
+                    ("vergi dairesi", self.tax_office),
+                )
+                if not (value or "").strip()
+            ]
+        return missing
+
+    @property
     def previous_balance_outstanding(self) -> Decimal:
         return money(
             max(
@@ -307,7 +323,10 @@ class WorkOrder(Base, TimestampMixin):
                 if str(name).strip():
                     names.append(str(name).strip())
             return names
-        return [part.strip() for part in raw.replace("\n", ",").split(",") if part.strip()]
+        from app.services.validation_service import normalize_optional_text
+
+        # Eski kayıtlardaki "None", "-" gibi yer tutucular işlem adı değildir.
+        return [part.strip() for part in raw.replace("\n", ",").split(",") if normalize_optional_text(part)]
 
     @property
     def apparatus_names(self) -> list[str]:

@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "6.1.0"
+__version__ = "6.2.0"
 
 
 logger = logging.getLogger(__name__)
@@ -201,8 +201,16 @@ def create_app(config_class=Config) -> Flask:
         except Exception:
             whatsapp_state = "disconnected"
 
+        # Varlık sürümü dosya değişme zamanını içerir: CSS/JS her değişince tarayıcı yenisini indirir.
+        try:
+            static_dir = os.path.join(app.root_path, "static")
+            stamp = max(int(os.path.getmtime(os.path.join(static_dir, name))) for name in ("css/v6.css", "js/app.js"))
+        except OSError:
+            stamp = 0
+
         return {
             "app_version": f"v{__version__}",
+            "asset_version": f"{__version__}.{stamp}",
             "clinic_name": clinic_name,
             "portal_enabled": portal_enabled,
             "rate_health": rate_health,

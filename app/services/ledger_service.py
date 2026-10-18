@@ -90,17 +90,28 @@ def _all_lines(party: Party) -> list[LedgerLine]:
                 )
             )
 
+    # KDV satırı ayın son iş emri tarihine yazılır; ay sonuna yazılırsa ayın
+    # ortasında biten bir aralık (ör. "Bu yıl" = bugüne kadar) tahsilatı gösterip
+    # KDV'yi göstermez ve doktor alacaklı görünür.
+    last_work_date: dict[tuple[int, int], date] = {}
+    for wo in work_orders:
+        key = (wo.work_date.year, wo.work_date.month)
+        if key not in last_work_date or wo.work_date > last_work_date[key]:
+            last_work_date[key] = wo.work_date
+
     makbuzlar = db.session.execute(db.select(Makbuz).where(Makbuz.party_id == party.id)).scalars().all()
     for m in makbuzlar:
         if m.vat_amount and m.vat_amount > 0:
-            month_end = date(m.year, m.month, calendar.monthrange(m.year, m.month)[1])
+            vat_date = last_work_date.get(
+                (m.year, m.month), date(m.year, m.month, calendar.monthrange(m.year, m.month)[1])
+            )
             lines.append(
                 LedgerLine(
-                    month_end,
+                    vat_date,
                     "vat",
                     f"{MONTH_NAMES[m.month]} {m.year} KDV (%{m.vat_rate:.0f})",
                     debit=money(m.vat_amount),
-                    sort_key=(month_end, 1, m.id),
+                    sort_key=(vat_date, 1, m.id),
                 )
             )
 
@@ -120,7 +131,7 @@ def _all_lines(party: Party) -> list[LedgerLine]:
                 LedgerLine(
                     receipt.payment_date,
                     "payment",
-                    f"Tahsilat {receipt.receipt_no}" + (f" · {receipt.reference}" if receipt.reference else ""),
+                    f"Ödeme {receipt.receipt_no}" + (f" · {receipt.reference}" if receipt.reference else ""),
                     credit=money(receipt.amount),
                     receipt_id=receipt.id,
                     sort_key=(receipt.payment_date, 2, receipt.id),
@@ -131,7 +142,7 @@ def _all_lines(party: Party) -> list[LedgerLine]:
                 LedgerLine(
                     payment.payment_date,
                     "payment",
-                    "Tahsilat" + (f" · {payment.reference}" if payment.reference else ""),
+                    "Ödeme" + (f" · {payment.reference}" if payment.reference else ""),
                     credit=money(payment.amount),
                     sort_key=(payment.payment_date, 3, payment.id),
                 )

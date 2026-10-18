@@ -524,7 +524,7 @@ class WhatsAppService:
             for open_period in statement.previous_periods:
                 lines.append(
                     f"{open_period.period_label}: ₺{open_period.original_total:,.2f} hesap özeti"
-                    f" - ₺{open_period.collected:,.2f} tahsilat"
+                    f" - ₺{open_period.collected:,.2f} ödenen"
                     f" = ₺{open_period.outstanding:,.2f} kalan"
                 )
             prev_periods_text = "\n".join(lines) + "\n"

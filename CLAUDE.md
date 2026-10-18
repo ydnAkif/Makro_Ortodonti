@@ -12,7 +12,7 @@ It is not a generic clinic or hospital system. There are no appointment slots, n
 
 > **Deployment & go-live.** Production runs on a **Windows PC in the lab** (development happens on macOS). The lab starts using the system on **1 January 2027**: opening debts and existing work orders are imported from the owner's Excel, daily work orders are entered, statements go out via WhatsApp on the 1st of each month, then doctors' e-mail / TCKN / VKN / tax office are completed and official invoices are issued through an e-Fatura integrator. Anything platform-specific (paths, locks, schedulers, servers, fonts) must work on Windows.
 
-> **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); official e-fatura is planned through an external provider API selected by the owner, and is not connected yet. The owner's API request means consuming that provider API, not offering this application as an API service or issuing access tokens. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history).
+> **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); official e-fatura is planned through an external provider API selected by the owner, and is not connected yet. The owner's API request means consuming that provider API, not offering this application as an API service or issuing access tokens. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history). In everything a **doctor reads** (cari ekstre page/PDF, payment receipt PDF, WhatsApp captions) money in is "Ödeme" / "Ödenen", never "Alacak" or "Tahsilat" — those read as the lab's debt. Internal staff actions keep "Tahsilat".
 
 ---
 
@@ -45,8 +45,10 @@ run.py           Application entry point
 | `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, `MAKBUZ_STATUS_LABELS`, `TREATMENT_CATALOG` (single source for the treatment catalogue) |
 | `app/authz.py` | Central permission matrix (`admin = *`; `staff` limited) |
 | `app/services/makbuz_service.py` | Generates/syncs a monthly `Makbuz` from work orders |
-| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment` / `record_opening_balance_payment` (each creates one numbered `Receipt`), `void_receipt`, `party_balance` |
-| `app/services/ledger_service.py` | Doctor cari ekstre: dated debit/credit lines (work orders, monthly KDV, receipts) with running balance; closing balance equals `party_balance` |
+| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment` / `record_opening_balance_payment` (each creates one numbered `Receipt`), doctor-level `record_party_payment` + `party_open_accounts` / `allocate` (preview in the same order), `void_receipt`, `party_balance` |
+| `app/services/ledger_service.py` | Doctor cari ekstre: dated debit/credit lines (work orders, monthly KDV, receipts) with running balance; closing balance equals `party_balance`. The monthly KDV line is dated on that month's **last work order date** (not month end), otherwise a range ending mid-month shows the payment without the KDV |
+| `app/services/month_close_service.py` | Ay kapanışı: missing statements, pre-send checks (no phone, > 2× 3-month average, ₺0 with work, KDV doctor without KDV), drafts, last failed send per statement |
+| `app/services/migration_import_service.py` | Go-live Excel import: header-alias column detection per sheet, `build_plan` (dry run, duplicate key = doctor+date+patient+total) → `apply_plan` (one `generate_makbuz` per doctor-month); `template_workbook` |
 | `app/services/cashflow_service.py` | Cash-flow board: monthly collections, target, receivables aging and 30-day forecast from the lab's own historical collection rates |
 | `app/services/document_pdf_service.py` | Receipt (tahsilat fişi) and ledger PDFs |
 | `app/services/work_order_items.py` | `line_items(wo)`: apparatus + extras as one itemised TL list (catalogue price × stored rate; rounding goes to the last item, larger gaps become a visible "Fiyat düzeltmesi" line). Used by every doctor-facing PDF and the statement page — never show separate Aparey/Ekstra columns to doctors |
@@ -60,7 +62,7 @@ run.py           Application entry point
 | `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
 | `app/static/css/v6.css` | **Design system** — the only stylesheet; all tokens live in its `:root` / `[data-bs-theme="dark"]` |
 
-Routes: `parties.py` (dentist CRUD, work orders, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send), `makbuzlar.py` (generate/send/delete statements), `payments.py` (collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (only `/api/v1/search` for the ⌘K palette; session-only), `health.py`. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
+Routes: `parties.py` (dentist CRUD, work orders incl. `/parties/work-orders/new` with in-form doctor picker, save-and-new, 30 s undo delete `/parties/work-orders/undo-delete`, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send, go-live import `/parties/gecis-aktarimi`), `makbuzlar.py` (generate/send/delete statements, month close `/makbuzlar/kapanis`), `payments.py` (doctor-level `/payments/collect`, per-period collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + WhatsApp send + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (only `/api/v1/search` for the ⌘K palette; session-only), `health.py`. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
 
 ---
 
@@ -159,6 +161,11 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - `.ledger-table` — cari ekstre rows by kind (`.is-work`, `.is-vat`, `.is-payment`, `.is-opening`)
 - `.party-card-item` with `.party-card-balance-band` — doctor cards (hover lift −3 px is asserted by e2e)
 - Jinja filter `|tl` formats money as `₺1,234.56`; `has_permission(user, perm)` is available in templates
+- `.wo-day` / `.wo-item` / `.wo-chip` — day-grouped work order book; `.btn-icon` — quiet icon buttons
+- `.collect-grid`, `.allocation-list`, `.quick-amount` — collect screen; `.receipt-totals` — statement-style totals
+- `.close-steps` (`.is-current`, `.is-done`, `.is-warn`) — month close stepper; `tr.is-flagged`, `.close-issue`
+- `[data-party-picker]` (app.js) — reusable Turkish-folded doctor combobox fed by a `<script type="application/json">`
+- Motion (end of v6.css + `window.MakroMotion` in app.js): entrance `rise-in`/`fade-in` on `main > *`, cards, rows; count-up on `.stat-strip strong`; `[data-celebrate="payment|connected"]` confetti; success alerts auto-close (6 s), flash category `undo` renders a "Geri al" form; POST submit buttons get `.is-busy` and block double submit. All of it is off under `prefers-reduced-motion` (e2e runs with `reduced_motion="reduce"`). Static assets are versioned `?v={{ asset_version }}` (version + file mtime) — keep it so changes are not hidden by the browser cache
 
 ## Technology stack
 

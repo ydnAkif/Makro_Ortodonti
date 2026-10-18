@@ -43,10 +43,12 @@
                                     <i class="bi bi-person" aria-hidden="true"></i>
                                     <input type="text" class="form-control" id="party-search" {% if not party %}autofocus{% endif %}
                                            value="{{ party.display_name if party else '' }}" placeholder="Doktor ara" autocomplete="off"
-                                           role="combobox" aria-autocomplete="list" aria-controls="party-dropdown" aria-expanded="false" required>
+                                           role="combobox" aria-autocomplete="list" aria-controls="party-dropdown" aria-expanded="false" required
+                                           data-party-picker="dentist-options" data-picker-target="party_id" data-picker-focus="#patient_name">
                                     <div class="typeahead-list treatment-picker__menu list-group" id="party-dropdown" role="listbox" style="display:none;"></div>
                                 </div>
                                 <input type="hidden" id="party_id" name="party_id" value="{{ party.id if party else '' }}">
+                                <script type="application/json" id="dentist-options">{{ dentists|tojson }}</script>
                             </div>
                         </div>
                     </div>
@@ -150,7 +152,7 @@
                             <i class="bi bi-check-lg"></i> {% if work_order %}Güncelle{% else %}Kaydet{% endif %}
                         </button>
                         {% if not work_order %}
-                        <button type="submit" class="btn btn-outline-primary" name="after_save" value="new" data-submit-new title="⇧⌘ / Ctrl Shift Enter">
+                        <button type="submit" class="btn btn-outline-primary" name="after_save" value="new" data-submit-new aria-keyshortcuts="Shift+Meta+Enter Shift+Control+Enter">
                             <i class="bi bi-plus-lg"></i> Kaydet ve yenisini ekle
                         </button>
                         {% endif %}
@@ -459,84 +461,6 @@ document.addEventListener('DOMContentLoaded', function() {
     var existingExtra = document.getElementById('extra_addons').value;
     selectedExtras = loadExistingItems(existingExtra, ekstraTreatments);
     if (selectedExtras.length) { renderExtraTags(); syncExtrasHidden(); }
-
-    // Doktor seçici: yalnızca yeni iş emrinde, listeden seçilen doktor kaydedilir.
-    const partySearch = document.getElementById('party-search');
-    if (partySearch) {
-        const dentists = {{ dentists|tojson }};
-        const partyMenu = document.getElementById('party-dropdown');
-        const partyIdField = document.getElementById('party_id');
-        let partyActive = -1;
-        let partyBlurTimer = null;
-
-        function choosePartyAt(index) {
-            const option = partyMenu.querySelectorAll('button')[index];
-            if (!option) return;
-            partyIdField.value = option.dataset.id;
-            partySearch.value = option.dataset.name;
-            partySearch.setCustomValidity('');
-            partyMenu.style.display = 'none';
-            partySearch.setAttribute('aria-expanded', 'false');
-            document.getElementById('patient_name').focus();
-        }
-
-        function renderPartyMenu(query) {
-            const nq = normalizeText(query);
-            const matches = dentists.filter(function(d) { return !nq || normalizeText(d.name).indexOf(nq) !== -1; }).slice(0, 30);
-            partyMenu.innerHTML = '';
-            partyActive = -1;
-            if (!matches.length) { partyMenu.style.display = 'none'; partySearch.setAttribute('aria-expanded', 'false'); return; }
-            matches.forEach(function(d, index) {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.id = 'party-option-' + index;
-                btn.className = 'list-group-item list-group-item-action treatment-picker__option';
-                btn.setAttribute('role', 'option');
-                btn.dataset.id = d.id;
-                btn.dataset.name = d.name;
-                btn.textContent = d.name;
-                btn.addEventListener('mousedown', function(e) { e.preventDefault(); clearTimeout(partyBlurTimer); choosePartyAt(index); });
-                partyMenu.appendChild(btn);
-            });
-            partyMenu.style.display = 'block';
-            partySearch.setAttribute('aria-expanded', 'true');
-        }
-
-        partySearch.addEventListener('input', function() {
-            partyIdField.value = '';
-            renderPartyMenu(this.value);
-        });
-        partySearch.addEventListener('focus', function() { this.select(); renderPartyMenu(partyIdField.value ? '' : this.value); });
-        partySearch.addEventListener('blur', function() {
-            partyBlurTimer = setTimeout(function() { partyMenu.style.display = 'none'; partySearch.setAttribute('aria-expanded', 'false'); }, 250);
-        });
-        partySearch.addEventListener('keydown', function(event) {
-            const options = Array.from(partyMenu.querySelectorAll('button'));
-            if (event.key === 'Escape') { partyMenu.style.display = 'none'; partySearch.setAttribute('aria-expanded', 'false'); return; }
-            if (event.metaKey || event.ctrlKey || partyMenu.style.display === 'none' || !options.length) return;
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                const step = event.key === 'ArrowDown' ? 1 : -1;
-                partyActive = partyActive < 0 ? (step > 0 ? 0 : options.length - 1) : (partyActive + step + options.length) % options.length;
-                options.forEach(function(option, index) {
-                    option.classList.toggle('is-keyboard-active', index === partyActive);
-                    option.setAttribute('aria-selected', String(index === partyActive));
-                });
-                partySearch.setAttribute('aria-activedescendant', options[partyActive].id);
-                options[partyActive].scrollIntoView({block: 'nearest'});
-            } else if (event.key === 'Enter') {
-                event.preventDefault();
-                choosePartyAt(partyActive < 0 ? 0 : partyActive);
-            }
-        });
-        partySearch.closest('form').addEventListener('submit', function(event) {
-            if (!partyIdField.value) {
-                event.preventDefault();
-                partySearch.setCustomValidity('Listeden bir doktor seçin.');
-                partySearch.reportValidity();
-            }
-        });
-    }
 
     updateTotal();
     // Seçili kalemleri, iş emri tarihine ait güncel kurla yeniden hesaplayarak çiz.

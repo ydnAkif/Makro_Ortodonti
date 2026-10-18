@@ -5,6 +5,7 @@
   <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="workspace-actions">
     <a href="{{ url_for('parties.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
+    {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('parties.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
   </div>
 </header>
@@ -16,6 +17,7 @@
 <div class="toolbar-panel flex-wrap justify-content-between">
   <form method="GET" action="{{ url_for('parties.list_parties') }}" class="list-search">
     <input type="hidden" name="status" value="{{ status }}">
+    {% if request.args.get('eksik') == '1' %}<input type="hidden" name="eksik" value="1">{% endif %}
     <div class="input-group">
       <label class="input-group-text" for="doctor-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Doktor ara</span></label>
       <input id="doctor-search" type="search" class="form-control js-live-search" name="search" value="{{ search }}" data-results="#parties-results" placeholder="Ad, telefon veya vergi no" autocomplete="off">
@@ -24,9 +26,11 @@
     </div>
   </form>
   <div class="d-flex align-items-center gap-3 flex-wrap"><nav class="list-tabs" aria-label="Doktor durumu">
+    {% set missing_only = request.args.get('eksik') == '1' %}
     {% for value, label in [('active', 'Aktif'), ('inactive', 'Pasif'), ('all', 'Tümü')] %}
-    <a href="{{ url_for('parties.list_parties', status=value, search=search) }}" {% if status == value %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
+    <a href="{{ url_for('parties.list_parties', status=value, search=search) }}" {% if status == value and not missing_only %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
     {% endfor %}
+    <a href="{{ url_for('parties.list_parties', status='active', eksik=1) }}" {% if missing_only %}aria-current="page" class="active"{% endif %} title="Telefonu ya da e-Fatura bilgisi eksik doktorlar"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Eksik bilgi</a>
   </nav>
   <div class="view-mode-toggle" id="partiesViewToggle" role="group" aria-label="Doktor görünümü">
     <button class="view-mode-btn active" type="button" data-view="grid" aria-pressed="true" aria-label="Kart görünümü"><i class="bi bi-grid" aria-hidden="true"></i></button>

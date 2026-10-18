@@ -2,7 +2,7 @@
 {% block title %}Tahsilatlar - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<header class="workspace-header"><div><h1>Tahsilatlar</h1><p>Bekleyen ödemeleri kaydedin ve doktor bakiyelerini izleyin.</p></div></header>
+<header class="workspace-header"><div><h1>Tahsilatlar</h1><p>Bekleyen ödemeleri kaydedin ve doktor bakiyelerini izleyin.</p></div>{% if has_permission(current_user, 'billing.edit') %}<div class="workspace-actions"><a href="{{ url_for('payments.collect') }}" class="btn btn-success btn-sm" data-shortcut-new><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a></div>{% endif %}</header>
 <div class="summary-line">
     <div>
         <span>Aylık özet toplamı</span>

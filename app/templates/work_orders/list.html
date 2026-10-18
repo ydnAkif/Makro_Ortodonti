@@ -2,18 +2,22 @@
 {% block title %}İş emirleri - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<header class="workspace-header">
-    <div><h1>İş emirleri</h1><p>Hasta, doktor ve işlem kayıtları</p></div>
-    <div class="workspace-actions">
-        <a href="{{ url_for('parties.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm me-1" target="_blank">
-            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF İndir
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">İş emri defteri</span>
+        <h1 class="page-title">İş emirleri</h1>
+        <p class="page-lede">{{ period_label }} · {{ total_work_orders_count }} iş emri · {{ doctor_count }} doktor{% if search %} · “{{ search }}” için {{ total_work_orders_count }} sonuç{% endif %}</p>
+    </div>
+    <div class="page-actions">
+        <a href="{{ url_for('parties.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm" target="_blank">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF İndir
         </a>
-        <a href="{{ url_for('parties.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm">Excel indir</a>
-        <a href="{{ url_for('parties.new_work_order') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Yeni iş emri</a>
+        <a href="{{ url_for('parties.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel</a>
+        <a href="{{ url_for('parties.new_work_order', return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if view == 'day' else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none)) }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Yeni iş emri</a>
     </div>
 </header>
 
-<div class="workorder-period-bar">
+<div class="toolbar-panel wo-toolbar">
     <nav class="period-switch" aria-label="İş emri dönemi">
         <a href="{{ url_for('parties.list_work_orders', view='day', date=today.isoformat(), search=search) }}" class="{% if view == 'day' %}active{% endif %}">Gün</a>
         <a href="{{ url_for('parties.list_work_orders', view='month', year=today.year, month=today.month, search=search) }}" class="{% if view == 'month' %}active{% endif %}">Ay</a>
@@ -61,109 +65,87 @@
             <label class="visually-hidden" for="workorder-search">İş emirlerinde ara</label>
             <input class="form-control" type="search" id="workorder-search" name="search" value="{{ search }}" placeholder="Doktor, hasta veya işlem ara">
         </div>
-        <button type="submit" class="btn btn-sm btn-primary">Ara</button>
-        {% if search %}<a href="{{ url_for('parties.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month) }}" class="btn btn-sm btn-outline-secondary">Temizle</a>{% endif %}
+                {% if search %}<a href="{{ url_for('parties.list_work_orders', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month) }}" class="btn btn-sm btn-outline-secondary">Temizle</a>{% endif %}
     </form>
 </div>
 
-<div class="summary-line workorder-summary" aria-label="{{ period_label }} özeti">
-    <div><span><i class="bi bi-calendar-event text-primary me-1" aria-hidden="true"></i>Dönem</span><strong>{{ period_label }}</strong></div>
-    <div><span><i class="bi bi-clipboard2-check text-secondary me-1" aria-hidden="true"></i>İş emri</span><strong>{{ total_work_orders_count }}</strong></div>
-    <div><span><i class="bi bi-person-badge text-info me-1" aria-hidden="true"></i>Doktor</span><strong>{{ doctor_count }}</strong></div>
-    <div><span><i class="bi bi-cash-stack text-success me-1" aria-hidden="true"></i>Toplam</span><strong>₺{{ "{:,.2f}".format(period_total) }}</strong></div>
+<div class="stat-strip wo-stats" aria-label="{{ period_label }} özeti">
+    <div>
+        <span class="stat-label">İş tutarı</span>
+        <strong>{{ period_total|tl }}</strong>
+        <small class="stat-note">KDV hariç</small>
+    </div>
+    <div>
+        <span class="stat-label">KDV</span>
+        <strong>{{ period_vat|tl }}</strong>
+        <small class="stat-note">KDV uygulanan doktorlar</small>
+    </div>
+    <div class="is-accent">
+        <span class="stat-label">Toplam</span>
+        <strong>{{ period_gross|tl }}</strong>
+        <small class="stat-note">KDV dahil</small>
+    </div>
+    <div>
+        <span class="stat-label">Ortalama iş</span>
+        <strong>{{ ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl }}</strong>
+        <small class="stat-note">{{ total_work_orders_count }} iş emri · {{ doctor_count }} doktor</small>
+    </div>
 </div>
 
-<section class="work-panel" aria-labelledby="workorder-ledger-title">
-    <div class="work-panel__header">
-        <div><h2 id="workorder-ledger-title">{{ period_label }}</h2><p>{{ 'Günlük' if view == 'day' else ('Yıllık' if view == 'year' else ('Tüm zamanlar' if view == 'all' else 'Aylık')) }} iş emri defteri{% if search %} · “{{ search }}” için {{ total_work_orders_count }} sonuç{% endif %}</p></div>
+{% set weekdays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] %}
+{% set month_names = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] %}
+<section class="work-panel wo-book" aria-label="{{ period_label }} iş emirleri">
+    {% for day in day_groups %}
+    <div class="wo-day" role="group" aria-label="{{ day.date.strftime('%d.%m.%Y') }}">
+        <header class="wo-day__head">
+            <time datetime="{{ day.date.isoformat() }}" class="wo-day__date">{{ day.date.day }} {{ month_names[day.date.month] }}{% if day.date.year != today.year %} {{ day.date.year }}{% endif %}</time>
+            <span class="wo-day__weekday">{% if day.date == today %}Bugün{% else %}{{ weekdays[day.date.weekday()] }}{% endif %}</span>
+            <span class="wo-day__meta">{{ day.rows|length }} iş · <strong>{{ day.total|tl }}</strong></span>
+        </header>
+        <ul class="wo-list">
+            {% for row in day.rows %}
+            {% set wo = row.wo %}
+            <li class="wo-item">
+                <div class="wo-item__who">
+                    <strong class="wo-item__patient">{{ wo.patient_name }}</strong>
+                    {% if wo.party %}<a class="wo-item__doctor" href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name }}</a>{% endif %}
+                </div>
+                <div class="wo-item__lines">
+                    {% if wo.is_remake %}<span class="wo-chip is-remake"><i class="bi bi-tools" aria-hidden="true"></i>Tamir / garanti</span>{% endif %}
+                    {% for item in row.lines %}
+                    <span class="wo-chip{% if item.is_adjustment %} is-adjustment{% endif %}">{{ item.name }} <small>{{ item.amount|tl }}</small></span>
+                    {% else %}
+                    {% if not wo.is_remake %}<span class="wo-chip is-empty">İşlem girilmemiş</span>{% endif %}
+                    {% endfor %}
+                    {% set note_value = wo.notes|clean_optional %}
+                    {% if note_value %}<p class="wo-item__note"><i class="bi bi-chat-left-text" aria-hidden="true"></i>{{ note_value }}</p>{% endif %}
+                </div>
+                <div class="wo-item__amount">
+                    <strong class="num-cell">{{ row.gross|tl }}</strong>
+                    {% if row.vat %}<small>KDV {{ row.vat|tl }} dahil</small>{% endif %}
+                </div>
+                <div class="wo-item__actions">
+                    <a href="{{ url_for('parties.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn-icon" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <form method="POST" action="{{ url_for('parties.delete_work_order', party_id=wo.party_id, wo_id=wo.id) }}" data-confirm="Bu iş emrini silmek istediğinize emin misiniz?">
+                        <input type="hidden" name="return_to" value="work_orders">
+                        <input type="hidden" name="return_view" value="{{ view }}">
+                        <input type="hidden" name="return_search" value="{{ search }}">
+                        {% if view == 'day' %}<input type="hidden" name="return_date" value="{{ selected_date.isoformat() }}">{% else %}<input type="hidden" name="return_year" value="{{ year }}"><input type="hidden" name="return_month" value="{{ month }}">{% endif %}
+                        <button type="submit" class="btn-icon is-danger" title="İş emrini sil" aria-label="{{ wo.patient_name }} iş emrini sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    </form>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
     </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle workorder-ledger">
-            <thead>
-                <tr>
-                    <th class="text-start col-w-date">Tarih</th>
-                    <th class="text-start">Doktor</th>
-                    <th class="text-start">Hasta</th>
-                    <th class="text-start">İşlem detayı</th>
-                    <th class="text-end">Tutar</th>
-                    <th class="text-end col-w-actions">İşlem</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for wo in work_orders %}
-                <tr>
-                    <td class="text-start col-w-date"><time class="workorder-date" datetime="{{ wo.work_date.isoformat() }}">{{ wo.work_date.strftime('%d.%m.%Y') }}</time></td>
-                    <td>
-                        <a class="link-underline" href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name if wo.party else '—' }}</a>
-                        {% if wo.party and wo.party.phone %}<small class="workorder-doctor-phone">{{ wo.party.phone|phone_display }}</small>{% endif %}
-                    </td>
-                    <td>{{ wo.patient_name }}</td>
-                    <td class="workorder-detail-cell">
-                        {% set items = wo.apparatus_type|fromjson %}
-                        <div class="workorder-line-group">
-                            <span class="workorder-line-label">Aparey</span>
-                            <div class="workorder-line-list">
-                        {% if items is iterable and items is not string and items|length > 0 %}
-                                {% for item in items %}
-                                <div class="workorder-line-item">
-                                    <strong>{{ item.name if item is mapping else item }}</strong>
-                                    {% if item is mapping %}<small>{{ "{:,.2f}".format(item.price|float) }} {{ item.currency|currency_symbol }}</small>{% endif %}
-                                </div>
-                                {% endfor %}
-                        {% else %}<div class="workorder-line-item"><strong>{{ wo.apparatus_type }}</strong></div>{% endif %}
-                            </div>
-                        </div>
-                        {% set extra_value = wo.extra_addons|clean_optional %}
-                        {% set extras = extra_value|fromjson %}
-                        <div class="workorder-line-group workorder-line-group--extra">
-                            <span class="workorder-line-label">Ekstra</span>
-                            <div class="workorder-line-list">
-                                {% if extras is iterable and extras is not string and extras|length > 0 %}
-                                    {% for extra in extras %}
-                                    <div class="workorder-line-item">
-                                        <strong>{{ extra.name if extra is mapping else extra }}</strong>
-                                        {% if extra is mapping %}<small>{{ "{:,.2f}".format(extra.price|float) }} {{ extra.currency|currency_symbol }}</small>{% endif %}
-                                    </div>
-                                    {% endfor %}
-                                {% elif extra_value %}<div class="workorder-line-item"><strong>{{ extra_value }}</strong></div>
-                                {% else %}<div class="workorder-line-item workorder-line-item--empty"><strong>-</strong></div>{% endif %}
-                            </div>
-                        </div>
-                        {% set note_value = wo.notes|clean_optional %}
-                        {% if note_value %}<div class="workorder-note"><i class="bi bi-journal-text" aria-hidden="true"></i><span>{{ note_value }}</span></div>{% endif %}
-                    </td>
-                    <td class="text-end">
-                        {% set islem_ucreti = wo.apparatus_price + wo.extra_price %}
-                        {% set kdv_tutari = (islem_ucreti * 10 / 100) if (wo.party and wo.party.applies_kdv) else 0 %}
-                        {% set islem_toplam = islem_ucreti + kdv_tutari %}
-                        <strong class="num-cell">₺{{ "{:,.2f}".format(islem_toplam) }}</strong>
-                        {% if kdv_tutari %}<small class="record-meta">KDV ₺{{ "{:,.2f}".format(kdv_tutari) }} dahil</small>{% endif %}
-
-                    </td>
-                    <td class="text-end workorder-row-actions">
-                        <a href="{{ url_for('parties.edit_work_order', party_id=wo.party_id, wo_id=wo.id, return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if selected_date else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none), return_search=search) }}" class="btn btn-sm btn-outline-secondary" title="İş emrini düzenle" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-                        <form method="POST" action="{{ url_for('parties.delete_work_order', party_id=wo.party_id, wo_id=wo.id) }}" class="d-inline" data-confirm="Bu iş emrini silmek istediğinize emin misiniz?">
-                            <input type="hidden" name="return_to" value="work_orders">
-                            <input type="hidden" name="return_view" value="{{ view }}">
-                            <input type="hidden" name="return_search" value="{{ search }}">
-                            {% if view == 'day' %}<input type="hidden" name="return_date" value="{{ selected_date.isoformat() }}">{% else %}<input type="hidden" name="return_year" value="{{ year }}"><input type="hidden" name="return_month" value="{{ month }}">{% endif %}
-                            <button type="submit" class="btn btn-sm btn-outline-danger" title="İş emrini sil" aria-label="{{ wo.patient_name }} iş emrini sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
-                        </form>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6">
-                    <div class="empty-state-card">
-                        <div class="empty-state-icon"><i class="bi bi-clipboard-x"></i></div>
-                        <h5>{% if search %}"{{ search }}" için sonuç bulunamadı{% else %}Bu Dönemde İş Emri Yok{% endif %}</h5>
-                        <p>{% if search %}Farklı bir arama terimi deneyin.{% else %}Doktor seçerek ilk iş emrini girin.{% endif %}</p>
-                        {% if not search and current_user.is_authenticated %}<a href="{{ url_for('parties.list_parties') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>İlk Kaydı Ekle</a>{% endif %}
-                    </div>
-                </td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    {% else %}
+    <div class="empty-state-card">
+        <div class="empty-state-icon"><i class="bi bi-clipboard-x" aria-hidden="true"></i></div>
+        <h5>{% if search %}“{{ search }}” için sonuç bulunamadı{% else %}Bu dönemde iş emri yok{% endif %}</h5>
+        <p>{% if search %}Farklı bir arama terimi deneyin.{% else %}İlk iş emrini girerek başlayın.{% endif %}</p>
+        {% if not search %}<a href="{{ url_for('parties.new_work_order') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
     </div>
+    {% endfor %}
 </section>
 {% include "components/list_pagination.html" %}
 {% endblock %}

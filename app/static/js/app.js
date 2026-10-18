@@ -256,9 +256,27 @@ document.addEventListener('DOMContentLoaded', function() {
     themeToggles.forEach(function(button) {
         button.addEventListener('click', function() {
             var next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-bs-theme', next);
-            try { localStorage.setItem('makro-theme', next); } catch (err) {}
-            syncThemeIcons();
+            function apply() {
+                document.documentElement.setAttribute('data-bs-theme', next);
+                try { localStorage.setItem('makro-theme', next); } catch (err) {}
+                syncThemeIcons();
+            }
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!document.startViewTransition || calm) { apply(); return; }
+            // Yeni tema düğmeden yayılan bir daireyle açılır.
+            var rect = button.getBoundingClientRect();
+            var x = rect.left + rect.width / 2;
+            var y = rect.top + rect.height / 2;
+            var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+            document.documentElement.classList.add('is-theme-switching');
+            var transition = document.startViewTransition(apply);
+            transition.finished.finally(function() { document.documentElement.classList.remove('is-theme-switching'); });
+            transition.ready.then(function() {
+                document.documentElement.animate(
+                    {clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)']},
+                    {duration: 520, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', pseudoElement: '::view-transition-new(root)'}
+                );
+            });
         });
     });
     syncThemeIcons();
@@ -421,6 +439,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (event.key === '/') {
                 var search = document.querySelector('#doctor-search, #doctor-workorder-query, #workorder-search, #catalog-search, input[name="search"]');
                 if (search) { event.preventDefault(); search.focus(); search.select(); }
+            } else if (event.altKey && (event.code === 'KeyT' || event.code === 'KeyK')) {
+                event.preventDefault();
+                window.location.href = event.code === 'KeyT' ? '/payments/collect' : '/makbuzlar/kapanis';
             } else if (event.altKey && event.code === 'KeyN') {
                 var action = document.querySelector('[data-shortcut-new]');
                 if (action) { event.preventDefault(); action.click(); }
@@ -511,5 +532,253 @@ document.addEventListener('DOMContentLoaded', function() {
         window.addEventListener('hashchange', function() { showSettingsSection(location.hash); });
         showSettingsSection(location.hash);
     }
+
+    // ── Doktor seçici (iş emri ve tahsilat formları) ─────────
+    // <input data-party-picker="<json script id>" data-picker-target="<hidden id>"
+    //        [data-picker-focus="<selector>"] [data-picker-navigate="/yol?party_id={id}">
+    function foldTr(value) {
+        return (value || '').toString().toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '');
+    }
+    document.querySelectorAll('[data-party-picker]').forEach(function(input) {
+        var source = document.getElementById(input.dataset.partyPicker);
+        var options = [];
+        try { options = JSON.parse(source ? source.textContent : '[]'); } catch (err) { options = []; }
+        var hidden = document.getElementById(input.dataset.pickerTarget);
+        var menu = document.getElementById(input.getAttribute('aria-controls'));
+        if (!hidden || !menu) return;
+        var active = -1;
+        var blurTimer = null;
+
+        function close() { menu.style.display = 'none'; input.setAttribute('aria-expanded', 'false'); }
+        function choose(index) {
+            var option = menu.querySelectorAll('button')[index];
+            if (!option) return;
+            hidden.value = option.dataset.id;
+            input.value = option.dataset.name;
+            input.setCustomValidity('');
+            close();
+            if (input.dataset.pickerNavigate) {
+                window.location.href = input.dataset.pickerNavigate.replace('{id}', encodeURIComponent(option.dataset.id));
+                return;
+            }
+            var next = input.dataset.pickerFocus && document.querySelector(input.dataset.pickerFocus);
+            if (next) next.focus();
+        }
+        function render(query) {
+            var q = foldTr(query);
+            var matches = options.filter(function(o) { return !q || foldTr(o.name).indexOf(q) !== -1; }).slice(0, 30);
+            menu.innerHTML = '';
+            active = -1;
+            if (!matches.length) { close(); return; }
+            matches.forEach(function(o, index) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = input.id + '-option-' + index;
+                btn.className = 'list-group-item list-group-item-action treatment-picker__option';
+                btn.setAttribute('role', 'option');
+                btn.dataset.id = o.id;
+                btn.dataset.name = o.name;
+                var name = document.createElement('span');
+                name.textContent = o.name;
+                btn.appendChild(name);
+                if (o.meta) {
+                    var meta = document.createElement('small');
+                    meta.textContent = o.meta;
+                    btn.appendChild(meta);
+                }
+                btn.addEventListener('mousedown', function(e) { e.preventDefault(); clearTimeout(blurTimer); choose(index); });
+                menu.appendChild(btn);
+            });
+            menu.style.display = 'block';
+            input.setAttribute('aria-expanded', 'true');
+        }
+        input.addEventListener('input', function() { hidden.value = ''; render(input.value); });
+        input.addEventListener('focus', function() { input.select(); render(hidden.value ? '' : input.value); });
+        input.addEventListener('blur', function() { blurTimer = setTimeout(close, 250); });
+        input.addEventListener('keydown', function(event) {
+            var buttons = Array.from(menu.querySelectorAll('button'));
+            if (event.key === 'Escape') { close(); return; }
+            if (event.metaKey || event.ctrlKey || menu.style.display === 'none' || !buttons.length) return;
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                var step = event.key === 'ArrowDown' ? 1 : -1;
+                active = active < 0 ? (step > 0 ? 0 : buttons.length - 1) : (active + step + buttons.length) % buttons.length;
+                buttons.forEach(function(b, i) {
+                    b.classList.toggle('is-keyboard-active', i === active);
+                    b.setAttribute('aria-selected', String(i === active));
+                });
+                input.setAttribute('aria-activedescendant', buttons[active].id);
+                buttons[active].scrollIntoView({block: 'nearest'});
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                choose(active < 0 ? 0 : active);
+            }
+        });
+        var form = input.closest('form');
+        if (form) {
+            form.addEventListener('submit', function(event) {
+                if (!hidden.value) {
+                    event.preventDefault();
+                    input.setCustomValidity('Listeden bir doktor seçin.');
+                    input.reportValidity();
+                }
+            });
+        }
+    });
+
+    // ── Hareket: sayaçlar, bildirimler, kutlamalar ───────────
+    var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function tokenColor(name, fallback) {
+        var value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return value || fallback;
+    }
+
+    // Konfeti; "coins" seçeneği tahsilatta yuvarlak "para" parçaları atar.
+    function confetti(origin, options) {
+        if (reduceMotion || !document.body.animate) return;
+        options = options || {};
+        var rect = origin && origin.getBoundingClientRect ? origin.getBoundingClientRect() : null;
+        var x0 = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+        var y0 = rect ? rect.top + rect.height / 2 : window.innerHeight / 3;
+        var colors = options.coins
+            ? [tokenColor('--warn', '#a8640a'), '#e9b949', '#f4d27a', tokenColor('--pos', '#0f7a57')]
+            : [tokenColor('--accent', '#4b3fdc'), tokenColor('--pos', '#0f7a57'), tokenColor('--warn', '#a8640a'), tokenColor('--chart-2', '#8f86f0'), tokenColor('--neg', '#bf3a2b')];
+        var layer = document.createElement('div');
+        layer.className = 'confetti-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(layer);
+        var count = options.count || 70;
+        var finished = 0;
+        for (var i = 0; i < count; i++) {
+            var piece = document.createElement('span');
+            piece.className = 'confetti-piece' + (options.coins && i % 3 === 0 ? ' is-coin' : '');
+            piece.style.background = colors[i % colors.length];
+            layer.appendChild(piece);
+            var angle = Math.random() * Math.PI * 2;
+            var power = 90 + Math.random() * 220;
+            var dx = Math.cos(angle) * power;
+            var rise = Math.sin(angle) * power * 0.6 + 120 + Math.random() * 120;
+            var spin = (Math.random() - 0.5) * 1080;
+            var animation = piece.animate([
+                {transform: 'translate(' + x0 + 'px,' + y0 + 'px) rotate(0deg)', opacity: 1},
+                {transform: 'translate(' + (x0 + dx * 0.7) + 'px,' + (y0 - rise) + 'px) rotate(' + spin / 2 + 'deg)', opacity: 1, offset: 0.35},
+                {transform: 'translate(' + (x0 + dx) + 'px,' + (y0 + 260 + Math.random() * 220) + 'px) rotate(' + spin + 'deg)', opacity: 0}
+            ], {duration: 1500 + Math.random() * 900, easing: 'cubic-bezier(0.2, 0.6, 0.4, 1)', delay: Math.random() * 120});
+            animation.onfinish = function() {
+                finished += 1;
+                if (finished === count) layer.remove();
+            };
+        }
+    }
+
+    // ₺1,234.56 / ₺-280.00 / 42 gibi değerleri sıfırdan sayarak gösterir.
+    function countUp(el) {
+        if (reduceMotion || el.children.length) return;
+        var text = el.textContent.trim();
+        var match = text.match(/^(₺?)(-?)([\d,]+)(\.\d+)?$/);
+        if (!match) return;
+        var decimals = match[4] ? match[4].length - 1 : 0;
+        var target = parseFloat((match[2] + match[3].replace(/,/g, '') + (match[4] || '')));
+        if (!target) return;
+        var formatter = new Intl.NumberFormat('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
+        var started = null;
+        var duration = 750;
+        function frame(now) {
+            if (started === null) started = now;
+            var progress = Math.min((now - started) / duration, 1);
+            var eased = 1 - Math.pow(1 - progress, 3);
+            var value = target * eased;
+            el.textContent = match[1] + (value < 0 ? '-' : '') + formatter.format(Math.abs(value));
+            if (progress < 1) requestAnimationFrame(frame);
+            else el.textContent = text;
+        }
+        requestAnimationFrame(frame);
+    }
+    document.querySelectorAll('.stat-strip strong, .stat-value-xl').forEach(countUp);
+
+    // Başarı bildirimine çizilen tik ve 6 sn'lik kapanma çizgisi (üzerine gelince durur).
+    function decorateAlert(alert) {
+        var ok = alert.classList.contains('alert-success');
+        if (ok && !alert.querySelector('.alert-check')) {
+            alert.insertAdjacentHTML('afterbegin', '<svg class="alert-check" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9"/><path d="M6 10.4l2.6 2.6L14 7.6"/></svg>');
+        }
+        // Azaltılmış harekette çizgi anında biter; bildirim kendiliğinden kapanmaz.
+        var undoSeconds = parseInt(alert.dataset.undoSeconds || '0', 10);
+        if (!reduceMotion && (ok || undoSeconds || alert.classList.contains('alert-info')) && !alert.querySelector('.alert-timer')) {
+            var bar = document.createElement('span');
+            bar.className = 'alert-timer';
+            bar.style.animationDuration = (undoSeconds || 6) + 's';
+            bar.addEventListener('animationend', function() {
+                if (window.bootstrap) bootstrap.Alert.getOrCreateInstance(alert).close();
+                else alert.remove();
+            });
+            alert.appendChild(bar);
+        }
+    }
+    document.querySelectorAll('main > .alert').forEach(decorateAlert);
+
+    function toast(message, category) {
+        var main = document.querySelector('main');
+        if (!main) return;
+        var alert = document.createElement('div');
+        alert.className = 'alert alert-' + (category || 'success') + ' alert-dismissible fade show';
+        alert.setAttribute('role', 'status');
+        alert.textContent = message;
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn-close';
+        close.setAttribute('data-bs-dismiss', 'alert');
+        close.setAttribute('aria-label', 'Bildirimi kapat');
+        alert.appendChild(close);
+        var anchor = main.querySelector(':scope > .alert, :scope > header, :scope > .page-head');
+        main.insertBefore(alert, anchor || main.firstChild);
+        decorateAlert(alert);
+    }
+
+    window.MakroMotion = {confetti: confetti, countUp: countUp, toast: toast};
+
+    // Sayfanın istediği kutlama: tahsilat, WhatsApp bağlantısı, toplu gönderim.
+    var params = new URLSearchParams(window.location.search);
+    var celebrateEl = document.querySelector('[data-celebrate]');
+    if (celebrateEl && celebrateEl.dataset.celebrate) {
+        setTimeout(function() {
+            confetti(celebrateEl.querySelector('[data-celebrate-origin]') || celebrateEl, {coins: celebrateEl.dataset.celebrate === 'payment'});
+        }, 450);
+    }
+    if (params.has('gonderim')) {
+        var parts = params.get('gonderim').split('-');
+        var sent = parseInt(parts[0], 10) || 0;
+        var failed = parseInt(parts[1], 10) || 0;
+        if (failed) toast(sent + ' özet gönderildi, ' + failed + ' gönderilemedi. Ayrıntılar WhatsApp sayfasında.', 'warning');
+        else if (sent) {
+            toast(sent + ' aylık hesap özeti WhatsApp ile gönderildi.', 'success');
+            setTimeout(function() { confetti(null); }, 300);
+        }
+    }
+    ['yeni', 'baglandi', 'gonderim'].forEach(function(key) { params.delete(key); });
+    if (params.toString() !== window.location.search.replace(/^\?/, '')) {
+        var clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+        history.replaceState(history.state, '', clean);
+    }
+
+    // POST formlarında düğme "gönderiliyor" durumuna geçer; çift tıklama ikinci kaydı açmaz.
+    document.addEventListener('submit', function(event) {
+        var form = event.target;
+        if (event.defaultPrevented || (form.method || '').toLowerCase() !== 'post' || form.target === '_blank') return;
+        if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
+        form.dataset.submitting = 'true';
+        var button = event.submitter || form.querySelector('[type="submit"]');
+        if (button && button.classList.contains('btn')) button.classList.add('is-busy');
+        setTimeout(function() {
+            form.dataset.submitting = 'false';
+            if (button) button.classList.remove('is-busy');
+        }, 10000);
+    });
+    window.addEventListener('pageshow', function(event) {
+        if (!event.persisted) return;
+        document.querySelectorAll('form[data-submitting="true"]').forEach(function(form) { form.dataset.submitting = 'false'; });
+        document.querySelectorAll('.btn.is-busy').forEach(function(button) { button.classList.remove('is-busy'); });
+    });
 
 });

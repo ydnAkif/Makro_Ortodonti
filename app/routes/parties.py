@@ -17,7 +17,8 @@ from app.services.validation_service import normalize_display_name, neutralize_f
 from app.services.exchange_service import get_latest_usd_rate
 from app.services.reports_pdf_service import generate_work_orders_pdf
 from app.services.settings_service import get_clinic_identity
-from app.constants import MONTHS
+from app.constants import MONTHS, VAT_RATE
+from app.services.work_order_items import line_items
 
 logger = logging.getLogger(__name__)
 parties_bp = Blueprint("parties", __name__)
@@ -60,6 +61,21 @@ def list_parties():
         query = query.where(Party.is_active.is_(True))
     elif status == "inactive":
         query = query.where(Party.is_active.is_(False))
+
+    if request.args.get("eksik") == "1":
+
+        def _blank(column):
+            return db.or_(column.is_(None), db.func.trim(column) == "")
+
+        query = query.where(
+            db.or_(
+                _blank(Party.phone),
+                db.and_(
+                    Party.applies_kdv.is_(True),
+                    db.or_(_blank(Party.email), _blank(Party.tax_id), _blank(Party.tax_office)),
+                ),
+            )
+        )
 
     if search:
         phone_digits = search.replace(" ", "").replace("-", "")
@@ -301,6 +317,24 @@ def _resolve_work_order_query(request_args):
     page = min(page, total_pages)
     work_orders = all_work_orders[(page - 1) * per_page : page * per_page]
 
+    def _vat(wo: WorkOrder) -> Decimal:
+        # Satır KDV'si bilgi amaçlıdır; özetteki KDV aylık ara toplamdan hesaplanır.
+        if wo.party and wo.party.applies_kdv:
+            return money(wo.total_price * VAT_RATE / Decimal("100"))
+        return Decimal("0.00")
+
+    day_groups: list[dict] = []
+    for wo in work_orders:
+        vat = _vat(wo)
+        row = {"wo": wo, "lines": line_items(wo), "vat": vat, "gross": money(wo.total_price + vat)}
+        if not day_groups or day_groups[-1]["date"] != wo.work_date:
+            day_groups.append({"date": wo.work_date, "rows": [], "total": Decimal("0.00")})
+        day_groups[-1]["rows"].append(row)
+        day_groups[-1]["total"] = money(day_groups[-1]["total"] + row["gross"])
+
+    period_net = money(sum((wo.total_price for wo in all_work_orders), Decimal("0.00")))
+    period_vat = money(sum((_vat(wo) for wo in all_work_orders), Decimal("0.00")))
+
     return {
         "work_orders": work_orders,
         "all_work_orders": all_work_orders,
@@ -317,7 +351,10 @@ def _resolve_work_order_query(request_args):
         "period_label": period_label,
         "search": search,
         "doctor_count": len({wo.party_id for wo in all_work_orders}),
-        "period_total": money(sum((wo.total_price for wo in all_work_orders), Decimal("0.00"))),
+        "period_total": period_net,
+        "period_vat": period_vat,
+        "period_gross": money(period_net + period_vat),
+        "day_groups": day_groups,
         "today": today,
         "previous_date": previous_date,
         "next_date": next_date,
@@ -619,6 +656,97 @@ def import_parties():
     return render_template("parties/import.html")
 
 
+def _migration_upload_path(token: str):
+    import os
+    import tempfile
+
+    if not token or not all(ch in "0123456789abcdef" for ch in token) or len(token) != 32:
+        return None
+    return os.path.join(tempfile.gettempdir(), f"makro_gecis_{token}.xlsx")
+
+
+@parties_bp.route("/gecis-aktarimi", methods=["GET", "POST"])
+@login_required
+@permissions_required("settings.manage")
+def migration_import():
+    """Go-live: sahibin Excel'inden iş emirleri ve devreden borçlar (önizleme → onay)."""
+    import os
+    import secrets
+
+    from flask import session
+
+    from app.services.migration_import_service import apply_plan, build_plan
+
+    if request.method == "GET":
+        return render_template("parties/migration_import.html", plan=None)
+
+    action = request.form.get("action", "preview")
+    create_missing = request.form.get("create_missing") == "on"
+    if action == "preview":
+        file = request.files.get("file")
+        if not file or not (file.filename or "").lower().endswith(".xlsx"):
+            flash("Bir .xlsx dosyası seçin.", "danger")
+            return redirect(url_for("parties.migration_import"))
+        content = file.read()
+        try:
+            plan = build_plan(content, create_missing_doctors=create_missing)
+        except (KeyError, ValueError, OSError, BadZipFile) as exc:
+            logger.warning("Geçiş aktarımı: dosya okunamadı: %s", exc)
+            flash("Dosya okunamadı. Geçerli bir .xlsx dosyası seçin.", "danger")
+            return redirect(url_for("parties.migration_import"))
+        token = secrets.token_hex(16)
+        path = _migration_upload_path(token) or ""
+        with open(path, "wb") as handle:
+            handle.write(content)
+        session["migration_token"] = token
+        return render_template(
+            "parties/migration_import.html",
+            plan=plan,
+            token=token,
+            create_missing=create_missing,
+            filename=file.filename,
+        )
+
+    token = request.form.get("token", "")
+    path = _migration_upload_path(token)
+    if path is None or token != session.get("migration_token") or not os.path.exists(path):
+        flash("Önizleme süresi doldu; dosyayı yeniden yükleyin.", "danger")
+        return redirect(url_for("parties.migration_import"))
+    try:
+        with open(path, "rb") as handle:
+            plan = build_plan(handle.read(), create_missing_doctors=create_missing)
+        result = apply_plan(plan)
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return redirect(url_for("parties.migration_import"))
+    finally:
+        session.pop("migration_token", None)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    flash(
+        f"Aktarım tamamlandı: {result['work_orders']} iş emri, {result['openings']} devreden borç, "
+        f"{result['doctors']} yeni doktor. {result['periods']} aylık özet güncellendi.",
+        "success",
+    )
+    return redirect(url_for("parties.list_parties"))
+
+
+@parties_bp.route("/gecis-aktarimi/sablon.xlsx")
+@login_required
+@permissions_required("settings.manage")
+def migration_template():
+    from app.services.migration_import_service import template_workbook
+
+    return Response(
+        template_workbook(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": content_disposition("gecis_aktarimi_sablonu.xlsx", download=True)},
+    )
+
+
 @parties_bp.route("/<int:party_id>")
 @login_required
 @permissions_required("clinical.view")
@@ -801,13 +929,9 @@ def detail_party(party_id):
         None,
     )
     collection_url = (
-        url_for("payments.mark_paid", makbuz_id=open_summary.id)
-        if open_summary
-        else (
-            url_for("payments.pay_previous_balance", party_id=party.id)
-            if party.previous_balance_outstanding > 0
-            else None
-        )
+        url_for("payments.collect", party_id=party.id)
+        if open_summary or party.previous_balance_outstanding > 0
+        else None
     )
 
     return render_template(
@@ -1207,9 +1331,29 @@ def edit_work_order(party_id, wo_id):
 @login_required
 @permissions_required("clinical.delete")
 def delete_work_order(party_id, wo_id):
+    import time
+
+    from flask import session
+
+    wo = PartyService.get_work_order_or_404(party_id, wo_id)
+    snapshot = {
+        "party_id": wo.party_id,
+        "work_date": wo.work_date.isoformat(),
+        "patient_name": wo.patient_name,
+        "apparatus_type": wo.apparatus_type,
+        "extra_addons": wo.extra_addons,
+        "apparatus_price": str(wo.apparatus_price),
+        "extra_price": str(wo.extra_price),
+        "total_price": str(wo.total_price),
+        "exchange_rate_applied": str(wo.exchange_rate_applied) if wo.exchange_rate_applied is not None else None,
+        "notes": wo.notes,
+        "is_remake": bool(wo.is_remake),
+        "expires": time.time() + UNDO_SECONDS,
+    }
     try:
         PartyService.delete_work_order(party_id, wo_id)
-        flash("İş emri silindi.", "warning")
+        session["undo_work_order"] = snapshot
+        flash(f"{snapshot['patient_name']} iş emri silindi.", "undo")
     except PermissionError as exc:
         flash(str(exc), "danger")
 
@@ -1236,6 +1380,56 @@ def delete_work_order(party_id, wo_id):
     return redirect(url_for("parties.detail_party", party_id=party_id))
 
 
+UNDO_SECONDS = 30
+
+
+@parties_bp.route("/work-orders/undo-delete", methods=["POST"])
+@login_required
+@permissions_required("clinical.edit")
+def undo_delete_work_order():
+    """Az önce silinen iş emrini geri getir (30 sn içinde, bir kez)."""
+    import time
+
+    from flask import session
+
+    snapshot = session.pop("undo_work_order", None)
+    target = request.form.get("next") or ""
+    if not target.startswith("/") or target.startswith("//"):
+        target = url_for("parties.list_work_orders")
+    if not snapshot or snapshot.get("expires", 0) < time.time():
+        flash("Geri alma süresi doldu.", "info")
+        return redirect(target)
+    party = db.session.get(Party, snapshot["party_id"])
+    work_date = parse_date(snapshot["work_date"])
+    if party is None or work_date is None:
+        flash("İş emri geri getirilemedi.", "danger")
+        return redirect(target)
+    if PartyService.is_period_locked(party.id, work_date.year, work_date.month):
+        flash("Bu dönemde artık tahsilat hareketi var; iş emri geri getirilemedi.", "danger")
+        return redirect(target)
+    rate = snapshot.get("exchange_rate_applied")
+    db.session.add(
+        WorkOrder(
+            party_id=party.id,
+            work_date=work_date,
+            patient_name=snapshot["patient_name"],
+            apparatus_type=snapshot["apparatus_type"],
+            extra_addons=snapshot["extra_addons"],
+            apparatus_price=Decimal(snapshot["apparatus_price"]),
+            extra_price=Decimal(snapshot["extra_price"]),
+            total_price=Decimal(snapshot["total_price"]),
+            exchange_rate_applied=Decimal(rate) if rate else None,
+            notes=snapshot["notes"],
+            is_remake=snapshot["is_remake"],
+        )
+    )
+    db.session.flush()
+    PartyService._refresh_period_summary(party, work_date.year, work_date.month)
+    db.session.commit()
+    flash(f"{snapshot['patient_name']} iş emri geri getirildi.", "success")
+    return redirect(target)
+
+
 def _ledger_from_request(party: Party):
     from app.services.ledger_service import build_ledger, resolve_range
 
@@ -1257,7 +1451,16 @@ def party_ledger(party_id):
 
     party = db.get_or_404(Party, party_id)
     ledger, preset = _ledger_from_request(party)
-    return render_template("parties/ledger.html", party=party, ledger=ledger, preset=preset, presets=PRESETS)
+    from app.services.makbuz_account_service import party_balance
+
+    return render_template(
+        "parties/ledger.html",
+        party=party,
+        ledger=ledger,
+        preset=preset,
+        presets=PRESETS,
+        current_balance=party_balance(party),
+    )
 
 
 @parties_bp.route("/<int:party_id>/ledger.pdf")

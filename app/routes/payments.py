@@ -274,7 +274,7 @@ def mark_paid(makbuz_id):
             )
         else:
             flash(f"{receipt.receipt_no} numaralı fişle ödeme kaydedildi: ₺{paid_amount:,.2f}", "success")
-        return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id))
+        return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
 
     from app.services.makbuz_account_service import account_statement
 
@@ -289,6 +289,135 @@ def mark_paid(makbuz_id):
         effective_outstanding=effective_outstanding,
         statement=statement,
     )
+
+
+def _collect_form(party: Party | None, status: int = 200):
+    from app.services.makbuz_account_service import party_balance, party_open_accounts
+    from app.services.search_service import tr_fold
+
+    dentists = []
+    for doctor in db.session.execute(
+        db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
+    ).scalars():
+        balance = party_balance(doctor)
+        dentists.append(
+            {
+                "id": doctor.id,
+                "name": doctor.display_name,
+                "meta": f"₺{balance:,.2f} açık" if balance > 0 else "Borcu yok",
+                "balance": float(balance),
+            }
+        )
+    # Borcu olanlar önce, kendi içinde Türkçe alfabe sırası.
+    dentists.sort(key=lambda d: (d["balance"] <= 0, tr_fold(d["name"])))
+    accounts = party_open_accounts(party) if party else []
+    balance = party_balance(party) if party else Decimal("0.00")
+    return (
+        render_template(
+            "payments/collect.html",
+            party=party,
+            dentists=[{k: d[k] for k in ("id", "name", "meta")} for d in dentists],
+            accounts=[{"label": a["label"], "outstanding": float(a["outstanding"])} for a in accounts],
+            balance=balance,
+            method_labels=METHOD_LABELS,
+            today=date.today(),
+            form=request.form if request.method == "POST" else {},
+        ),
+        status,
+    )
+
+
+@payments_bp.route("/collect", methods=["GET", "POST"])
+@login_required
+@permissions_required("billing.edit")
+def collect():
+    """Doktor bazında tahsilat: dönem seçmeden, dağılım önizlemesiyle tek fiş."""
+    from app.services.makbuz_account_service import party_balance, record_party_payment
+    from app.services.validation_service import parse_date, parse_decimal
+
+    source = request.form if request.method == "POST" else request.args
+    party_id = source.get("party_id", type=int)
+    party = db.session.get(Party, party_id) if party_id else None
+    if party is not None and party.party_type != PartyType.DENTIST:
+        party = None
+
+    if request.method == "GET":
+        return _collect_form(party)
+
+    if party is None:
+        flash("Tahsilat için bir doktor seçin.", "danger")
+        return _collect_form(None, 422)
+    amount = parse_decimal(request.form.get("paid_amount", ""))
+    method = request.form.get("payment_method", "cash")
+    if amount is None or amount <= 0:
+        flash("Geçerli bir ödeme tutarı girin.", "danger")
+        return _collect_form(party, 422)
+    if method not in METHOD_LABELS:
+        flash("Geçerli bir ödeme yöntemi seçin.", "danger")
+        return _collect_form(party, 422)
+    if party_balance(party) <= 0:
+        flash(f"{party.display_name} için açık bakiye bulunmuyor.", "info")
+        return _collect_form(party, 422)
+    try:
+        receipt = record_party_payment(
+            party,
+            payment_date=parse_date(request.form.get("paid_at", "")) or date.today(),
+            amount=amount,
+            method=method,
+            reference=request.form.get("payment_reference", "").strip() or None,
+            notes=request.form.get("notes", "").strip() or None,
+            created_by_id=current_user.id,
+        )
+        db.session.commit()
+    except (TypeError, ValueError) as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return _collect_form(party, 422)
+
+    remaining = party_balance(party)
+    if remaining > 0:
+        flash(
+            f"{receipt.receipt_no} numaralı fişle ₺{amount:,.2f} tahsil edildi. Kalan bakiye: ₺{remaining:,.2f}",
+            "success",
+        )
+    else:
+        flash(f"{receipt.receipt_no} numaralı fişle ₺{amount:,.2f} tahsil edildi. Hesap kapandı.", "success")
+    return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
+
+
+@payments_bp.route("/receipts/<int:receipt_id>/send", methods=["POST"])
+@login_required
+@permissions_required("messaging.use")
+def send_receipt(receipt_id):
+    """Tahsilat fişini PDF olarak doktora WhatsApp ile gönder."""
+    from app.services.document_pdf_service import generate_receipt_pdf
+    from app.services.http_utils import ascii_filename
+    from app.services.makbuz_account_service import party_balance
+    from app.services.whatsapp_service import WhatsAppService
+
+    receipt = db.get_or_404(Receipt, receipt_id)
+    back = url_for("payments.receipt_detail", receipt_id=receipt.id)
+    if not receipt.party or not receipt.party.phone:
+        flash("Doktorun telefon numarası kayıtlı değil.", "danger")
+        return redirect(back)
+    balance = party_balance(receipt.party)
+    caption = (
+        f"Sayın {receipt.party.display_name}, {receipt.payment_date:%d.%m.%Y} tarihli ₺{receipt.amount:,.2f} "
+        f"ödemeniz alınmıştır (fiş {receipt.receipt_no}). "
+        + (f"Güncel bakiyeniz: ₺{balance:,.2f}." if balance > 0 else "Hesabınızda açık borç kalmamıştır.")
+        + " Teşekkür ederiz. Bu belge bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir."
+    )
+    result = WhatsAppService.send_document(
+        receipt.party.phone,
+        generate_receipt_pdf(receipt, _receipt_allocations(receipt), METHOD_LABELS),
+        ascii_filename(f"odeme_fisi_{receipt.receipt_no}.pdf"),
+        caption=caption,
+    )
+    flash(
+        "Ödeme fişi WhatsApp ile gönderildi." if result["success"] else result["message"],
+        "success" if result["success"] else "danger",
+    )
+    return redirect(back)
 
 
 @payments_bp.route("/parties/<int:party_id>/previous-balance", methods=["GET", "POST"])
@@ -343,7 +472,7 @@ def pay_previous_balance(party_id):
             )
         else:
             flash(f"{receipt.receipt_no} · devreden borç tamamen kapatıldı: ₺{amount:,.2f}", "success")
-        return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id))
+        return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
 
     return render_template(
         "payments/previous_balance_form.html",
@@ -445,13 +574,40 @@ def delete_party_payment(payment_id):
 
 
 def _receipt_allocations(receipt: Receipt) -> list[dict]:
+    """Fişin mahsup edildiği hesaplar; aylık özetler o ayın işleri ve KDV'siyle birlikte."""
     from app.constants import MONTH_NAMES
+    from app.models.models import WorkOrder
+    from app.services.work_order_items import line_items
 
-    rows = [
-        {"label": f"{MONTH_NAMES[e.makbuz.month]} {e.makbuz.year} hesap özeti", "amount": e.amount}
-        for e in sorted(receipt.makbuz_entries, key=lambda e: (e.makbuz.year, e.makbuz.month), reverse=True)
-    ]
-    rows += [{"label": "Devreden (açılış) borcu", "amount": e.amount} for e in receipt.party_entries]
+    rows = []
+    for entry in sorted(receipt.makbuz_entries, key=lambda e: (e.makbuz.year, e.makbuz.month), reverse=True):
+        makbuz = entry.makbuz
+        start = date(makbuz.year, makbuz.month, 1)
+        end = date(makbuz.year + (makbuz.month == 12), makbuz.month % 12 + 1, 1)
+        work_orders = (
+            db.session.execute(
+                db.select(WorkOrder)
+                .where(WorkOrder.party_id == makbuz.party_id, WorkOrder.work_date >= start, WorkOrder.work_date < end)
+                .order_by(WorkOrder.work_date, WorkOrder.id)
+            )
+            .scalars()
+            .all()
+        )
+        rows.append(
+            {
+                "label": f"{MONTH_NAMES[makbuz.month]} {makbuz.year} hesap özeti",
+                "amount": entry.amount,
+                "period": {
+                    "orders": [{"wo": wo, "lines": line_items(wo)} for wo in work_orders],
+                    "subtotal": money(makbuz.subtotal),
+                    "vat": money(makbuz.vat_amount),
+                    "vat_rate": makbuz.vat_rate,
+                    "total": money(makbuz.grand_total),
+                    "outstanding": makbuz.outstanding_amount,
+                },
+            }
+        )
+    rows += [{"label": "Devreden (açılış) borcu", "amount": e.amount, "period": None} for e in receipt.party_entries]
     return rows
 
 
@@ -480,6 +636,4 @@ def receipt_pdf(receipt_id):
 
     receipt = db.get_or_404(Receipt, receipt_id)
     pdf_bytes = generate_receipt_pdf(receipt, _receipt_allocations(receipt), METHOD_LABELS)
-    return pdf_response(
-        pdf_bytes, f"tahsilat_fisi_{receipt.receipt_no}.pdf", download=bool(request.args.get("download"))
-    )
+    return pdf_response(pdf_bytes, f"odeme_fisi_{receipt.receipt_no}.pdf", download=bool(request.args.get("download")))

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Ay kapanışı · {{ period_label }} - {{ clinic_name }}{% endblock %}
+
+{% block content %}
+{% set step1_done = not close.missing %}
+{% set step2_done = step1_done and not close.flagged %}
+{% set step3_done = close.rows and not close.drafts %}
+{% set connected = whatsapp_state == 'connected' %}
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">Ay kapanışı</span>
+        <h1 class="page-title">{{ period_label }}</h1>
+        <p class="page-lede">{{ close.rows|length }} doktor · {{ close.total|tl }} · {{ close.sent_count }} özet gönderildi</p>
+    </div>
+    <div class="page-actions">
+        <nav class="period-stepper-group" aria-label="Dönem">
+            <a class="btn-stepper" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}" title="Önceki ay"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+            <span class="px-2 fw-semibold small">{{ period_label }}</span>
+            <a class="btn-stepper" href="{{ url_for('makbuzlar.month_close', year=next_period[0], month=next_period[1]) }}" title="Sonraki ay"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </nav>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('makbuzlar.list_makbuzlar', year=year, month=month) }}"><i class="bi bi-list-ul" aria-hidden="true"></i>Özet listesi</a>
+    </div>
+</header>
+
+<ol class="close-steps" aria-label="Kapanış adımları">
+    <li class="close-step{% if step1_done %} is-done{% else %} is-current{% endif %}">
+        <span class="close-step__dot" aria-hidden="true">{% if step1_done %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}</span>
+        <div class="close-step__body">
+            <strong>Özetler oluşturuldu</strong>
+            {% if step1_done %}
+            <p>{{ close.rows|length }} doktorun {{ period_label }} özeti hazır.</p>
+            {% else %}
+            <p>{{ close.missing|length }} doktorun iş emri var ama özeti yok: {{ close.missing|map(attribute='display_name')|join(', ') }}.</p>
+            {% if has_permission(current_user, 'billing.edit') %}
+            <form method="POST" action="{{ url_for('makbuzlar.month_close_generate') }}">
+                <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-magic" aria-hidden="true"></i>Eksik özetleri oluştur</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+    </li>
+    <li class="close-step{% if step2_done %} is-done{% elif step1_done %} is-current{% endif %}">
+        <span class="close-step__dot" aria-hidden="true">{% if step2_done %}<i class="bi bi-check-lg"></i>{% else %}2{% endif %}</span>
+        <div class="close-step__body">
+            <strong>Göndermeden önce kontrol</strong>
+            {% if close.flagged %}
+            <p>{{ close.flagged|length }} özette bakılması gereken bir şey var; aşağıda en üstte listelendi.</p>
+            {% else %}
+            <p>Telefon, tutar ve KDV kontrolleri temiz.</p>
+            {% endif %}
+        </div>
+    </li>
+    <li class="close-step{% if step3_done %} is-done{% elif step1_done %} is-current{% endif %}">
+        <span class="close-step__dot" aria-hidden="true">{% if step3_done %}<i class="bi bi-check-lg"></i>{% else %}3{% endif %}</span>
+        <div class="close-step__body">
+            <strong>WhatsApp ile gönderim</strong>
+            {% if sending %}
+            <p id="close-send-progress"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span><span>Gönderim sürüyor…</span></p>
+            {% elif step3_done %}
+            <p>Gönderilecek özet kalmadı.</p>
+            {% else %}
+            <p>{{ close.drafts|length }} özet gönderilmeyi bekliyor{% if not connected %} — önce <a href="{{ url_for('whatsapp.index') }}">WhatsApp'ı bağlayın</a>{% endif %}.</p>
+            {% if has_permission(current_user, 'billing.edit') %}
+            <form method="POST" action="{{ url_for('makbuzlar.bulk_send_makbuzlar') }}" data-confirm="{{ close.drafts|length }} doktora {{ period_label }} hesap özeti WhatsApp ile gönderilsin mi?">
+                <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="return_to" value="close">
+                {% for row in close.drafts %}<input type="hidden" name="party_ids" value="{{ row.party.id }}">{% endfor %}
+                <button class="btn btn-success btn-sm" type="submit" {% if not connected %}disabled{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i>{{ close.drafts|length }} özeti gönder</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+    </li>
+    <li class="close-step{% if close.failed %} is-current is-warn{% elif step3_done %} is-done{% endif %}">
+        <span class="close-step__dot" aria-hidden="true">{% if close.failed %}<i class="bi bi-exclamation-lg"></i>{% elif step3_done %}<i class="bi bi-check-lg"></i>{% else %}4{% endif %}</span>
+        <div class="close-step__body">
+            <strong>Başarısız gönderimler</strong>
+            {% if close.failed %}
+            <p>{{ close.failed|length }} özet gönderilemedi.</p>
+            {% if has_permission(current_user, 'billing.edit') %}
+            <form method="POST" action="{{ url_for('makbuzlar.bulk_send_makbuzlar') }}">
+                <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}"><input type="hidden" name="return_to" value="close">
+                {% for row in close.failed %}<input type="hidden" name="party_ids" value="{{ row.party.id }}">{% endfor %}
+                <button class="btn btn-outline-primary btn-sm" type="submit" {% if not connected %}disabled{% endif %}><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Yeniden dene</button>
+            </form>
+            {% endif %}
+            {% else %}
+            <p>Başarısız gönderim yok.</p>
+            {% endif %}
+        </div>
+    </li>
+</ol>
+
+<section class="work-panel" aria-labelledby="close-rows-title">
+    <div class="work-panel__header"><div><h2 id="close-rows-title">Doktorlar</h2><p>Uyarısı olanlar önce</p></div></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Doktor</th><th>Durum</th><th>Kontrol</th><th class="text-end">Ay toplamı</th><th class="text-end"></th></tr></thead>
+            <tbody>
+            {% for row in close.rows %}
+            <tr{% if row.issues %} class="is-flagged"{% endif %}>
+                <td><a class="record-name" href="{{ url_for('makbuzlar.detail_makbuz', party_id=row.party.id, year=year, month=month) }}">{{ row.party.display_name }}</a></td>
+                <td>
+                    {% if row.makbuz.status == 'paid' %}<span class="badge badge-tint-success">Ödendi</span>
+                    {% elif row.makbuz.status == 'sent' %}<span class="badge badge-tint-info">Gönderildi</span>
+                    {% elif row.last_error %}<span class="badge badge-tint-danger" title="{{ row.last_error }}">Gönderilemedi</span>
+                    {% else %}<span class="badge badge-tint-secondary">Bekliyor</span>{% endif %}
+                </td>
+                <td>
+                    {% for issue in row.issues %}<div class="close-issue"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ issue }}</div>{% else %}<span class="text-muted small"><i class="bi bi-check2" aria-hidden="true"></i> Temiz</span>{% endfor %}
+                    {% if row.last_error %}<div class="close-issue is-error"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ row.last_error }}</div>{% endif %}
+                </td>
+                <td class="text-end num-cell">{{ row.makbuz.grand_total|tl }}</td>
+                <td class="text-end"><a class="btn-icon" href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=row.makbuz.id) }}" target="_blank" rel="noopener" title="PDF önizle" aria-label="{{ row.party.display_name }} özetini önizle"><i class="bi bi-eye" aria-hidden="true"></i></a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5"><div class="empty-state-card"><div class="empty-state-icon"><i class="bi bi-calendar-x" aria-hidden="true"></i></div><h5>{{ period_label }} için özet yok</h5><p>Bu ay iş emri girilmemiş.</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if sending %}
+<script>
+(function () {
+    var progress = document.getElementById("close-send-progress");
+    var timer = window.setInterval(function () {
+        fetch("{{ url_for('makbuzlar.send_status') }}", {headers: {"Accept": "application/json"}})
+            .then(function (response) { return response.json(); })
+            .then(function (payload) {
+                var job = payload.send_job;
+                if (job && job.running) {
+                    if (progress) progress.querySelector("span:last-child").textContent = "Gönderiliyor: " + job.done + "/" + job.total;
+                    return;
+                }
+                window.clearInterval(timer);
+                var target = new URL(window.location.href);
+                target.searchParams.delete("sending");
+                if (job) target.searchParams.set("gonderim", job.sent + "-" + job.failed);
+                window.location.replace(target.toString());
+            });
+    }, 1200);
+})();
+</script>
+{% endif %}
+{% endblock %}

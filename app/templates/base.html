@@ -11,7 +11,7 @@
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon-v6.svg') }}" />
     <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet" />
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
-    <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ app_version }}" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ asset_version }}" rel="stylesheet" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
@@ -43,6 +43,18 @@
           {% endif %} {% with messages =
           get_flashed_messages(with_categories=true) %} {% if messages %} {% for
           category, message in messages %}
+          {% if category == 'undo' %}
+          <div class="alert alert-warning alert-dismissible fade show alert-undo" role="status" data-undo-seconds="30">
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+            <span>{{ message }}</span>
+            <form method="POST" action="{{ url_for('parties.undo_delete_work_order') }}" class="d-inline ms-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+              <button type="submit" class="btn btn-sm btn-warning"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Geri al</button>
+            </form>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Bildirimi kapat"></button>
+          </div>
+          {% else %}
           <div
             class="alert alert-{{ category }} alert-dismissible fade show"
             role="alert"
@@ -55,6 +67,7 @@
               aria-label="Bildirimi kapat"
             ></button>
           </div>
+          {% endif %}
           {% endfor %} {% endif %} {% endwith %} {% block content %}{% endblock
           %}
         </main>
@@ -72,7 +85,7 @@
     {% endif %}
 
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v={{ asset_version }}"></script>
 
     {% if current_user.is_authenticated %}
     <div class="modal fade" id="commandPaletteModal" tabindex="-1" aria-labelledby="commandPaletteLabel" aria-hidden="true">
@@ -98,7 +111,7 @@
         </div>
       </div>
     </div>
-    <div class="modal fade" id="shortcutsModal" tabindex="-1" aria-labelledby="shortcutsLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="shortcutsLabel">Klavye kısayolları</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div><div class="modal-body"><div class="shortcut-grid"><div><span>Her yerde ara ve sayfa aç</span><kbd>⌘ / Ctrl K</kbd></div><div><span>Bu sayfada ara</span><kbd>/</kbd></div><div><span>Yeni kayıt / iş emri</span><kbd>Alt N</kbd></div><div><span>Formu kaydet</span><kbd>⌘ / Ctrl Enter</kbd></div><div><span>Kaydet ve yenisini ekle</span><kbd>⇧ ⌘ / Ctrl Shift Enter</kbd></div><div><span>Kısayolları göster</span><kbd>?</kbd></div></div></div></div></div></div>
+    <div class="modal fade" id="shortcutsModal" tabindex="-1" aria-labelledby="shortcutsLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h2 class="modal-title fs-5" id="shortcutsLabel">Klavye kısayolları</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div><div class="modal-body"><div class="shortcut-grid"><div><span>Her yerde ara ve sayfa aç</span><kbd>⌘ / Ctrl K</kbd></div><div><span>Bu sayfada ara</span><kbd>/</kbd></div><div><span>Yeni kayıt / iş emri</span><kbd>Alt N</kbd></div><div><span>Tahsilat al</span><kbd>Alt T</kbd></div><div><span>Ay kapanışı</span><kbd>Alt K</kbd></div><div><span>Formu kaydet</span><kbd>⌘ / Ctrl Enter</kbd></div><div><span>Kaydet ve yenisini ekle</span><kbd>⇧ ⌘ / Ctrl Shift Enter</kbd></div><div><span>Kısayolları göster</span><kbd>?</kbd></div></div></div></div></div></div>
     {% endif %}
 
     <div class="modal fade confirm-delete-modal" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteLabel" aria-hidden="true">

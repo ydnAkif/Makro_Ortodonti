@@ -11,10 +11,14 @@
   <div class="workspace-actions">
     <a href="{{ url_for('parties.edit_party', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm" aria-label="Diş hekimi bilgilerini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i>Düzenle</a>
     <a href="{{ url_for('parties.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
-    {% if collection_url %}<a href="{{ collection_url }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat kaydet</a>{% endif %}
+    {% if collection_url %}<a href="{{ collection_url }}" class="btn btn-outline-success btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
     {% if party.is_active %}<a href="{{ url_for('parties.add_work_order', party_id=party.id) }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
   </div>
 </header>
+{% set missing = party.missing_fields %}
+{% if missing %}
+<a class="today-chip is-warn mb-3" href="{{ url_for('parties.edit_party', party_id=party.id) }}"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>Eksik bilgi: {{ missing|join(', ') }} · Tamamla</a>
+{% endif %}
 <div class="summary-line summary-line--four account-overview" id="account-overview" aria-label="Doktor hesabı">
   <div><span>{{ period_label }} · toplam</span><strong>₺{{ "{:,.2f}".format(period_grand_total) }}</strong><small>Net ₺{{ "{:,.2f}".format(total_overall) }} · KDV ₺{{ "{:,.2f}".format(period_grand_total - total_overall) }}</small></div>
   <div><span>Dönem tahsilatı</span><strong>₺{{ "{:,.2f}".format(period_collected) }}</strong><small>Seçili döneme kaydedilen ödemeler</small></div>

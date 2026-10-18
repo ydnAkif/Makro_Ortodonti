@@ -1,23 +1,32 @@
 {% extends "base.html" %}
-{% block title %}Tahsilat fişi {{ receipt.receipt_no }}{% endblock %}
+{% block title %}Ödeme fişi {{ receipt.receipt_no }}{% endblock %}
 {% block content %}
 <div class="page-head">
     <div>
-        <p class="page-eyebrow">Tahsilat fişi</p>
+        <p class="page-eyebrow">Ödeme fişi</p>
         <h1 class="page-title">{{ receipt.receipt_no }}</h1>
         <p class="page-lede"><a href="{{ url_for('parties.detail_party', party_id=receipt.party_id) }}">{{ receipt.party.name }}</a> · {{ receipt.payment_date.strftime('%d.%m.%Y') }}</p>
     </div>
     <div class="page-actions">
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</a>
         <a class="btn btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id, download=1) }}"><i class="bi bi-download" aria-hidden="true"></i> PDF</a>
-        <a class="btn btn-primary" href="{{ url_for('parties.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('parties.party_ledger', party_id=receipt.party_id) }}"><i class="bi bi-journal-text" aria-hidden="true"></i> Cari ekstre</a>
+        {% if has_permission(current_user, 'messaging.use') %}
+        <form method="POST" action="{{ url_for('payments.send_receipt', receipt_id=receipt.id) }}" data-confirm="{{ receipt.receipt_no }} numaralı fiş {{ receipt.party.display_name }} adlı doktora WhatsApp ile gönderilsin mi?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-primary" type="submit" {% if not receipt.party.phone %}disabled title="Telefon kayıtlı değil"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp ile gönder</button>
+        </form>
+        {% endif %}
     </div>
 </div>
 
 <div class="receipt-grid">
-    <section class="panel receipt-amount">
-        <p class="stat-label">Tahsil edilen</p>
-        <p class="stat-value stat-value-xl">₺{{ "{:,.2f}".format(receipt.amount) }}</p>
+    {% set just_paid = request.args.get('yeni') == '1' %}
+    <section class="panel receipt-amount"{% if just_paid %} data-celebrate="payment"{% endif %}>
+        <span class="receipt-stamp{% if just_paid %} is-new{% endif %}" aria-hidden="true">Ödendi</span>
+        <p class="stat-label">Ödenen tutar</p>
+        <p class="stat-value stat-value-xl" data-celebrate-origin>₺{{ "{:,.2f}".format(receipt.amount) }}</p>
+        {% if balance_after <= 0 %}<p class="settled-badge{% if just_paid %} is-new{% endif %}"><i class="bi bi-stars" aria-hidden="true"></i>Doktorun açık borcu kalmadı</p>{% endif %}
         <dl class="fact-list">
             <div><dt>Yöntem</dt><dd>{{ method_labels.get(receipt.method, receipt.method) }}</dd></div>
             <div><dt>Referans</dt><dd>{{ receipt.reference or '—' }}</dd></div>
@@ -26,7 +35,7 @@
         </dl>
     </section>
     <section class="panel">
-        <h2 class="panel-title">Mahsup edilen hesaplar</h2>
+        <h2 class="panel-title">Ödemenin kapattığı hesaplar</h2>
         <table class="table data-table mb-0">
             <thead><tr><th>Hesap</th><th class="text-end">Tutar</th></tr></thead>
             <tbody>
@@ -43,5 +52,40 @@
         {% endif %}
     </section>
 </div>
+
+{% for row in allocations if row.period %}
+{% set period = row.period %}
+<section class="work-panel receipt-period" aria-labelledby="receipt-period-{{ loop.index }}">
+    <div class="work-panel__header">
+        <div><h2 id="receipt-period-{{ loop.index }}">{{ row.label }}</h2><p>{{ period.orders|length }} iş emri · bu ödemeyle {{ row.amount|tl }} kapandı</p></div>
+    </div>
+    <div class="table-responsive">
+        <table class="table data-table mb-0 receipt-work-table">
+            <thead><tr><th>Tarih</th><th>Hasta</th><th>İşlem</th><th class="text-end">Tutar</th></tr></thead>
+            <tbody>
+            {% for order in period.orders %}
+                {% for line in order.lines %}
+                <tr{% if not loop.first %} class="is-continuation"{% endif %}>
+                    <td class="text-nowrap">{% if loop.first %}{{ order.wo.work_date.strftime('%d.%m.%Y') }}{% endif %}</td>
+                    <td>{% if loop.first %}{{ order.wo.patient_name }}{% if order.wo.is_remake %} <span class="badge badge-tint-warning">Tamir</span>{% endif %}{% endif %}</td>
+                    <td class="{% if line.is_adjustment %}item-line is-adjustment{% endif %}">{{ line.name }}</td>
+                    <td class="text-end num-cell">{{ line.amount|tl }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr><td colspan="4" class="text-muted">Bu dönemde iş emri bulunmuyor.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <dl class="receipt-totals">
+        <div><dt>Bu ayki işler</dt><dd>{{ period.subtotal|tl }}</dd></div>
+        {% if period.vat %}<div><dt>KDV (%{{ '%.0f'|format(period.vat_rate) }})</dt><dd>{{ period.vat|tl }}</dd></div>{% endif %}
+        <div class="is-strong"><dt>Bu ay toplamı</dt><dd>{{ period.total|tl }}</dd></div>
+        <div class="is-positive"><dt>Bu ödemeyle kapanan</dt><dd>−{{ row.amount|tl }}</dd></div>
+        <div><dt>Bu ayın kalan borcu</dt><dd>{{ period.outstanding|tl }}</dd></div>
+    </dl>
+</section>
+{% endfor %}
 <p class="doc-disclaimer">Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.</p>
 {% endblock %}

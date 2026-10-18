@@ -152,7 +152,8 @@ def test_minimal_lists_remain_usable_on_mobile_and_dark_mode(authenticated_page,
         "async () => await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))"
     )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert page.locator("#partiesGridView" if path == "/parties/" else "table").first.is_visible()
+    main_view = {"/parties/": "#partiesGridView", "/parties/work-orders": ".wo-book"}.get(path, "table")
+    assert page.locator(main_view).first.is_visible()
     page.add_script_tag(content=AXE_SOURCE.read_text())
     result = page.evaluate(
         "async () => await axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa']}})"
@@ -217,10 +218,11 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     page.wait_for_url(f"{live_server_url}/parties/*")
     party_id = page.url.rstrip("/").split("/")[-1]
 
-    page.get_by_role("link", name="Tahsilat kaydet", exact=True).click()
-    assert "/previous-balance" in page.url
+    page.get_by_role("link", name="Tahsilat al", exact=True).click()
+    assert "/payments/collect" in page.url
     page.locator('input[name="paid_amount"]').fill("1500")
-    page.get_by_role("button", name="Kaydet").click()
+    assert "₺2,500.00" in page.locator("#allocation-left").inner_text()
+    page.get_by_role("button", name=re.compile(r"tahsil et$")).click()
     page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
     page.goto(f"{live_server_url}/parties/{party_id}/work-orders/add")
@@ -228,10 +230,10 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     page.locator("#apparatus_price").fill("1000")
     page.get_by_role("button", name=re.compile(r"Kaydet$")).click()
     page.wait_for_url(f"{live_server_url}/parties/{party_id}*")
-    page.get_by_role("link", name="Tahsilat kaydet", exact=True).click()
-    assert "/mark-paid" in page.url
+    page.get_by_role("link", name="Tahsilat al", exact=True).click()
+    assert "/payments/collect" in page.url
     page.locator('input[name="paid_amount"]').fill("400")
-    page.get_by_role("button", name="Kaydet").click()
+    page.get_by_role("button", name=re.compile(r"tahsil et$")).click()
     page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
     page.goto(f"{live_server_url}/parties/?search=borc+takibi")

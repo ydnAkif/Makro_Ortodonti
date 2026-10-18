@@ -10,6 +10,7 @@
         </a>
         <a href="{{ url_for('makbuzlar.export_makbuzlar_excel', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, status_filter=status_filter) }}" class="btn btn-outline-secondary btn-sm">Excel indir</a>
         {% if view == 'month' %}<a href="{{ url_for('makbuzlar.export_fatura_listesi_xlsx', year=year, month=month) }}" class="btn btn-outline-secondary btn-sm">Fatura listesi</a>{% endif %}
+        <a href="{{ url_for('makbuzlar.month_close', year=year if view == 'month' else none, month=month if view == 'month' else none) }}" class="btn btn-primary btn-sm"><i class="bi bi-calendar-check" aria-hidden="true"></i>Ay kapanışı</a>
     </div>
 </header>
 
@@ -214,6 +215,7 @@
                 window.clearInterval(timer);
                 var target = new URL(window.location.href);
                 target.searchParams.delete("sending");
+                if (job) target.searchParams.set("gonderim", job.sent + "-" + job.failed);
                 window.location.replace(target.toString());
             });
     }, 1200);

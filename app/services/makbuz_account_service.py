@@ -247,6 +247,77 @@ def record_opening_balance_payment(
     return receipt
 
 
+def _payment_anchor(party: Party) -> Makbuz | None:
+    """Doktor bazındaki tahsilatın uygulandığı en yeni dönem özeti."""
+    rows = (
+        db.session.execute(
+            db.select(Makbuz).where(Makbuz.party_id == party.id).order_by(Makbuz.year.desc(), Makbuz.month.desc())
+        )
+        .scalars()
+        .all()
+    )
+    return next((row for row in rows if row.affects_balance), None)
+
+
+def party_open_accounts(party: Party) -> list[dict]:
+    """Tahsilatın dağıtılacağı açık hesaplar, record_party_payment ile aynı sırada.
+
+    En yeni dönem, ardından eskiden yeniye diğer açık dönemler, en son açılış borcu.
+    """
+    accounts: list[dict] = []
+    anchor = _payment_anchor(party)
+    if anchor is not None:
+        if anchor.outstanding_amount > 0:
+            accounts.append(
+                {"label": f"{MONTH_NAMES[anchor.month]} {anchor.year}", "outstanding": anchor.outstanding_amount}
+            )
+        accounts += [
+            {"label": period.period_label, "outstanding": period.outstanding} for period in open_periods_before(anchor)
+        ]
+    opening = money(party.previous_balance_outstanding)
+    if opening > 0:
+        accounts.append({"label": "Devreden (açılış) borcu", "outstanding": opening})
+    return accounts
+
+
+def allocate(accounts: list[dict], amount: Decimal) -> list[dict]:
+    """Tutarın açık hesaplara nasıl dağılacağını hesaplar (kayıt yazmaz)."""
+    remaining = money(amount)
+    plan = []
+    for account in accounts:
+        if remaining <= 0:
+            break
+        share = min(remaining, account["outstanding"])
+        plan.append({"label": account["label"], "amount": share, "closes": share >= account["outstanding"]})
+        remaining -= share
+    return plan
+
+
+def record_party_payment(
+    party: Party,
+    *,
+    payment_date: date,
+    amount: Decimal,
+    method: str,
+    reference: str | None = None,
+    notes: str | None = None,
+    created_by_id: int | None = None,
+) -> Receipt:
+    """Doktorun toplam bakiyesine tahsilat: dönem seçmeden, tek fişle dağıtır."""
+    anchor = _payment_anchor(party)
+    kwargs = dict(
+        payment_date=payment_date,
+        amount=amount,
+        method=method,
+        reference=reference,
+        notes=notes,
+        created_by_id=created_by_id,
+    )
+    if anchor is None:
+        return record_opening_balance_payment(party, **kwargs)  # type: ignore[arg-type]
+    return record_payment(anchor, **kwargs)  # type: ignore[arg-type]
+
+
 def void_receipt(receipt: Receipt) -> list[Makbuz]:
     """Fişi bütün parçalarıyla birlikte geri al; etkilenen özetleri döndür."""
     affected: list[Makbuz] = []

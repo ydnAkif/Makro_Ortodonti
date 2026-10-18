@@ -883,9 +883,10 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
     ).get_data(as_text=True)
     assert "Önceki Ay Hastası" in month_html
     assert "Bugünkü Hasta" not in month_html
-    previous_row = month_html.split("Önceki Ay Hastası", 1)[1].split("</tr>", 1)[0]
-    assert "workorder-line-group--extra" in previous_row
-    assert ">-<" in previous_row
+    previous_row = month_html.split("Önceki Ay Hastası", 1)[1].split("</li>", 1)[0]
+    # Ekstrası olmayan iş emrinde boş "Ekstra -" satırı ya da "None" görünmez.
+    assert "wo-chip" in previous_row
+    assert ">-<" not in previous_row
     assert "None" not in previous_row
 
 

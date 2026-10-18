@@ -81,7 +81,7 @@ class DocumentPDF(BasePDF):
     def total_line(self, label: str, value: str, strong: bool = False) -> None:
         self.set_x(110)
         self.set_font(self.default_font, "B" if strong else "", 9 if strong else 8)
-        self.set_text_color(*(self.POSITIVE if strong and self.doc_title == "TAHSİLAT FİŞİ" else self.INK))
+        self.set_text_color(*(self.POSITIVE if strong and self.doc_title == "ÖDEME FİŞİ" else self.INK))
         self.cell(52, 7, self._safe_text(label))
         self.cell(36, 7, self._safe_text(value), align="R")
         self.ln()
@@ -92,7 +92,7 @@ class DocumentPDF(BasePDF):
 
 
 def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[str, str]) -> bytes:
-    pdf = DocumentPDF("TAHSİLAT FİŞİ", receipt.receipt_no)
+    pdf = DocumentPDF("ÖDEME FİŞİ", receipt.receipt_no)
     pdf.add_page()
     pdf.facts(
         [
@@ -105,12 +105,46 @@ def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[s
         ]
     )
     pdf.data_table(
-        ("Mahsup edilen hesap", "Tutar"),
+        ("Ödemenin kapattığı hesap", "Tutar"),
         (140, 46),
         [(row["label"], _tl(row["amount"])) for row in allocations],
         "LR",
     )
-    pdf.total_line("Tahsil edilen", _tl(receipt.amount), strong=True)
+    pdf.total_line("Ödenen tutar", _tl(receipt.amount), strong=True)
+
+    # Hesap özetindeki gibi: mahsup edilen her ayın işleri, KDV'si ve kalan borcu.
+    for row in allocations:
+        period = row.get("period")
+        if not period:
+            continue
+        if pdf.get_y() > 230:
+            pdf.add_page()
+        pdf.ln(4)
+        pdf.set_font(pdf.default_font, "B", 9.5)
+        pdf.set_text_color(*pdf.INK)
+        pdf.cell(186, 7, pdf._safe_text(f"{row['label']} · işlem dökümü"))
+        pdf.ln(8)
+        table_rows = []
+        for order in period["orders"]:
+            wo = order["wo"]
+            for index, line in enumerate(order["lines"]):
+                table_rows.append(
+                    (
+                        wo.work_date.strftime("%d.%m.%Y") if index == 0 else "",
+                        (wo.patient_name or "") if index == 0 else "",
+                        line.name,
+                        _tl(line.amount),
+                    )
+                )
+        if not table_rows:
+            table_rows.append(("", "", "Bu dönemde iş emri bulunmuyor.", ""))
+        pdf.data_table(("Tarih", "Hasta", "İşlem", "Tutar"), (24, 52, 76, 34), table_rows, "LLLR")
+        pdf.total_line("Bu ayki işler", _tl(period["subtotal"]))
+        if period["vat"]:
+            pdf.total_line(f"KDV (%{period['vat_rate']:.0f})", _tl(period["vat"]))
+        pdf.total_line("Bu ay toplamı", _tl(period["total"]))
+        pdf.total_line("Bu ödemeyle kapanan", "-" + _tl(row["amount"]))
+        pdf.total_line("Bu ayın kalan borcu", _tl(period["outstanding"]))
     if receipt.notes:
         pdf.ln(4)
         pdf.set_font(pdf.default_font, "", 8)
@@ -130,7 +164,7 @@ def generate_ledger_pdf(ledger) -> bytes:
             ("Dönem", period),
             ("Açılış bakiyesi", _tl(ledger.opening_balance)),
             ("Borç (iş + KDV)", _tl(ledger.total_debit)),
-            ("Alacak (tahsilat)", _tl(ledger.total_credit)),
+            ("Ödenen", _tl(ledger.total_credit)),
             ("Kapanış bakiyesi", _tl(ledger.closing_balance)),
         ]
     )
@@ -145,6 +179,6 @@ def generate_ledger_pdf(ledger) -> bytes:
         )
         for line in ledger.lines
     ]
-    pdf.data_table(("Tarih", "Açıklama", "Borç", "Alacak", "Bakiye"), (22, 92, 24, 24, 24), rows, "LLRRR")
+    pdf.data_table(("Tarih", "Açıklama", "Borç", "Ödenen", "Bakiye"), (22, 92, 24, 24, 24), rows, "LLRRR")
     pdf.total_line("Kapanış bakiyesi", _tl(ledger.closing_balance), strong=True)
     return pdf.bytes()

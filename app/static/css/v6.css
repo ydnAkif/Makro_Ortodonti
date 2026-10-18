@@ -3518,3 +3518,984 @@ a.receipt-no:hover {
     color: var(--muted);
     font-style: italic;
 }
+
+/* --------------------------------------------------------------------------
+   İş emri defteri (güne göre gruplanmış liste)
+   -------------------------------------------------------------------------- */
+
+.wo-toolbar .workorder-period-form {
+    flex: 1 1 auto;
+}
+
+.wo-toolbar .workorder-search {
+    flex: 1 1 220px;
+    max-width: 360px;
+}
+
+.wo-stats {
+    margin-bottom: 20px;
+}
+
+.wo-book {
+    overflow: visible;
+}
+
+.wo-day + .wo-day {
+    border-top: 1px solid var(--line);
+}
+
+.wo-day__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 12px 20px 10px;
+    background: color-mix(in srgb, var(--surface-sunken) 92%, transparent);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+}
+
+.wo-day:first-child .wo-day__head {
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.wo-day__date {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.wo-day__weekday {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.wo-day__meta {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.wo-day__meta strong {
+    color: var(--ink);
+    font-weight: 650;
+}
+
+.wo-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wo-item {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(0, 2.2fr) auto auto;
+    align-items: center;
+    gap: 6px 20px;
+    padding: 12px 20px;
+    transition: background-color 0.15s var(--ease);
+}
+
+.wo-item + .wo-item {
+    border-top: 1px solid var(--line);
+}
+
+.wo-item:hover {
+    background: var(--surface-sunken);
+}
+
+.wo-item__who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wo-item__patient {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+}
+
+.wo-item__doctor {
+    width: fit-content;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-decoration: none;
+}
+
+.wo-item__doctor:hover {
+    color: var(--accent);
+}
+
+.wo-item__lines {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.wo-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.78rem;
+    font-weight: 560;
+    white-space: nowrap;
+}
+
+.wo-chip small {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.wo-chip.is-adjustment {
+    border-style: dashed;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.wo-chip.is-remake {
+    gap: 5px;
+    border-color: transparent;
+    background: var(--warn-soft);
+    color: var(--warn);
+}
+
+.wo-chip.is-empty {
+    border-style: dashed;
+    color: var(--faint);
+}
+
+.wo-item__note {
+    flex-basis: 100%;
+    display: flex;
+    gap: 6px;
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.wo-item__amount {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+}
+
+.wo-item__amount strong {
+    font-weight: 650;
+}
+
+.wo-item__amount small {
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.wo-item__actions {
+    display: flex;
+    gap: 2px;
+    opacity: 0.35;
+    transition: opacity 0.15s var(--ease);
+}
+
+.wo-item:hover .wo-item__actions,
+.wo-item:focus-within .wo-item__actions {
+    opacity: 1;
+}
+
+.btn-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.btn-icon:hover,
+.btn-icon:focus-visible {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.btn-icon.is-danger:hover,
+.btn-icon.is-danger:focus-visible {
+    background: var(--neg-soft);
+    color: var(--neg);
+}
+
+@media (hover: none) {
+    .wo-item__actions {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .wo-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 12px 16px;
+    }
+
+    .wo-item__lines {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .wo-item__actions {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: end;
+    }
+
+    .wo-day__head {
+        padding: 10px 16px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Hareket: giriş, sayaç, kutlama, durum geri bildirimleri
+   prefers-reduced-motion yukarıdaki genel kuralla kapanır; JS de kontrol eder.
+   -------------------------------------------------------------------------- */
+
+@keyframes rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+.stat-strip > div,
+.wo-day,
+.today-chip,
+.receivable-row,
+.receipt-grid > .panel {
+    animation: rise-in 0.42s var(--ease) backwards;
+}
+
+.stat-strip > div:nth-child(2),
+.today-chip:nth-child(2),
+.receivable-row:nth-child(2),
+.receipt-grid > .panel:nth-child(2) { animation-delay: 50ms; }
+.stat-strip > div:nth-child(3),
+.today-chip:nth-child(3),
+.receivable-row:nth-child(3) { animation-delay: 100ms; }
+.stat-strip > div:nth-child(4),
+.today-chip:nth-child(4),
+.receivable-row:nth-child(4) { animation-delay: 150ms; }
+.today-chip:nth-child(n + 5),
+.receivable-row:nth-child(n + 5) { animation-delay: 200ms; }
+
+.wo-day:nth-child(2) { animation-delay: 60ms; }
+.wo-day:nth-child(n + 3) { animation-delay: 120ms; }
+
+/* Hedef çubuğu soldan dolar. */
+@keyframes meter-fill {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+.meter > span {
+    transform-origin: left center;
+    animation: meter-fill 0.9s 0.2s var(--ease) backwards;
+}
+
+.meter.is-done > span {
+    background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+    background-size: 200% 100%;
+    animation:
+        meter-fill 0.9s 0.2s var(--ease) backwards,
+        shimmer 2.4s 1.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+}
+
+/* WhatsApp bağlı değil çipi bir kez dikkat çeker. */
+@keyframes nudge {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-3px) rotate(-1deg); }
+    40% { transform: translateX(3px) rotate(1deg); }
+    60% { transform: translateX(-2px); }
+    80% { transform: translateX(1px); }
+}
+
+#wa-connect-banner {
+    animation:
+        rise-in 0.42s var(--ease) backwards,
+        nudge 0.6s 1.4s ease-in-out;
+}
+
+#wa-connect-banner .bi-whatsapp {
+    display: inline-block;
+    animation: nudge 0.6s 1.4s ease-in-out;
+}
+
+.today-chip.is-ok .bi-whatsapp::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 4px;
+    border-radius: 50%;
+    background: var(--pos);
+    vertical-align: 2px;
+    animation: pulse 2.4s infinite;
+}
+
+/* QR kodu tarayan ışık çizgisi. */
+#wa-qr-area {
+    position: relative;
+    width: fit-content;
+    margin-inline: auto;
+}
+
+#wa-qr-area::after {
+    content: "";
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 8%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--pos);
+    box-shadow: 0 0 12px 2px color-mix(in srgb, var(--pos) 60%, transparent);
+    animation: qr-scan 2.2s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+@keyframes qr-scan {
+    to { top: 88%; }
+}
+
+/* Bildirimler: yumuşak giriş, başarıda çizilen tik, hatada kısa sarsıntı. */
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.98);
+    }
+}
+
+@keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+}
+
+main > .alert {
+    position: relative;
+    overflow: hidden;
+    animation: toast-in 0.38s var(--ease) backwards;
+}
+
+main > .alert-danger {
+    animation:
+        toast-in 0.38s var(--ease) backwards,
+        shake 0.45s 0.4s ease-in-out;
+}
+
+.alert-check {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    vertical-align: -4px;
+    flex: none;
+}
+
+.alert-check circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-dasharray: 57;
+    stroke-dashoffset: 57;
+    animation: draw 0.5s 0.15s var(--ease) forwards;
+}
+
+.alert-check path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 14;
+    stroke-dashoffset: 14;
+    animation: draw 0.3s 0.55s var(--ease) forwards;
+}
+
+@keyframes draw {
+    to { stroke-dashoffset: 0; }
+}
+
+.alert-timer {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: currentColor;
+    opacity: 0.35;
+    transform-origin: left center;
+    animation: timer-run linear forwards;
+}
+
+main > .alert:hover .alert-timer {
+    animation-play-state: paused;
+}
+
+@keyframes timer-run {
+    to { transform: scaleX(0); }
+}
+
+/* Gönderilen formun düğmesi: dönen halka. */
+.btn.is-busy {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+}
+
+.btn.is-busy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 1em;
+    height: 1em;
+    margin: auto;
+    border: 2px solid currentColor;
+    border-color: var(--surface) var(--surface) transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+
+.btn-outline-secondary.is-busy::after,
+.btn-outline-primary.is-busy::after,
+.btn-outline-danger.is-busy::after {
+    border-color: var(--muted) var(--muted) transparent;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Tahsilat fişi: "TAHSİL EDİLDİ" damgası ve kapanan hesap rozeti. */
+.receipt-amount {
+    position: relative;
+    overflow: hidden;
+}
+
+.receipt-stamp {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    padding: 6px 12px;
+    border: 2.5px solid var(--pos);
+    border-radius: 8px;
+    color: var(--pos);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transform: rotate(-9deg);
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+.receipt-stamp.is-new {
+    animation: stamp 0.55s 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+@keyframes stamp {
+    from {
+        opacity: 0;
+        transform: rotate(-24deg) scale(2.4);
+    }
+    60% {
+        opacity: 1;
+    }
+}
+
+.settled-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--pos-soft);
+    color: var(--pos);
+    font-size: 0.8rem;
+    font-weight: 650;
+}
+
+.settled-badge.is-new {
+    animation: rise-in 0.42s 0.9s var(--ease) backwards;
+}
+
+/* Bağlantı kuruldu kartı. */
+.connected-burst {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--pos-soft);
+    color: var(--pos);
+    font-size: 1.3rem;
+}
+
+.connected-burst.is-new {
+    animation: pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+@keyframes pop {
+    from {
+        transform: scale(0.2);
+        opacity: 0;
+    }
+}
+
+/* Kutlama konfetisi (JS üretir). */
+.confetti-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.confetti-piece {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    will-change: transform, opacity;
+}
+
+.confetti-piece.is-coin {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Boş durum ikonu hafifçe süzülür. */
+.empty-state-icon,
+.empty-state-card > i {
+    animation: float 3.2s ease-in-out infinite;
+}
+
+@keyframes float {
+    50% { transform: translateY(-4px); }
+}
+
+/* Tema değişimi: düğmeden yayılan daire (View Transitions destekleyen tarayıcılarda). */
+
+/* Tahsilat fişi: aylık işlem dökümü. */
+.receipt-period {
+    margin-top: 20px;
+}
+
+.receipt-work-table tr.is-continuation td {
+    border-top-color: transparent;
+}
+
+.receipt-totals {
+    display: grid;
+    gap: 4px;
+    width: min(100%, 360px);
+    margin: 0 0 0 auto;
+    padding: 14px 20px 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.receipt-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 0.85rem;
+}
+
+.receipt-totals dt {
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.receipt-totals dd {
+    margin: 0;
+}
+
+.receipt-totals .is-strong {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+.receipt-totals .is-strong dt,
+.receipt-totals .is-strong dd {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.receipt-totals .is-positive dd {
+    color: var(--pos);
+    font-weight: 650;
+}
+
+/* --------------------------------------------------------------------------
+   Tahsilat al ekranı
+   -------------------------------------------------------------------------- */
+
+.collect-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 991.98px) {
+    .collect-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.collect-preview {
+    position: sticky;
+    top: 20px;
+}
+
+.collect-preview__totals {
+    width: 100%;
+    padding: 12px 0;
+}
+
+.quick-amounts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.quick-amount {
+    padding: 4px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    font-weight: 560;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+
+.quick-amount:hover,
+.quick-amount:focus-visible {
+    border-color: var(--pos);
+    background: var(--pos-soft);
+    color: var(--pos);
+}
+
+.quick-amount:active {
+    transform: scale(0.96);
+}
+
+.method-picker {
+    flex-wrap: wrap;
+}
+
+.method-picker .btn {
+    border: 0;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.method-picker .btn-check:checked + .btn {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-xs);
+}
+
+.allocation-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.allocation-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    font-size: 0.84rem;
+    transition: opacity 0.2s var(--ease);
+}
+
+.allocation-row__label {
+    font-weight: 600;
+}
+
+.allocation-row__value {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.allocation-row__bar {
+    grid-column: 1 / -1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--chart-track, var(--surface-sunken));
+}
+
+.allocation-row__bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pos);
+    transition: width 0.35s var(--ease);
+}
+
+.allocation-row.is-closed .allocation-row__value {
+    color: var(--pos);
+    font-weight: 650;
+}
+
+.allocation-row.is-untouched {
+    opacity: 0.55;
+}
+
+.party-card-collect {
+    flex: none;
+}
+
+/* --------------------------------------------------------------------------
+   Her sayfada: içerik blokları, kartlar ve tablo satırları kademeli gelir.
+   -------------------------------------------------------------------------- */
+
+main > :not(.alert):not(script):not(.modal) {
+    animation: rise-in 0.42s var(--ease) backwards;
+}
+
+main > :nth-child(2) { animation-delay: 40ms; }
+main > :nth-child(3) { animation-delay: 80ms; }
+main > :nth-child(4) { animation-delay: 120ms; }
+main > :nth-child(n + 5) { animation-delay: 160ms; }
+
+@keyframes fade-in {
+    from { opacity: 0; }
+}
+
+.party-card-item {
+    animation: rise-in 0.45s var(--ease) backwards;
+}
+
+.party-card-item:nth-child(2) { animation-delay: 40ms; }
+.party-card-item:nth-child(3) { animation-delay: 80ms; }
+.party-card-item:nth-child(4) { animation-delay: 120ms; }
+.party-card-item:nth-child(5) { animation-delay: 160ms; }
+.party-card-item:nth-child(6) { animation-delay: 200ms; }
+.party-card-item:nth-child(n + 7) { animation-delay: 240ms; }
+
+main tbody > tr {
+    animation: fade-in 0.35s var(--ease) backwards;
+}
+
+main tbody > tr:nth-child(2) { animation-delay: 25ms; }
+main tbody > tr:nth-child(3) { animation-delay: 50ms; }
+main tbody > tr:nth-child(4) { animation-delay: 75ms; }
+main tbody > tr:nth-child(5) { animation-delay: 100ms; }
+main tbody > tr:nth-child(6) { animation-delay: 125ms; }
+main tbody > tr:nth-child(n + 7) { animation-delay: 150ms; }
+
+.wo-item {
+    animation: fade-in 0.35s var(--ease) backwards;
+}
+
+.wo-item:nth-child(2) { animation-delay: 30ms; }
+.wo-item:nth-child(3) { animation-delay: 60ms; }
+.wo-item:nth-child(n + 4) { animation-delay: 90ms; }
+
+/* Sayfadan ayrılırken içerik hafifçe söner (aynı kökenli gezinmelerde). */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root) {
+    animation: 0.16s ease-out both fade-out;
+}
+
+::view-transition-new(root) {
+    animation: 0.22s ease-in both fade-in;
+}
+
+@keyframes fade-out {
+    to { opacity: 0; }
+}
+
+html.is-theme-switching::view-transition-old(root),
+html.is-theme-switching::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+/* --------------------------------------------------------------------------
+   Ay kapanışı adımları
+   -------------------------------------------------------------------------- */
+
+.close-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+@media (max-width: 991.98px) {
+    .close-steps {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .close-steps {
+        grid-template-columns: 1fr;
+    }
+}
+
+.close-step {
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--muted);
+    animation: rise-in 0.42s var(--ease) backwards;
+}
+
+.close-step:nth-child(2) { animation-delay: 60ms; }
+.close-step:nth-child(3) { animation-delay: 120ms; }
+.close-step:nth-child(4) { animation-delay: 180ms; }
+
+.close-step__dot {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.close-step__body strong {
+    display: block;
+    color: var(--ink);
+    font-size: 0.9rem;
+}
+
+.close-step__body p {
+    margin: 4px 0 10px;
+    font-size: 0.8rem;
+}
+
+.close-step__body form {
+    display: inline;
+}
+
+.close-step.is-current {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-sm);
+}
+
+.close-step.is-current .close-step__dot {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+    animation: pulse-accent 2s infinite;
+}
+
+.close-step.is-done .close-step__dot {
+    border-color: var(--pos);
+    background: var(--pos);
+    color: #fff;
+    animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+.close-step.is-warn {
+    border-color: var(--warn);
+    box-shadow: 0 0 0 3px var(--warn-soft), var(--shadow-sm);
+}
+
+.close-step.is-warn .close-step__dot {
+    border-color: var(--warn);
+    background: var(--warn);
+    animation: none;
+}
+
+@keyframes pulse-accent {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+    70% { box-shadow: 0 0 0 8px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.close-issue {
+    display: flex;
+    gap: 6px;
+    color: var(--warn);
+    font-size: 0.78rem;
+}
+
+.close-issue.is-error {
+    color: var(--neg);
+}
+
+tr.is-flagged > td {
+    background: color-mix(in srgb, var(--warn-soft) 55%, transparent);
+}
+
+/* Doktor kartı: üç düğme her kartta aynı genişlikte, tek satırda. */
+.party-card-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+}
+
+.party-card-footer .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.party-card-footer > form {
+    grid-column: span 2;
+}
+
+.party-card-collect.disabled {
+    opacity: 0.45;
+}

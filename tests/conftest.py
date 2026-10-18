@@ -221,6 +221,12 @@ def live_server_url(tmp_path_factory, test_password_hashes):
         db.engine.dispose()
 
 
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    """Giriş animasyonları kapalı: axe ve konum ölçümleri ara karelere denk gelmesin."""
+    return {**browser_context_args, "reduced_motion": "reduce"}
+
+
 @pytest.fixture
 def authenticated_page(page, live_server_url):
     page.goto(f"{live_server_url}/login")

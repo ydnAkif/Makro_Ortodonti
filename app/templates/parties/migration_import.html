@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Geçiş aktarımı - {{ clinic_name }}{% endblock %}
+
+{% block content %}
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">Go-live</span>
+        <h1 class="page-title">Geçiş aktarımı</h1>
+        <p class="page-lede">Mevcut Excel'deki iş emirlerini ve devreden borçları tek seferde içeri alın. Önce önizleme gösterilir; onaylamadan hiçbir şey kaydedilmez.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.migration_template') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Örnek şablon</a>
+    </div>
+</header>
+
+{% if not plan %}
+<div class="collect-grid">
+    <section class="panel">
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('parties.migration_import') }}">
+            <input type="hidden" name="action" value="preview">
+            <label for="migration-file" class="form-label">Excel dosyası (.xlsx)</label>
+            <input class="form-control mb-3" type="file" id="migration-file" name="file" accept=".xlsx" required>
+            <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="create_missing" name="create_missing">
+                <label class="form-check-label" for="create_missing">Sistemde olmayan doktorları oluştur</label>
+            </div>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i>Önizle</button>
+        </form>
+    </section>
+    <aside class="panel">
+        <h2 class="panel-title">Dosya nasıl olmalı?</h2>
+        <ul class="small text-muted ps-3 mb-0">
+            <li>Her sayfa ayrı okunur; ilk satırlardan biri başlık olmalı.</li>
+            <li><strong>İş emirleri</strong> sayfası: <em>Tarih, Doktor, Hasta, İşlem, Tutar</em>; isteğe bağlı <em>Ekstra, Ekstra tutar, Not, Tamir</em>.</li>
+            <li><strong>Devreden borçlar</strong> sayfası: <em>Doktor, Devreden borç</em>.</li>
+            <li>Başlıklar farklı yazılabilir: "Hekim", "Aparey", "Fiyat", "Bakiye" de tanınır.</li>
+            <li>Tutarlar 1.250,50 ya da 1250.5 biçiminde olabilir; tarihler 05.12.2026 gibi.</li>
+            <li>Aynı dosyayı tekrar yüklerseniz daha önce aktarılan iş emirleri atlanır.</li>
+        </ul>
+    </aside>
+</div>
+{% else %}
+<div class="stat-strip mb-3">
+    <div class="is-positive"><span class="stat-label">Aktarılacak iş emri</span><strong>{{ plan.ready_work|length }}</strong><small class="stat-note">{{ plan.work_total|tl }}</small></div>
+    <div><span class="stat-label">Devreden borç</span><strong>{{ plan.ready_opening|length }}</strong><small class="stat-note">{{ plan.opening_total|tl }}</small></div>
+    <div class="{% if plan.error_count %}is-balance{% endif %}"><span class="stat-label">Hatalı satır</span><strong>{{ plan.error_count }}</strong><small class="stat-note">aktarılmaz</small></div>
+    <div><span class="stat-label">Zaten var</span><strong>{{ plan.duplicate_count }}</strong><small class="stat-note">atlanır</small></div>
+</div>
+
+{% if plan.new_doctors %}
+<div class="alert alert-info">{{ plan.new_doctors|length }} yeni doktor oluşturulacak: {{ plan.new_doctors|join(', ') }}</div>
+{% endif %}
+{% if plan.skipped_sheets %}
+<p class="text-muted small">Tanınmayan sayfalar atlandı: {{ plan.skipped_sheets|join(', ') }}</p>
+{% endif %}
+
+<div class="toolbar-panel justify-content-between">
+    <span class="small text-muted">{{ filename }}</span>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('parties.migration_import') }}">Başka dosya</a>
+        <form method="POST" action="{{ url_for('parties.migration_import') }}" data-confirm="{{ plan.ready_work|length }} iş emri ve {{ plan.ready_opening|length }} devreden borç kaydedilsin mi? Bu işlemden önce yedek almanız önerilir.">
+            <input type="hidden" name="action" value="apply">
+            <input type="hidden" name="token" value="{{ token }}">
+            {% if create_missing %}<input type="hidden" name="create_missing" value="on">{% endif %}
+            <button class="btn btn-success btn-sm" type="submit" {% if not plan.ready_work and not plan.ready_opening %}disabled{% endif %}><i class="bi bi-check-lg" aria-hidden="true"></i>Onayla ve aktar</button>
+        </form>
+    </div>
+</div>
+
+{% if plan.work_rows %}
+<section class="work-panel">
+    <div class="work-panel__header"><div><h2>İş emirleri</h2><p>Hatalı ve mükerrer satırlar en üstte</p></div></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Satır</th><th>Tarih</th><th>Doktor</th><th>Hasta</th><th>İşlem</th><th class="text-end">Tutar</th><th>Durum</th></tr></thead>
+            <tbody>
+            {% for row in plan.work_rows|sort(attribute='ok') %}
+            <tr{% if row.errors %} class="is-flagged"{% endif %}>
+                <td class="text-muted small">{{ row.sheet }} · {{ row.row_no }}</td>
+                <td class="text-nowrap">{{ row.work_date.strftime('%d.%m.%Y') if row.work_date else '—' }}</td>
+                <td>{{ row.doctor_name or '—' }}</td>
+                <td>{{ row.patient or '—' }}</td>
+                <td>{{ row.item }}{% if row.extra %} <small class="text-muted">+ {{ row.extra }}</small>{% endif %}{% if row.is_remake %} <span class="badge badge-tint-warning">Tamir</span>{% endif %}</td>
+                <td class="text-end num-cell">{{ row.total|tl if row.price is not none and row.extra_price is not none else '—' }}</td>
+                <td>
+                    {% if row.errors %}{% for error in row.errors %}<div class="close-issue is-error"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ error }}</div>{% endfor %}
+                    {% elif row.duplicate %}<span class="badge badge-tint-secondary">Zaten var</span>
+                    {% else %}<span class="badge badge-tint-success">Aktarılacak</span>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if plan.opening_rows %}
+<section class="work-panel">
+    <div class="work-panel__header"><div><h2>Devreden borçlar</h2><p>Doktorun açılış borcu bu tutarla değiştirilir</p></div></div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Satır</th><th>Doktor</th><th class="text-end">Şu anki</th><th class="text-end">Yeni</th><th>Durum</th></tr></thead>
+            <tbody>
+            {% for row in plan.opening_rows|sort(attribute='ok') %}
+            <tr{% if row.errors %} class="is-flagged"{% endif %}>
+                <td class="text-muted small">{{ row.sheet }} · {{ row.row_no }}</td>
+                <td>{{ row.doctor_name or '—' }}</td>
+                <td class="text-end num-cell">{{ row.party.previous_balance|tl if row.party else '—' }}</td>
+                <td class="text-end num-cell">{{ row.amount|tl if row.amount is not none else '—' }}</td>
+                <td>{% if row.errors %}{% for error in row.errors %}<div class="close-issue is-error"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ error }}</div>{% endfor %}{% else %}<span class="badge badge-tint-success">Aktarılacak</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-# Yapılacaklar · V6.1
+# Yapılacaklar · V6.2
 
 Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 
@@ -19,10 +19,20 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Doktor/dönem raporu PDF'lerinde taşan özet, yanlış rapor tarihi ve eksik "resmi fatura değildir" uyarısı düzeltildi.
 - [x] Ulaşılamayan kod kaldırıldı: 10 JSON uç noktası + PDF kuyruğu, eski /patients yönlendirmeleri, toplu özet oluştur/sil, ayar sıfırlama ve tüm veriyi silme rotaları, kullanılmayan yardımcılar, `users.api_token_hash` sütunu (migration 20261018_02).
 
+## V6.2 (18 Ekim 2026) · ayrıntı: docs/V6.2.md
+
+- [x] Cari ekstrede ay ortasında biten aralıkta KDV'nin görünmemesi (doktor alacaklı görünüyordu) düzeltildi.
+- [x] İş emri formu: hata sonrası veri korunur, "Kaydet ve yenisini ekle", formda doktor seçimi, silmede 30 sn geri al.
+- [x] İş emirleri sayfası güne göre gruplanmış deftere dönüştü; KDV hariç/KDV/KDV dahil şeridi.
+- [x] Doktor bazında tek "Tahsilat al" ekranı, dağılım önizlemesi; ödeme fişinde işlem/KDV dökümü ve WhatsApp gönderimi.
+- [x] Ay kapanışı ekranı (özet → kontrol → gönderim → yeniden dene).
+- [x] Doktora dönük metinlerde "Ödeme/Ödenen".
+- [x] Hareket ve kutlamalar; varlık önbelleği dosya zamanıyla sürümleniyor.
+
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
-- [ ] **Excel aktarımı:** sahibin Excel'indeki açılış borçlarını ve mevcut işleri doktorlara kaydeden içe aktarıcı (sütun düzeni dosya gelince belirlenecek); önizleme, hata raporu ve yedekle birlikte.
-- [ ] **Doktor bilgileri:** e-posta, TCKN/VKN, vergi dairesi ve fatura ünvanını Excel ile toplu güncelleme; "fatura bilgisi eksik doktorlar" listesi.
+- [x] **Excel aktarımı:** Doktorlar → Geçiş aktarımı (başlık adına göre sütun tanıma, önizleme, mükerrer koruması, şablon). Sahibin gerçek dosyası gelince önizlemede denenmeli; tanınmayan başlık varsa `HEADER_ALIASES`'a eklenir. Aktarımdan önce `db-tools backup`.
+- [ ] **Doktor bilgileri:** e-posta, TCKN/VKN, vergi dairesi ve fatura ünvanını Excel ile toplu güncelleme. ("Eksik bilgi" listesi v6.2'de eklendi.)
 - [ ] **Geçiş temizliği:** gerçek veritabanındaki deneme iş emri ve özetin yedek alınarak temizlenmesi.
 - [ ] **Windows kurulumu:** Windows'ta çalışan tek işlemli sunucu (ör. Waitress), oturum açılınca otomatik başlama, Görev Zamanlayıcı ile gece yedeği; WhatsApp (Neonize) ve PDF Türkçe yazı tiplerinin Windows'ta denenmesi.
 - [ ] **Aylık gönderim:** otomatik WhatsApp gönderimini açıp Şubat 2027'nin ilk günlerinde ilk gerçek gönderimi izlemek.
