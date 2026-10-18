@@ -53,11 +53,11 @@ def test_v7_pages_accessible_at_both_widths_and_themes(authenticated_page, live_
 def test_v7_navigation_tabs_columns_and_recent_shortcut(authenticated_page, live_server_url):
     page = authenticated_page
     page.set_viewport_size({"width": 1440, "height": 1000})
-    page.locator('[data-nav-group="analysis"] > summary').click()
+    page.locator('[data-nav-group="tools"] > summary').click()
     page.reload()
     page.wait_for_function("document.fonts.status === 'loaded'")
-    assert not page.locator('[data-nav-group="analysis"]').evaluate("e=>e.open")
-    page.locator('[data-nav-group="analysis"] > summary').click()
+    assert not page.locator('[data-nav-group="tools"]').evaluate("e=>e.open")
+    page.locator('[data-nav-group="tools"] > summary').click()
     page.goto(live_server_url + "/parties/1")
     page.locator(".doctor-tabs").get_by_role("link", name="Bilgiler", exact=True).click()
     assert "sekme=bilgiler" in page.url

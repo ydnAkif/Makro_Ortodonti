@@ -13,6 +13,7 @@ notifications_bp = Blueprint("notifications", __name__)
 @login_required
 @permissions_required("clinical.view")
 def index():
+    tab = request.args.get("tab", "uyarilar").strip()
     read_ids = set(
         db.session.scalars(
             db.select(NotificationRead.notification_id).where(NotificationRead.user_id == current_user.id)
@@ -24,7 +25,16 @@ def index():
     notifications = list(
         db.session.scalars(query.order_by(Notification.created_at.desc(), Notification.id.desc()).limit(100))
     )
-    return render_template("notifications/index.html", notifications=notifications, read_ids=read_ids)
+    from app.services.audit_service import get_recent_audit_logs
+
+    activity_logs = get_recent_audit_logs(limit=50) if tab == "hareketler" else []
+    return render_template(
+        "notifications/index.html",
+        notifications=notifications,
+        read_ids=read_ids,
+        tab=tab,
+        activity_logs=activity_logs,
+    )
 
 
 @notifications_bp.post("/refresh")
@@ -33,7 +43,8 @@ def index():
 def refresh():
     refresh_notifications()
     flash("Bildirimler güncellendi.", "success")
-    return redirect(url_for("notifications.index"))
+    target = request.referrer or url_for("notifications.index")
+    return redirect(target)
 
 
 @notifications_bp.post("/<int:notification_id>/read")

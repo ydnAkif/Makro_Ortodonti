@@ -108,8 +108,7 @@ Group desktop navigation by workflow:
 
 - **Günlük:** Genel bakış, İş emirleri, Tahsilat al, Doktorlar.
 - **Ay sonu:** Ay kapanışı, Hesap özetleri, Tahsilatlar, Faturalanacaklar.
-- **Analiz:** Nakit akışı, Raporlar.
-- **Ayarlar:** Katalog, WhatsApp, Ayarlar, according to user permissions.
+- **Araçlar:** Nakit akışı, Raporlar, Katalog, WhatsApp, Ayarlar.
 
 **Opening composition.** Treat the page header as the application's hero: eyebrow or breadcrumb, compact left-aligned title, one useful context line, and one primary action. Keep its silhouette asymmetric, with actions in their own spatial zone. Use no photographic or inline-image headline in this data-heavy workspace. If a separate public landing screen is later requested, inline appliance imagery may punctuate a split headline and must move below the text on mobile; it is not part of operational screens.
 

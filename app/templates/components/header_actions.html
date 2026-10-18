@@ -4,7 +4,9 @@
         <i class="bi bi-search" aria-hidden="true"></i>
     </button>
     {% if request.endpoint != 'notifications.index' %}
+    {% with dock_id="desktop" %}
     {% include 'components/notification_center.html' %}
+    {% endwith %}
     {% endif %}
 </div>
 {% endif %}

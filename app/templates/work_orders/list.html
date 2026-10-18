@@ -13,7 +13,7 @@
         <div class="dropdown d-inline-block">
             <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Dışa aktar</button>
             <div class="dropdown-menu dropdown-menu-end">
-                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" target="_blank">Aylık PDF</a>
+                <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" target="_blank">PDF İndir</a>
                 <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view='year', year=year, search=search) }}" target="_blank">Yıllık PDF</a>
                 <a class="dropdown-item" href="{{ url_for('work_orders.export_work_orders_pdf', view='all', search=search) }}" target="_blank">Tümü PDF</a>
                 <hr class="dropdown-divider">

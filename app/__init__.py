@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "7.0.0"
+__version__ = "7.2.0"
 
 
 logger = logging.getLogger(__name__)
@@ -265,15 +265,20 @@ def create_app(config_class=Config) -> Flask:
 
         from flask_login import current_user
         from .services.notification_service import notification_overview
+        from .services.audit_service import get_recent_audit_logs
 
-        notification_count, notification_preview = (
-            notification_overview(current_user.id)
-            if current_user.is_authenticated and has_permission(current_user, "clinical.view")
-            else (0, [])
-        )
+        if current_user.is_authenticated and has_permission(current_user, "clinical.view"):
+            notification_count, notification_preview = notification_overview(current_user.id)
+            recent_audit_logs = get_recent_audit_logs(limit=10)
+        else:
+            notification_count, notification_preview = 0, []
+            recent_audit_logs = []
+
         return {
             "notification_count": notification_count,
             "notification_preview": notification_preview,
+            "recent_audit_logs": recent_audit_logs,
+            "recent_actions": recent_audit_logs,
             "app_version": f"v{__version__}",
             "asset_version": f"{__version__}.{stamp}",
             "clinic_name": clinic_name,

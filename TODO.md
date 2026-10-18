@@ -1,4 +1,4 @@
-# Yapılacaklar · V7.0
+# Yapılacaklar · V7.2
 
 Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 
@@ -54,6 +54,15 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] **Nötr Renk Paleti ve Tablo Yenilemesi:** Eski sarımtırak/bej zemin ve kirli zebra şeritleri temizlendi; saf beyaz (`#ffffff`), duru açık gri başlıklar (`#f8fafc`) ve nötr çizgilerle modern tablo tasarımı uygulandı.
 - [x] **Mobil ve Dar Ekran İyileştirmeleri:** Doktor kartı butonlarının taşması önlendi; e-Fatura ve toolbar filtre formlarının hizalamaları düzeltildi.
 - [x] **Regresyon ve Akış Testleri:** 56 test ile kart yerleşimi, tahsilat iş akışları ve bildirim entegrasyonu doğrulandı.
+
+## V7.2 Bildirim Merkezi ve İşlem Geçmişi (18 Ekim 2026)
+
+- [x] **Çift Sekmeli Bildirim Paneli:** Zil simgesi (Notification Dock) "Uyarılar" ve "Son Hareketler" olarak iki sekmeye ayrıldı; Bootstrap pill ve segmented kontrol ile akıcı geçiş sağlandı.
+- [x] **Kritik Sistem Uyarıları:** 6 operasyonel risk durumu (WhatsApp bağlantısı, başarısız gönderimler, 60 günü aşan borçlar, eksik hesap özetleri, yedekleme gecikmesi ve eski kurlar) "Uyarılar" sekmesinde korundu.
+- [x] **Son Hareketler (AuditLog Entegrasyonu):** `AuditLog` tablosundaki son 10 işlem kullanıcı dostu başlıklar ve doğrudan ilgili detay sayfalarına yönlendiren bağlantılarla (tahsilatlar `/payments/`, iş emirleri `/parties/work-orders`, doktor kayıtları `/parties/<id>`, ayarlar `/settings/`) "Son Hareketler" sekmesinde listelendi.
+- [x] **WhatsApp ve Ayar Durum Bildirimleri:** WhatsApp otomatik gönderim ve ödeme hatırlatıcı switch'lerinin açılıp kapatılması gibi kullanıcı eylemleri açıklayıcı metinlerle işlem geçmişine yansıtıldı.
+- [x] **Navigasyon ve Yenileme Koruması:** Bildirim panelindeki denetle butonunda `request.referrer` koruması sağlanarak kullanıcının bulunduğu sayfadan ayrılmadan bildirimleri tazelemesi sağlandı.
+- [x] **Birim ve Entegrasyon Testleri:** `tests/test_notification_dock_audit_logs.py` test paketi ile sekme yapıları, işlem formatlamaları ve yetkilendirme kontrolleri doğrulandı.
 
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 

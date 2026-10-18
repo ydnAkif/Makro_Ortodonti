@@ -1,31 +1,75 @@
 {% if current_user.is_authenticated and has_permission(current_user, 'clinical.view') %}
+{% set did = dock_id|default('main') %}
 <div class="dropdown notification-dock" data-notification-dock>
-    <button class="notification-dock-toggle{% if notification_count %} has-unread{% endif %}" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-haspopup="true" aria-label="Bildirimler{% if notification_count %}, {{ notification_count }} okunmamış{% else %}, yeni bildirim yok{% endif %}">
+    <button class="notification-dock-toggle{% if notification_count %} has-unread{% endif %}" type="button" data-bs-toggle="dropdown" data-bs-display="static" data-bs-auto-close="outside" aria-expanded="false" aria-haspopup="true" aria-label="Bildirimler{% if notification_count %}, {{ notification_count }} okunmamış{% else %}, yeni bildirim yok{% endif %}">
         <i class="bi bi-bell" aria-hidden="true"></i>
         {% if notification_count %}<span class="notification-dock-badge" aria-hidden="true">{{ notification_count }}</span>{% endif %}
     </button>
     <div class="dropdown-menu dropdown-menu-end notification-dock-panel">
         <div class="notification-dock-head">
-            <span class="notification-dock-heading">Bildirimler</span>
-            <form method="POST" action="{{ url_for('notifications.refresh') }}">
+            <nav class="notification-dock-tabs segmented" role="tablist" aria-label="Bildirim sekmeleri">
+                <button class="notification-tab-btn active" id="{{ did }}-tab-alerts" data-bs-toggle="pill" data-bs-target="#{{ did }}-pane-alerts" type="button" role="tab" aria-controls="{{ did }}-pane-alerts" aria-selected="true">
+                    Uyarılar{% if notification_count %}<span class="notification-tab-badge">{{ notification_count }}</span>{% endif %}
+                </button>
+                <button class="notification-tab-btn" id="{{ did }}-tab-actions" data-bs-toggle="pill" data-bs-target="#{{ did }}-pane-actions" type="button" role="tab" aria-controls="{{ did }}-pane-actions" aria-selected="false">
+                    Son Hareketler
+                </button>
+            </nav>
+            <form method="POST" action="{{ url_for('notifications.refresh') }}" class="m-0">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-sm btn-outline-secondary" type="submit">Denetle</button>
+                <button class="btn btn-sm btn-outline-secondary notification-refresh-btn" type="submit" title="Uyarıları denetle" aria-label="Uyarıları denetle">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                </button>
             </form>
         </div>
-        <ul class="notification-dock-list">
-            {% for item in notification_preview %}
-            <li>
-                <a class="notification-dock-item{% if not item.is_read %} is-unread{% endif %}" href="{{ item.target_url }}">
-                    <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
-                    <span class="notification-dock-text">{{ item.title }}</span>
-                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</time>
-                </a>
-            </li>
-            {% else %}
-            <li><p class="notification-dock-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> Bekleyen bildirim yok.</p></li>
-            {% endfor %}
-        </ul>
-        <a class="notification-dock-all" href="{{ url_for('notifications.index') }}">Tüm bildirimleri gör<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="{{ did }}-pane-alerts" role="tabpanel" aria-labelledby="{{ did }}-tab-alerts">
+                <ul class="notification-dock-list">
+                    {% for item in notification_preview %}
+                    <li>
+                        <a class="notification-dock-item{% if not item.is_read %} is-unread{% endif %}" href="{{ item.target_url }}">
+                            <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
+                            <span class="notification-dock-text">{{ item.title }}</span>
+                            <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</time>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li><p class="notification-dock-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> Bekleyen uyarı yok.</p></li>
+                    {% endfor %}
+                </ul>
+                <a class="notification-dock-all" href="{{ url_for('notifications.index') }}">Tüm uyarıları gör<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            <div class="tab-pane fade" id="{{ did }}-pane-actions" role="tabpanel" aria-labelledby="{{ did }}-tab-actions">
+                <ul class="notification-dock-list">
+                    {% for item in recent_audit_logs %}
+                    <li>
+                        {% if item.target_url %}
+                        <a class="notification-dock-item" href="{{ item.target_url }}">
+                            <span class="notification-dock-kind"><i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.actor }} · {{ item.entity_label }}</span>
+                            <span class="notification-dock-text">{{ item.title }}</span>
+                            <time datetime="{{ item.occurred_at.isoformat() if item.occurred_at else '' }}">{{ item.time_display }}</time>
+                        </a>
+                        {% else %}
+                        <div class="notification-dock-item">
+                            <span class="notification-dock-kind"><i class="bi {{ item.icon }} me-1" aria-hidden="true"></i>{{ item.actor }} · {{ item.entity_label }}</span>
+                            <span class="notification-dock-text">{{ item.title }}</span>
+                            <time datetime="{{ item.occurred_at.isoformat() if item.occurred_at else '' }}">{{ item.time_display }}</time>
+                        </div>
+                        {% endif %}
+                    </li>
+                    {% else %}
+                    <li><p class="notification-dock-empty"><i class="bi bi-clock-history" aria-hidden="true"></i> Henüz kayıtlı işlem yok.</p></li>
+                    {% endfor %}
+                </ul>
+                {% if has_permission(current_user, 'privacy.audit') %}
+                <a class="notification-dock-all" href="{{ url_for('privacy.audit_index') }}">Tüm denetim kayıtlarını gör<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                {% else %}
+                <div class="notification-dock-all text-muted" style="cursor: default; justify-content: center; font-weight: 500;">
+                    <span>Son 10 sistem işlemi</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
     </div>
 </div>
 {% endif %}
