@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>{% block title %}{{ clinic_name }}{% endblock %}</title>
     <script>try { var theme = localStorage.getItem('makro-theme'); if (theme !== 'dark' && theme !== 'light') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.setAttribute('data-bs-theme', theme); } catch (error) {}</script>
-    <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon-v6.svg') }}" />
     <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet" />

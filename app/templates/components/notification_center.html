@@ -1,0 +1,31 @@
+{% if current_user.is_authenticated and has_permission(current_user, 'clinical.view') %}
+<div class="dropdown notification-dock" data-notification-dock>
+    <button class="notification-dock-toggle{% if notification_count %} has-unread{% endif %}" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-haspopup="true" aria-label="Bildirimler{% if notification_count %}, {{ notification_count }} okunmamış{% else %}, yeni bildirim yok{% endif %}">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        {% if notification_count %}<span class="notification-dock-badge" aria-hidden="true">{{ notification_count }}</span>{% endif %}
+    </button>
+    <div class="dropdown-menu dropdown-menu-end notification-dock-panel">
+        <div class="notification-dock-head">
+            <span class="notification-dock-heading">Bildirimler</span>
+            <form method="POST" action="{{ url_for('notifications.refresh') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Denetle</button>
+            </form>
+        </div>
+        <ul class="notification-dock-list">
+            {% for item in notification_preview %}
+            <li>
+                <a class="notification-dock-item{% if not item.is_read %} is-unread{% endif %}" href="{{ item.target_url }}">
+                    <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
+                    <span class="notification-dock-text">{{ item.title }}</span>
+                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</time>
+                </a>
+            </li>
+            {% else %}
+            <li><p class="notification-dock-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> Bekleyen bildirim yok.</p></li>
+            {% endfor %}
+        </ul>
+        <a class="notification-dock-all" href="{{ url_for('notifications.index') }}">Tüm bildirimleri gör<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+</div>
+{% endif %}

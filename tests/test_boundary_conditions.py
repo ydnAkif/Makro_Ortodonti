@@ -153,6 +153,7 @@ class TestExchangeRateStaleness:
         login(client, "admin", "admin-pass")
 
         with app.app_context():
+            db.session.query(ExchangeRate).delete()
             old_rate = ExchangeRate(
                 rate_date=date.today() - timedelta(days=5),
                 eur_to_try=Decimal("40.0000"),

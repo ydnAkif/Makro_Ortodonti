@@ -2,7 +2,7 @@
 
 Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat takibi. Flask, SQLAlchemy ve SQLite kullanır. Tutarlar TL olarak saklanır; işlem kataloğu EUR, USD ve TL fiyatlarını destekler.
 
-V6 yeni bir görsel dil ("Kontur": sıcak taş zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/V6.md).
+V6 yeni bir görsel dil ("Kontur": duru saf beyaz ve nötr serin gri zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/V6.md).
 
 V6.2 günlük akışı hızlandırır: tek ekranda tahsilat (dağılım önizlemeli), ay kapanışı, güne göre gruplanmış iş emri defteri, geçiş için Excel aktarımı ve hareketli geri bildirimler. [V6.2 notları](docs/V6.2.md).
 
@@ -12,7 +12,7 @@ V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında apa
 
 **Canlıya geçiş:** Laboratuvar 1 Ocak 2027'de Windows bir bilgisayarda kullanmaya başlar. Açılış borçları ve mevcut işler Excel'den aktarılacak, her ayın 1'inde hesap özetleri WhatsApp'tan gidecek, ardından KDV uygulanan doktorlara e-Fatura entegratörü üzerinden resmi fatura kesilecek. Excel aktarımı ve Windows kurulum araçları hazırdır; Windows cihaz kabulü ve gerçek e-Fatura bağlantısı beklenmektedir; ayrıntılar [TODO.md](TODO.md) içinde.
 
-**V7:** iki seviyeli menü, doktor çalışma alanı, ortak tablolar, bildirimler, doktor bilgisi aktarımı ve sağlayıcısız e-Fatura hazırlığı. Windows kurulumu için [WINDOWS.md](docs/WINDOWS.md), doğrulama için [V7_QA.md](docs/V7_QA.md).
+**V7 / V7.1:** iki seviyeli menü, tek merkezli "Tahsilat al" akışı, sayfa başlıklarında hızlı arama (⌘K) ve bildirim merkezi, saf beyaz ve nötr serin gri tablo tasarımı, doktor çalışma alanı, ortak tablolar, doktor bilgisi aktarımı ve sağlayıcısız e-Fatura hazırlığı. Windows kurulumu için [WINDOWS.md](docs/WINDOWS.md), doğrulama için [V7_QA.md](docs/V7_QA.md).
 
 ## Kullanım
 
@@ -23,7 +23,7 @@ V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında apa
 - **Tahsilat fişi:** her ödeme `TF-2026-00001` biçiminde numaralı tek bir fiştir. Ödeme birden fazla döneme ve açılış borcuna dağılsa da tek fiştir; yazdırılır, PDF alınır ve gerekirse bütün parçalarıyla tek seferde geri alınır (yönetici).
 - **Cari ekstre:** doktor detayından açılır; tarih sıralı borç (iş, aylık KDV) ve alacak (fiş) hareketleri ile yürüyen bakiye. Bu ay / son 3 ay / bu yıl / tümü veya özel tarih aralığı; PDF ve WhatsApp ile gönderim.
 - **Nakit akışı:** son 12 ayın tahsilatı, aylık hedef (yönetici belirler), alacak yaşlandırması ve önümüzdeki 30 günün beklenen tahsilatı. Tahmin, laboratuvarın kendi geçmiş tahsilat oranlarından hesaplanır; geçmiş yetersizse varsayılan oran kullanıldığı ekranda yazar.
-- **Tahsilatlar:** dönem ödemeleri, kısmi tahsilat ve açılış borcu tahsilatı. Doktor ekleme/düzenleme formunda **Önceden devreden borç** girilir. Doktor detayındaki **Tahsilat kaydet** ile tam veya kısmi ödeme alınır; hesap özetinin gönderilmiş olması gerekmez.
+- **Tahsilat al:** tüm tahsilat işlemlerinin tek merkezi (Günlük menüsünde). Dönem ödemeleri, kısmi tahsilat, devreden borç tahsilatı ve geçmiş tahsilat fişleri tek ekranda toplanmıştır; mükerrer menüler sadeleştirilmiştir. Doktor detayındaki **Tahsilat kaydet** ile doğrudan doktora özel tahsilat alınır; hesap özetinin gönderilmiş olması gerekmez.
 - **Raporlar ve işlem kataloğu:** dönem raporları, KDV raporu, fiyatlar ve Excel içe aktarımı.
 - **Ayarlar:** Genel, Gönderim, Kullanıcılar ve Yedekleme bölümleri; kurum bilgileri, SMTP, kur ve isteğe bağlı doktor portalı.
 

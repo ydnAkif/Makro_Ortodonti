@@ -15,6 +15,7 @@
         </a>
         <a href="{{ url_for('work_orders.export_work_orders_xlsx', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, search=search) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel</a>
         <a href="{{ url_for('work_orders.new_work_order', return_to='work_orders', return_view=view, return_date=(selected_date.isoformat() if view == 'day' else none), return_year=(year if view in ['month', 'year'] else none), return_month=(month if view == 'month' else none)) }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Yeni iş emri</a>
+        {% include 'components/header_actions.html' %}
     </div>
 </header>
 

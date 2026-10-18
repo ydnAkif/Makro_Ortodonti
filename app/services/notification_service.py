@@ -58,6 +58,32 @@ def refresh_notifications(today: date | None = None) -> None:
     db.session.commit()
 
 
+def notification_overview(user_id: int, preview_limit: int = 6) -> tuple[int, list[dict]]:
+    """Sağ üstteki zil için tek sorguda okunmamış sayısı ve kısa önizleme."""
+    read_ids = set(
+        db.session.scalars(db.select(NotificationRead.notification_id).where(NotificationRead.user_id == user_id))
+    )
+    rows = list(
+        db.session.scalars(
+            db.select(Notification)
+            .where(Notification.is_active.is_(True))
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+        )
+    )
+    preview = [
+        {
+            "id": row.id,
+            "kind": row.kind,
+            "title": row.title,
+            "target_url": row.target_url,
+            "created_at": row.created_at,
+            "is_read": row.id in read_ids,
+        }
+        for row in rows[:preview_limit]
+    ]
+    return sum(1 for row in rows if row.id not in read_ids), preview
+
+
 def unread_count(user_id: int) -> int:
     read = db.select(NotificationRead.notification_id).where(NotificationRead.user_id == user_id)
     return (

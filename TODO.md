@@ -47,6 +47,14 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] Gerçek yedeğin kopyasında 237 bakiye ve sağlayıcı alanı korunumu; sıfırdan kurulum testi.
 - [ ] Windows hedef cihaz kabulü (betikler, görevler, Neonize/WhatsApp, DejaVu PDF) — **Windows'ta denenmedi**.
 
+## V7.1 Arayüz ve Akış Sadeleştirmesi (18 Ekim 2026)
+
+- [x] **Tahsilat Al Konsolidasyonu:** Ay Sonu menüsündeki mükerrer Tahsilatlar rotası kaldırıldı; Günlük menüsündeki "Tahsilat al" tüm ödeme süreçlerinin (bekleyenler, tahsil edilen fişler, doktor özetleri) tek merkezi haline getirildi.
+- [x] **Sayfa Başlık Eylemleri:** Tüm sayfa başlıklarına Hızlı Arama (`⌘K`) ve Bildirim Merkezi açılır paneli entegre edildi; butonların dairesel ve tutarlı tasarımı güvenceye alındı.
+- [x] **Nötr Renk Paleti ve Tablo Yenilemesi:** Eski sarımtırak/bej zemin ve kirli zebra şeritleri temizlendi; saf beyaz (`#ffffff`), duru açık gri başlıklar (`#f8fafc`) ve nötr çizgilerle modern tablo tasarımı uygulandı.
+- [x] **Mobil ve Dar Ekran İyileştirmeleri:** Doktor kartı butonlarının taşması önlendi; e-Fatura ve toolbar filtre formlarının hizalamaları düzeltildi.
+- [x] **Regresyon ve Akış Testleri:** 56 test ile kart yerleşimi, tahsilat iş akışları ve bildirim entegrasyonu doğrulandı.
+
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
 - [x] **Excel aktarımı:** Doktorlar → Geçiş aktarımı (başlık adına göre sütun tanıma, önizleme, mükerrer koruması, şablon). Sahibin gerçek dosyası gelince önizlemede denenmeli; tanınmayan başlık varsa `HEADER_ALIASES`'a eklenir. Aktarımdan önce `db-tools backup`.

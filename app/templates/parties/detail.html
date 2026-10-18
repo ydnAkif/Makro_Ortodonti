@@ -14,6 +14,7 @@
     <a href="{{ url_for('ledger.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
 
     {% if party.is_active %}<a href="{{ url_for('work_orders.add_work_order', party_id=party.id) }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
+    {% include 'components/header_actions.html' %}
   </div>
 </header>
 {% set missing = party.missing_fields %}

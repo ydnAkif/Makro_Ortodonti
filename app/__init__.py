@@ -264,15 +264,16 @@ def create_app(config_class=Config) -> Flask:
             stamp = 0
 
         from flask_login import current_user
-        from .services.notification_service import unread_count
+        from .services.notification_service import notification_overview
 
-        notification_count = (
-            unread_count(current_user.id)
+        notification_count, notification_preview = (
+            notification_overview(current_user.id)
             if current_user.is_authenticated and has_permission(current_user, "clinical.view")
-            else 0
+            else (0, [])
         )
         return {
             "notification_count": notification_count,
+            "notification_preview": notification_preview,
             "app_version": f"v{__version__}",
             "asset_version": f"{__version__}.{stamp}",
             "clinic_name": clinic_name,

@@ -12,6 +12,7 @@
   <div class="page-actions">
     <a href="{{ url_for('payments.list_payments') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-wallet2" aria-hidden="true"></i>Tahsilatlar</a>
     <a href="{{ url_for('work_orders.new_work_order') }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>
+    {% include 'components/header_actions.html' %}
   </div>
 </header>
 

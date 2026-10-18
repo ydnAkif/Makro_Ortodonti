@@ -8,6 +8,7 @@
     <a href="{{ url_for('party_imports.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
     {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('party_imports.doctor_info_import') }}" class="btn btn-outline-secondary btn-sm">Bilgileri toplu güncelle</a><a href="{{ url_for('party_imports.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
+    {% include 'components/header_actions.html' %}
   </div>
 </header>
 <div class="stat-strip" aria-label="Genel hesap bilgileri">

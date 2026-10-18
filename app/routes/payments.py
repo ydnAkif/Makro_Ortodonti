@@ -24,13 +24,7 @@ METHOD_LABELS = {
 }
 
 
-@payments_bp.route("/")
-@login_required
-@permissions_required("billing.view")
-def list_payments():
-    search = request.args.get("search", "").strip()
-    year = request.args.get("year", type=year_arg)
-    active_tab = request.args.get("tab", "pending")
+def _get_payments_overview_data(search: str = "", year: int | None = None, active_tab: str = "pending") -> dict:
     if active_tab not in {"pending", "paid", "summary"}:
         active_tab = "pending"
 
@@ -202,26 +196,36 @@ def list_payments():
         if doctor.previous_balance_outstanding > 0
     ]
 
-    return render_template(
-        "payments/list.html",
-        rows=rows,
-        pending_doctors=pending_doctors,
-        pending_makbuzlar=pending_makbuzlar,
-        payment_entries=payment_entries,
-        party_payment_entries=party_payment_entries,
-        receipts=receipts,
-        receipt_allocations={receipt.id: _receipt_allocations(receipt, detailed=False) for receipt in receipts},
-        today=date.today(),
-        previous_balance_rows=previous_balance_rows,
-        method_labels=METHOD_LABELS,
-        grand_billed=grand_billed,
-        grand_paid=grand_paid,
-        grand_outstanding=grand_outstanding,
-        search=search,
-        year=year,
-        years=years,
-        active_tab=active_tab,
-    )
+    return {
+        "rows": rows,
+        "pending_doctors": pending_doctors,
+        "pending_makbuzlar": pending_makbuzlar,
+        "payment_entries": payment_entries,
+        "party_payment_entries": party_payment_entries,
+        "receipts": receipts,
+        "receipt_allocations": {receipt.id: _receipt_allocations(receipt, detailed=False) for receipt in receipts},
+        "today": date.today(),
+        "previous_balance_rows": previous_balance_rows,
+        "method_labels": METHOD_LABELS,
+        "grand_billed": grand_billed,
+        "grand_paid": grand_paid,
+        "grand_outstanding": grand_outstanding,
+        "search": search,
+        "year": year,
+        "years": years,
+        "active_tab": active_tab,
+    }
+
+
+@payments_bp.route("/")
+@login_required
+@permissions_required("billing.view")
+def list_payments():
+    search = request.args.get("search", "").strip()
+    year = request.args.get("year", type=year_arg)
+    active_tab = request.args.get("tab", "pending")
+    data = _get_payments_overview_data(search=search, year=year, active_tab=active_tab)
+    return render_template("payments/list.html", **data)
 
 
 @payments_bp.route("/<int:makbuz_id>/mark-paid", methods=["GET", "POST"])
@@ -315,18 +319,36 @@ def _collect_form(party: Party | None, status: int = 200):
     # Borcu olanlar önce, kendi içinde Türkçe alfabe sırası.
     dentists.sort(key=lambda d: (d["balance"] <= 0, tr_fold(d["name"])))
     accounts = party_open_accounts(party) if party else []
+    party_receipts = []
+    if party:
+        party_receipts = list(
+            db.session.scalars(
+                db.select(Receipt)
+                .where(Receipt.party_id == party.id)
+                .order_by(Receipt.payment_date.desc(), Receipt.id.desc())
+                .limit(10)
+            )
+        )
     balance = balances[party.id] if party else Decimal("0.00")
+    context = {
+        "party": party,
+        "dentists": [{k: d[k] for k in ("id", "name", "meta")} for d in dentists],
+        "accounts": [{"label": a["label"], "outstanding": float(a["outstanding"])} for a in accounts],
+        "party_receipts": party_receipts,
+        "balance": balance,
+        "method_labels": METHOD_LABELS,
+        "today": date.today(),
+        "form": request.form if request.method == "POST" else {},
+    }
+    if party is None:
+        search = request.args.get("search", "").strip()
+        year = request.args.get("year", type=year_arg)
+        active_tab = request.args.get("tab", "pending")
+        overview = _get_payments_overview_data(search=search, year=year, active_tab=active_tab)
+        context.update(overview)
+
     return (
-        render_template(
-            "payments/collect.html",
-            party=party,
-            dentists=[{k: d[k] for k in ("id", "name", "meta")} for d in dentists],
-            accounts=[{"label": a["label"], "outstanding": float(a["outstanding"])} for a in accounts],
-            balance=balance,
-            method_labels=METHOD_LABELS,
-            today=date.today(),
-            form=request.form if request.method == "POST" else {},
-        ),
+        render_template("payments/collect.html", **context),
         status,
     )
 
@@ -399,7 +421,7 @@ def bulk_pending():
     from app.services.makbuz_account_service import record_opening_balance_payment, record_payment
     from app.services.validation_service import parse_date
 
-    back = url_for("payments.list_payments", tab="pending")
+    back = request.referrer or url_for("payments.list_payments", tab="pending")
     selected = request.form.getlist("selected")
     makbuz_ids = sorted({int(v[2:]) for v in selected if v.startswith("m:") and v[2:].isdigit()})
     opening_ids = sorted({int(v[2:]) for v in selected if v.startswith("o:") and v[2:].isdigit()})

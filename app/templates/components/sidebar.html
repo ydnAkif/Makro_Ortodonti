@@ -7,21 +7,16 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-copy">{{ clinic_name }}<small>Laboratuvar hesapları</small></span>
     </a>
-    <button class="cmd-k-trigger" type="button" data-bs-toggle="modal" data-bs-target="#commandPaletteModal" aria-label="Ara veya bir sayfa aç (⌘K)">
-        <i class="bi bi-search" aria-hidden="true"></i><span>Ara</span><span class="cmd-k-badge">⌘K</span>
-    </button>
-    <a class="nav-link notification-bell" href="{{ url_for('notifications.index') }}" aria-label="Bildirimler, {{ notification_count }} okunmamış"><i class="bi bi-bell" aria-hidden="true"></i><span>Bildirimler</span>{% if notification_count %}<span class="badge badge-tint-warning">{{ notification_count }}</span>{% endif %}</a>
     <nav class="sidebar-nav" aria-label="Uygulama bölümleri">
         <details class="nav-group" data-nav-group="daily" open><summary><i class="bi bi-sun" aria-hidden="true"></i><span>Günlük</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
         {{ nav('dashboard.index', 'Genel bakış', 'grid-1x2', ep == 'dashboard.index') }}
         {{ nav('work_orders.list_work_orders', 'İş emirleri', 'clipboard2-check', ep.startswith('work_orders.')) }}
-        {{ nav('payments.collect', 'Tahsilat al', 'cash-coin', ep == 'payments.collect') }}
+        {{ nav('payments.collect', 'Tahsilat al', 'cash-coin', ep.startswith('payments.')) }}
         {{ nav('parties.list_parties', 'Doktorlar', 'person-vcard', ep.startswith('parties.') or ep.startswith('party_imports.') or ep.startswith('ledger.')) }}
         </div></details>
         <details class="nav-group" data-nav-group="closing" open><summary><i class="bi bi-calendar-check" aria-hidden="true"></i><span>Ay sonu</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
         {{ nav('makbuzlar.month_close', 'Ay kapanışı', 'calendar-check', 'month_close' in ep) }}
         {{ nav('makbuzlar.list_makbuzlar', 'Hesap özetleri', 'file-text', ep.startswith('makbuzlar.') and 'month_close' not in ep) }}
-        {{ nav('payments.list_payments', 'Tahsilatlar', 'wallet2', ep.startswith('payments.') and ep != 'payments.collect') }}
         {{ nav('einvoices.index', 'Faturalanacaklar', 'file-earmark-check', ep.startswith('einvoices.')) }}
         </div></details>
         <details class="nav-group" data-nav-group="analysis" open><summary><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Analiz</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
