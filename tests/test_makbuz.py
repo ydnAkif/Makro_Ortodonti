@@ -172,13 +172,13 @@ def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, a
 
     html = client.get(f"/parties/{party_id}?year=2026&month=6").get_data(as_text=True)
     assert "+90 555 000 12 34" in html
-    assert "KDV ₺100.00" in html
-    assert "₺1,100.00" in html
-    assert "₺1,420.00" in html
+    assert "KDV ₺100,00" in html
+    assert "₺1.100,00" in html
+    assert "₺1.420,00" in html
 
     year_html = client.get(f"/parties/{party_id}?view=year&year=2026").get_data(as_text=True)
     # Aylık satır ile yıl toplamı aynı KDV dahil tutarı göstermeli.
-    assert year_html.count("₺1,100.00") >= 2
+    assert year_html.count("₺1.100,00") >= 2
 
 
 def test_generate_makbuz_without_vat(client, app):
@@ -321,7 +321,7 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
     )
     html = response.get_data(as_text=True)
     assert "kısmi ödeme kaydedildi" in html
-    assert "141.52" in html
+    assert "141,52" in html
 
     with app.app_context():
         june = db.session.get(Makbuz, june_id)
@@ -353,8 +353,8 @@ def test_partial_payment_stays_open_and_carries_to_next_period(client, app):
         ):
             WhatsAppService.send_makbuz_message(july, b"pdf")
         message = send_text.call_args.args[1]
-        assert "Haziran 2026: ₺2,641.52 hesap özeti - ₺2,500.00 ödenen = ₺141.52 kalan" in message
-        assert "TOPLAM ÖDENECEK BAKİYE: ₺241.52" in message
+        assert "Haziran 2026: ₺2.641,52 hesap özeti - ₺2.500,00 ödenen = ₺141,52 kalan" in message
+        assert "TOPLAM ÖDENECEK BAKİYE: ₺241,52" in message
 
     response = client.post(
         f"/payments/{june_id}/mark-paid",
@@ -622,7 +622,7 @@ def test_whatsapp_message_includes_party_carried_forward_balance(app):
             WhatsAppService.send_makbuz_message(makbuz, b"pdf")
 
         message = send_text.call_args.args[1]
-        assert "Devreden Borç: ₺125.50" in message
+        assert "Devreden Borç: ₺125,50" in message
 
 
 def test_makbuz_pdf_generation_does_not_crash_with_catalog_json(app):
@@ -838,7 +838,7 @@ def test_list_makbuzlar_includes_orphan_makbuz(client, app):
     html = response.get_data(as_text=True)
 
     assert "Dr. Orphan Test" in html
-    assert "500.00" in html
+    assert "500,00" in html
 
 
 def test_overpayment_does_not_double_deduct_outstanding(client, app):
@@ -892,15 +892,15 @@ def test_overpayment_does_not_double_deduct_outstanding(client, app):
     assert resp_list.status_code == 200
     html = resp_list.get_data(as_text=True)
     assert "-360" not in html
-    assert "₺1,320.00" in html
+    assert "₺1.320,00" in html
     assert "1 doktor" in html
-    assert html.count("₺320.00") >= 2
+    assert html.count("₺320,00") >= 2
 
     parties_html = client.get("/parties/").get_data(as_text=True)
-    assert "₺-360.00" not in parties_html
+    assert "-₺360,00" not in parties_html
     assert "Toplam açık bakiye" in parties_html
-    assert parties_html.count("₺320.00") >= 1
-    assert "₺1,320.00" in parties_html
+    assert parties_html.count("₺320,00") >= 1
+    assert "₺1.320,00" in parties_html
 
 
 def test_partial_payment_on_draft_is_included_in_all_balance_totals(client, app):
@@ -940,14 +940,14 @@ def test_partial_payment_on_draft_is_included_in_all_balance_totals(client, app)
         assert summary.outstanding_amount == Decimal("462.27")
 
     html = client.get("/payments/").get_data(as_text=True)
-    assert "₺1,962.27" in html
-    assert "₺1,500.00" in html
-    assert "₺462.27" in html
+    assert "₺1.962,27" in html
+    assert "₺1.500,00" in html
+    assert "₺462,27" in html
     assert "2 doktor" in html
-    assert "₺782.27" in html
+    assert "₺782,27" in html
 
     parties_html = client.get("/parties/").get_data(as_text=True)
-    assert "₺782.27" in parties_html
+    assert "₺782,27" in parties_html
 
 
 def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app):
@@ -960,7 +960,7 @@ def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app)
     pending_html = client.get("/payments/").get_data(as_text=True)
     assert "Dr. Sadece Devreden" in pending_html
     assert "Devreden borç" in pending_html
-    assert f"/payments/parties/{party_id}/previous-balance" in pending_html
+    assert f"/payments/collect?party_id={party_id}" in pending_html
 
     response = client.post(
         f"/payments/parties/{party_id}/previous-balance",
@@ -984,7 +984,7 @@ def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app)
 
     paid_html = client.get("/payments/?tab=paid").get_data(as_text=True)
     assert "Başlangıç borcu kapandı" in paid_html
-    assert "₺320.00" in paid_html
+    assert "₺320,00" in paid_html
 
     client.post(f"/payments/party-entries/{payment_id}/delete", follow_redirects=True)
     with app.app_context():

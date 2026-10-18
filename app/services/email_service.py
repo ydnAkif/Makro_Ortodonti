@@ -7,6 +7,7 @@ import smtplib
 from app.constants import MONTH_NAMES
 from app.extensions import db
 from app.models.models import Makbuz, Settings
+from app.services.formatting import format_tl
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ def send_makbuz_email(makbuz_id: int) -> tuple[bool, str]:
     msg["To"] = party.email.strip()
     msg.set_content(
         f"Sayın {party.display_name},\n\n"
-        f"{period_label} dönemine ait aylık hesap özetiniz (₺{makbuz.grand_total:,.2f}) ekte yer almaktadır.\n"
+        f"{period_label} dönemine ait aylık hesap özetiniz ({format_tl(makbuz.grand_total)}) ekte yer almaktadır.\n"
         "Bu belge bilgilendirme amaçlıdır; resmi fatura veya makbuz yerine geçmez.\n\n"
         f"İyi çalışmalar dileriz,\n{clinic['clinic_name']}"
     )

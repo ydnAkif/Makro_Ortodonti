@@ -3,6 +3,7 @@ from fpdf.enums import MethodReturnValue, XPos, YPos
 from app.services.base_pdf import BasePDF
 
 from app.constants import MONTH_NAMES
+from app.services.formatting import format_number, format_tl
 
 
 class MakbuzPDF(BasePDF):
@@ -130,11 +131,11 @@ class MakbuzPDF(BasePDF):
                 self.set_xy(item_x, y)
                 self.set_text_color(*(self.MUTED if item.is_adjustment else self.INK))
                 self.cell(widths[2] - 2, line_h, self.fit_text(f"• {item.name}", widths[2] - 3))
-                self.cell(widths[3], line_h, f"{item.amount:,.2f}", align="R")
+                self.cell(widths[3], line_h, f"{format_number(item.amount)}", align="R")
             self.set_text_color(*self.INK)
             self.set_font(self.default_font, "B", 7.2)
             self.set_xy(item_x + widths[2] + widths[3], y0 + 1.6)
-            self.cell(widths[4], line_h, f"{wo.total_price:,.2f}", align="R")
+            self.cell(widths[4], line_h, f"{format_number(wo.total_price)}", align="R")
             self.set_font(self.default_font, "", 7.2)
 
             self.set_draw_color(*self.LINE)
@@ -156,12 +157,12 @@ class MakbuzPDF(BasePDF):
         if makbuz.party and makbuz.party.previous_balance_outstanding > 0:
             carried_forward_balance += makbuz.party.previous_balance_outstanding
 
-        rows = [("Bu dönem işlem toplamı", f"₺{makbuz.grand_total:,.2f}", False)]
+        rows = [("Bu dönem işlem toplamı", f"{format_tl(makbuz.grand_total)}", False)]
         if carried_forward_balance > 0:
-            rows.append(("Devreden borç", f"₺{carried_forward_balance:,.2f}", False))
+            rows.append(("Devreden borç", f"{format_tl(carried_forward_balance)}", False))
         if statement.current_collected > 0:
-            rows.append(("Bu dönem tahsil edilen", f"-₺{statement.current_collected:,.2f}", False))
-            rows.append(("Bu dönem kalan", f"₺{statement.current_outstanding:,.2f}", True))
+            rows.append(("Bu dönem tahsil edilen", f"-{format_tl(statement.current_collected)}", False))
+            rows.append(("Bu dönem kalan", f"{format_tl(statement.current_outstanding)}", True))
         for label, value, bold in rows:
             self.set_x(x_label)
             self.set_font(self.default_font, "B" if bold else "", 8)
@@ -185,10 +186,10 @@ class MakbuzPDF(BasePDF):
                 self.set_font(self.default_font, "", 7.5)
                 self.set_text_color(*self.INK)
                 self.cell(48, 7, period.period_label)
-                self.cell(46, 7, f"₺{period.original_total:,.2f}", align="R")
-                self.cell(46, 7, f"-₺{period.collected:,.2f}", align="R")
+                self.cell(46, 7, f"{format_tl(period.original_total)}", align="R")
+                self.cell(46, 7, f"-{format_tl(period.collected)}", align="R")
                 self.set_font(self.default_font, "B", 7.5)
-                self.cell(46, 7, f"₺{period.outstanding:,.2f}", align="R")
+                self.cell(46, 7, f"{format_tl(period.outstanding)}", align="R")
                 self.ln()
 
         self.ln(3)
@@ -197,7 +198,7 @@ class MakbuzPDF(BasePDF):
         self.set_text_color(255, 255, 255)
         self.set_font(self.default_font, "B", 10)
         self.cell(51, 11, "TOPLAM AÇIK BAKİYE", fill=True, align="R")
-        self.cell(35, 11, f"₺{statement.total_due:,.2f}", fill=True, align="R")
+        self.cell(35, 11, f"{format_tl(statement.total_due)}", fill=True, align="R")
         self.ln()
 
 

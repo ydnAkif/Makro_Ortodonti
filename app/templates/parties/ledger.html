@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Cari ekstre · {{ party.display_name }} - {{ clinic_name }}{% endblock %}
 {% block content %}
+{% from "components/stats.html" import stat %}
 <nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a><i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span>Cari ekstre</span></nav>
 {% set query = {'preset': preset} if preset != 'custom' else {'start': ledger.start.isoformat(), 'end': ledger.end.isoformat()} %}
 <header class="page-head">
@@ -40,10 +41,10 @@
 </div>
 
 <div class="stat-strip">
-  <div><span class="stat-label">Açılış bakiyesi</span><strong>{{ ledger.opening_balance|tl }}</strong><small class="stat-note">{{ ledger.start.strftime('%d.%m.%Y') }} öncesi</small></div>
-  <div><span class="stat-label">Borç</span><strong>{{ ledger.total_debit|tl }}</strong><small class="stat-note">İş emirleri ve KDV</small></div>
-  <div class="is-positive"><span class="stat-label">Ödenen</span><strong>{{ ledger.total_credit|tl }}</strong><small class="stat-note">Ödeme fişleri</small></div>
-  <div class="{% if ledger.closing_balance > 0 %}is-balance{% else %}is-positive{% endif %}"><span class="stat-label">Kapanış bakiyesi</span><strong>{{ ledger.closing_balance|tl }}</strong><small class="stat-note">{{ ledger.end.strftime('%d.%m.%Y') }} itibarıyla</small></div>
+  {{ stat('Açılış bakiyesi', ledger.opening_balance|tl, note=ledger.start.strftime('%d.%m.%Y') ~ ' öncesi', icon='flag') }}
+  {{ stat('Borç', ledger.total_debit|tl, note='İş emirleri ve KDV', icon='clipboard2-check') }}
+  {{ stat('Ödenen', ledger.total_credit|tl, note='Ödeme fişleri', icon='wallet2', tone='positive') }}
+  {{ stat('Kapanış bakiyesi', ledger.closing_balance|tl, note=ledger.end.strftime('%d.%m.%Y') ~ ' itibarıyla', icon='hourglass-split' if ledger.closing_balance > 0 else 'check2-circle', tone='balance' if ledger.closing_balance > 0 else 'positive', href=url_for('payments.collect', party_id=party.id) if current_balance > 0 and has_permission(current_user, 'billing.edit') else none) }}
 </div>
 
 <section class="work-panel">

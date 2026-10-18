@@ -2,6 +2,7 @@
 {% block title %}İş emirleri - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="page-head">
     <div>
         <span class="page-eyebrow">İş emri defteri</span>
@@ -70,26 +71,10 @@
 </div>
 
 <div class="stat-strip wo-stats" aria-label="{{ period_label }} özeti">
-    <div>
-        <span class="stat-label">İş tutarı</span>
-        <strong>{{ period_total|tl }}</strong>
-        <small class="stat-note">KDV hariç</small>
-    </div>
-    <div>
-        <span class="stat-label">KDV</span>
-        <strong>{{ period_vat|tl }}</strong>
-        <small class="stat-note">KDV uygulanan doktorlar</small>
-    </div>
-    <div class="is-accent">
-        <span class="stat-label">Toplam</span>
-        <strong>{{ period_gross|tl }}</strong>
-        <small class="stat-note">KDV dahil</small>
-    </div>
-    <div>
-        <span class="stat-label">Ortalama iş</span>
-        <strong>{{ ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl }}</strong>
-        <small class="stat-note">{{ total_work_orders_count }} iş emri · {{ doctor_count }} doktor</small>
-    </div>
+  {{ stat('İş tutarı', period_total|tl, note='KDV hariç', icon='clipboard2-check', trend=pct_change(period_total, previous_period_total) if previous_period_total is not none else none, trend_label='önceki döneme göre') }}
+  {{ stat('KDV', period_vat|tl, note='KDV uygulanan doktorlar', icon='percent', href=url_for('reports.kdv_doctors', year=year, month=month) if view == 'month' else none) }}
+  {{ stat('Toplam', period_gross|tl, note='KDV dahil', icon='cash-stack', tone='accent') }}
+  {{ stat('Ortalama iş', ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl, note=total_work_orders_count ~ ' iş emri · ' ~ doctor_count ~ ' doktor', icon='bar-chart') }}
 </div>
 
 {% set weekdays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] %}
@@ -107,8 +92,8 @@
             {% set wo = row.wo %}
             <li class="wo-item">
                 <div class="wo-item__who">
-                    <strong class="wo-item__patient">{{ wo.patient_name }}</strong>
-                    {% if wo.party %}<a class="wo-item__doctor" href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name }}</a>{% endif %}
+                    {% if wo.party %}<a class="wo-item__doctor-name" href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name }}</a>{% endif %}
+                    <span class="wo-item__patient-name"><i class="bi bi-person" aria-hidden="true"></i>{{ wo.patient_name }}</span>
                 </div>
                 <div class="wo-item__lines">
                     {% if wo.is_remake %}<span class="wo-chip is-remake"><i class="bi bi-tools" aria-hidden="true"></i>Tamir / garanti</span>{% endif %}

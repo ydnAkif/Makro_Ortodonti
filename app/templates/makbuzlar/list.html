@@ -2,6 +2,7 @@
 {% block title %}Hesap özeti - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="workspace-header">
     <div><h1>Hesap özeti</h1><p>Dönem tutarları, tahsilatlar ve açık bakiyeler</p></div>
     <div class="workspace-actions">
@@ -14,7 +15,7 @@
     </div>
 </header>
 
-<div class="workorder-period-bar">
+<div class="toolbar-panel period-toolbar">
     <nav class="period-switch" aria-label="Hesap özeti dönemi">
         <a href="{{ url_for('makbuzlar.list_makbuzlar', view='day', date=today.isoformat(), status_filter=status_filter) }}" class="{% if view == 'day' %}active{% endif %}">Gün</a>
         <a href="{{ url_for('makbuzlar.list_makbuzlar', view='month', year=today.year, month=today.month, status_filter=status_filter) }}" class="{% if view == 'month' %}active{% endif %}">Ay</a>
@@ -24,10 +25,7 @@
 
     <form method="GET" action="{{ url_for('makbuzlar.list_makbuzlar') }}" class="workorder-period-form">
         <input type="hidden" name="view" value="{{ view }}">
-        <label class="visually-hidden" for="statement-status">Gönderim durumu</label>
-        <select id="statement-status" name="status_filter" class="form-select" onchange="this.form.submit()">
-          {% for value, label in [('all', 'Tüm durumlar'), ('draft', 'Gönderilmedi'), ('sent', 'Gönderildi'), ('paid', 'Ödendi')] %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
+<input type="hidden" name="status_filter" value="{{ status_filter }}">
 
         {% if view == 'day' %}
         <div class="period-stepper-group">
@@ -61,14 +59,22 @@
         </div>
         {% endif %}
     </form>
+
+    <nav class="status-chips" aria-label="Gönderim durumu">
+        {% for value, label, icon in [('all', 'Tümü', 'bi-collection'), ('draft', 'Gönderilmedi', 'bi-hourglass-split'), ('sent', 'Gönderildi', 'bi-send-check'), ('paid', 'Ödendi', 'bi-check2-circle')] %}
+        <a class="status-chip is-{{ value }}{% if status_filter == value %} active{% endif %}" href="{{ url_for('makbuzlar.list_makbuzlar', view=view, date=selected_date.isoformat() if view == 'day' else none, year=year if view in ['month', 'year'] else none, month=month if view == 'month' else none, status_filter=value) }}" {% if status_filter == value %}aria-current="page"{% endif %}>
+            <i class="bi {{ icon }}" aria-hidden="true"></i>{{ label }}<span class="status-chip__count">{{ status_counts.get(value, 0) }}</span>
+        </a>
+        {% endfor %}
+    </nav>
 </div>
 
 <!-- Summary Line -->
-<div class="summary-line summary-line--four mb-3">
-    <div><span>İş emri</span><strong>{{ grand_total_count }} iş</strong></div>
-    <div><span>Dönem toplamı</span><strong>₺{{ "{:,.2f}".format(grand_total_price) }}</strong></div>
-    <div><span>Devreden borç</span><strong>₺{{ "{:,.2f}".format(all_doctors|sum(attribute='carried_over_balance')) }}</strong></div>
-    <div><span>Açık bakiye</span><strong>₺{{ "{:,.2f}".format(all_doctors|sum(attribute='total_due')) }}</strong></div>
+<div class="stat-strip" aria-label="{{ period_label }} özeti">
+  {{ stat('İş emri', grand_total_count ~ ' iş', note=status_counts.all ~ ' doktor', icon='clipboard2-check', href=url_for('parties.list_work_orders', view=view if view != 'day' else 'day', year=year, month=month)) }}
+  {{ stat('Dönem toplamı', grand_total_price|tl, note='KDV dahil özetler', icon='file-earmark-text', tone='accent') }}
+  {{ stat('Devreden borç', (all_doctors|sum(attribute='carried_over_balance'))|tl, note='Önceki dönemlerden', icon='arrow-return-right') }}
+  {{ stat('Açık bakiye', (all_doctors|sum(attribute='total_due'))|tl, note=status_counts.draft ~ ' özet gönderilmedi', icon='hourglass-split', tone='balance', href=url_for('makbuzlar.month_close', year=year if view == 'month' else none, month=month if view == 'month' else none)) }}
 </div>
 
 {% if sending %}
@@ -125,14 +131,14 @@
                                 </div>
                             </td>
                             <td class="text-center">
-                                <a href="{{ d.work_orders_url }}" class="badge-tint badge-tint-info text-decoration-none text-nowrap" title="İş emirlerini görüntüle">
-                                    <i class="bi bi-receipt me-1"></i>{{ d.count }} iş
+                                <a href="{{ d.work_orders_url }}" class="count-pill" title="İş emirlerini görüntüle">
+                                    <i class="bi bi-clipboard2-check" aria-hidden="true"></i>{{ d.count }} iş
                                 </a>
                             </td>
-                            <td class="text-end num-cell"><strong>₺{{ "{:,.2f}".format(d.grand_total) }}</strong><small class="record-meta">Net ₺{{ "{:,.2f}".format(d.subtotal) }} · KDV ₺{{ "{:,.2f}".format(d.vat_amount) }}</small></td>
-                            <td class="text-end num-cell">₺{{ "{:,.2f}".format(d.carried_over_balance) }}</td>
-                            <td class="text-end num-cell">₺{{ "{:,.2f}".format(d.collected_amount) }}</td>
-                            <td class="text-end num-cell fw-semibold">₺{{ "{:,.2f}".format(d.total_due) }}</td>
+                            <td class="text-end num-cell"><strong>{{ (d.grand_total)|tl }}</strong><small class="record-meta">Net {{ (d.subtotal)|tl }} · KDV {{ (d.vat_amount)|tl }}</small></td>
+                            <td class="text-end num-cell">{{ (d.carried_over_balance)|tl }}</td>
+                            <td class="text-end num-cell">{{ (d.collected_amount)|tl }}</td>
+                            <td class="text-end num-cell fw-semibold">{{ (d.total_due)|tl }}</td>
                             <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) if view == 'month' else url_for('parties.detail_party', party_id=d.party_id) }}">Detay</a></td>
                         </tr>
                         {% else %}
@@ -153,10 +159,10 @@
                             <td></td>
                             <td class="fw-bold text-start">TOPLAM</td>
                             <td class="text-center fw-bold">{{ grand_total_count }}</td>
-                            <td class="text-end fw-semibold">₺{{ "{:,.2f}".format(grand_total_price) }}<small class="record-meta">Net ₺{{ "{:,.2f}".format(all_doctors|sum(attribute='subtotal')) }} · KDV ₺{{ "{:,.2f}".format(all_doctors|sum(attribute='vat_amount')) }}</small></td>
-                            <td class="text-end">₺{{ "{:,.2f}".format(all_doctors|sum(attribute='carried_over_balance')) }}</td>
-                            <td class="text-end">₺{{ "{:,.2f}".format(all_doctors|sum(attribute='collected_amount')) }}</td>
-                            <td class="text-end fw-semibold">₺{{ "{:,.2f}".format(all_doctors|sum(attribute='total_due')) }}</td>
+                            <td class="text-end fw-semibold">{{ (grand_total_price)|tl }}<small class="record-meta">Net {{ (all_doctors|sum(attribute='subtotal'))|tl }} · KDV {{ (all_doctors|sum(attribute='vat_amount'))|tl }}</small></td>
+                            <td class="text-end">{{ (all_doctors|sum(attribute='carried_over_balance'))|tl }}</td>
+                            <td class="text-end">{{ (all_doctors|sum(attribute='collected_amount'))|tl }}</td>
+                            <td class="text-end fw-semibold">{{ (all_doctors|sum(attribute='total_due'))|tl }}</td>
                             <td></td>
                         </tr>
                     </tfoot>

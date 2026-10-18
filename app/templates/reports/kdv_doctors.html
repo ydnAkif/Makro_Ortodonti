@@ -2,6 +2,7 @@
 {% block title %}Aylık KDV Doktorları - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="workspace-header">
   <div>
     <h1>Aylık KDV Doktorları</h1>
@@ -19,7 +20,7 @@
   <span>Bu liste muhasebe hazırlığı içindir. Aylık hesap özetleri resmi fatura veya makbuz yerine geçmez.</span>
 </div>
 
-<form method="GET" class="workorder-period-bar mb-3">
+<form method="GET" class="toolbar-panel period-toolbar">
   <div class="workorder-period-form">
     <label class="form-label mb-0" for="kdv-month">Dönem</label>
     <select class="form-select stepper-control" id="kdv-month" name="month">
@@ -32,11 +33,11 @@
   </div>
 </form>
 
-<div class="summary-line summary-line--four">
-  <div><span>KDV'li doktor</span><strong>{{ rows|length }}</strong></div>
-  <div><span>Toplam matrah</span><strong>₺{{ "{:,.2f}".format(total_net) }}</strong></div>
-  <div><span>Hesaplanan KDV</span><strong class="text-primary">₺{{ "{:,.2f}".format(total_vat) }}</strong></div>
-  <div><span>KDV dahil toplam</span><strong>₺{{ "{:,.2f}".format(total_grand) }}</strong></div>
+<div class="stat-strip">
+  {{ stat("KDV'li doktor", rows|length, icon='people') }}
+  {{ stat('Toplam matrah', total_net|tl, note='KDV hariç', icon='clipboard2-check') }}
+  {{ stat('Hesaplanan KDV', total_vat|tl, icon='percent', tone='accent') }}
+  {{ stat('KDV dahil toplam', total_grand|tl, icon='cash-stack') }}
 </div>
 
 <section class="work-panel">
@@ -52,9 +53,9 @@
           <td><strong>{{ row.name }}</strong></td>
           <td>{{ row.tax_id }}</td>
           <td class="text-center">{{ row.work_order_count }}</td>
-          <td class="text-end">₺{{ "{:,.2f}".format(row.net_total) }}</td>
-          <td class="text-end"><strong>₺{{ "{:,.2f}".format(row.vat_total) }}</strong></td>
-          <td class="text-end fw-bold">₺{{ "{:,.2f}".format(row.grand_total) }}</td>
+          <td class="text-end">{{ (row.net_total)|tl }}</td>
+          <td class="text-end"><strong>{{ (row.vat_total)|tl }}</strong></td>
+          <td class="text-end fw-bold">{{ (row.grand_total)|tl }}</td>
           <td class="text-center">
             {% if row.status in ('Özet hazır', 'Özet bekliyor') or row.work_order_count > 0 %}
             <a href="{{ url_for('makbuzlar.detail_makbuz', party_id=row.party_id, year=year, month=month) }}" class="badge-tint badge-tint-success text-decoration-none" title="Doktor hesap özetini görüntüle">

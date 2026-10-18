@@ -21,6 +21,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy.engine import CursorResult
 
 from app.constants import MONTH_NAMES, VAT_RATE
+from app.services.formatting import format_tl
 
 logger = logging.getLogger(__name__)
 
@@ -306,7 +307,7 @@ def _send_payment_reminders(app) -> None:
             party = makbuz.party
             message = (
                 f"Sayın {party.display_name}, {MONTH_NAMES[makbuz.month]} {makbuz.year} dönemine ait "
-                f"₺{makbuz.outstanding_amount:,.2f} tutarındaki bakiyeniz henüz tahsil edilmemiş görünüyor. "
+                f"{format_tl(makbuz.outstanding_amount)} tutarındaki bakiyeniz henüz tahsil edilmemiş görünüyor. "
                 "Bilginize sunarız."
             )
             result = WhatsAppService.send_message(party.phone, message)

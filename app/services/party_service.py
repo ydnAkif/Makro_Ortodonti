@@ -16,6 +16,7 @@ from app.services.validation_service import (
     parse_date,
     parse_decimal,
 )
+from app.services.formatting import format_tl
 
 
 class PartyService:
@@ -118,7 +119,7 @@ class PartyService:
             collected_prev = party.previous_balance_collected
             if prev_balance < collected_prev:
                 raise ValueError(
-                    f"Devreden borç, şimdiye kadar tahsil edilen açılış borcu tutarından (₺{collected_prev:,.2f}) düşük olamaz."
+                    f"Devreden borç, şimdiye kadar tahsil edilen açılış borcu tutarından ({format_tl(collected_prev)}) düşük olamaz."
                 )
             party.previous_balance = money(prev_balance)
 

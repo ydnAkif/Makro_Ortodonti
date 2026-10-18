@@ -97,7 +97,7 @@ def test_collect_page_flow(app, client):
     assert 'id="collect-party"' in picker and "Borcu yok" in picker
 
     page = client.get(f"/payments/collect?party_id={pid}").get_data(as_text=True)
-    assert "Bu tahsilat şöyle dağıtılacak" in page and "₺1,100.00" in page
+    assert "Bu tahsilat şöyle dağıtılacak" in page and "₺1.100,00" in page
     assert "Borcu olmayan" not in page
 
     assert "Açık bakiye yok" in client.get(f"/payments/collect?party_id={clear_id}").get_data(as_text=True)
@@ -120,7 +120,7 @@ def test_collect_page_flow(app, client):
     )
     assert partial.status_code == 302 and "yeni=1" in partial.headers["Location"]
     receipt_page = client.get(partial.headers["Location"]).get_data(as_text=True)
-    assert "Kalan bakiye: ₺500.00" in receipt_page
+    assert "Kalan bakiye: ₺500,00" in receipt_page
     assert 'data-celebrate="payment"' in receipt_page and "receipt-stamp is-new" in receipt_page
 
     full = client.post("/payments/collect", data={"party_id": pid, "paid_amount": "500", "payment_method": "card"})
@@ -141,7 +141,7 @@ def test_receipt_page_and_pdf_list_work_and_vat(app, client):
     login(client, "admin", "admin-pass")
     html = client.get(f"/payments/receipts/{receipt_id}").get_data(as_text=True)
     assert "Eylül 2026 hesap özeti" in html and "Deniz Kurgu" in html and "Bite plate" in html
-    assert "KDV (%10)" in html and "₺100.00" in html and "Bu ödemeyle kapanan" in html
+    assert "KDV (%10)" in html and "₺100,00" in html and "Bu ödemeyle düşülen" in html
     assert "Ödeme fişi" in html and "Tahsil edilen" not in html
     assert "receipt-stamp is-new" not in html
 
@@ -542,10 +542,10 @@ def test_work_order_book_groups_by_day_with_vat_totals(app, client):
     login(client, "admin", "admin-pass")
     html = client.get("/parties/work-orders?view=month&year=2026&month=9").get_data(as_text=True)
     assert html.count('class="wo-day"') == 2
-    assert "₺1,700.00" in html  # KDV hariç
-    assert "₺120.00" in html  # KDV
-    assert "₺1,820.00" in html  # KDV dahil
-    assert "KDV ₺100.00 dahil" in html and "Tamir / garanti" in html
+    assert "₺1.700,00" in html  # KDV hariç
+    assert "₺120,00" in html  # KDV
+    assert "₺1.820,00" in html  # KDV dahil
+    assert "KDV ₺100,00 dahil" in html and "Tamir / garanti" in html
     assert "7 Eylül" in html and "Pazartesi" in html
     empty = client.get("/parties/work-orders?view=month&year=2025&month=1").get_data(as_text=True)
     assert "Bu dönemde iş emri yok" in empty

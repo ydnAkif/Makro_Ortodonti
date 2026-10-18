@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Doktorlar - {{ clinic_name }}{% endblock %}
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="workspace-header">
   <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
   <div class="workspace-actions">
@@ -9,15 +10,16 @@
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>
   </div>
 </header>
-<div class="summary-line" aria-label="Genel hesap bilgileri">
-  <div><span>Aktif doktor</span><strong>{{ total_doctors_count }}</strong></div>
-  <div><span>Bu ay toplam · KDV dahil</span><strong>₺{{ "{:,.2f}".format(current_month_work_total) }}</strong></div>
-  <div><span>Toplam açık bakiye · tüm dönemler</span><strong>₺{{ "{:,.2f}".format(total_clinic_balance) }}</strong></div>
+<div class="stat-strip" aria-label="Genel hesap bilgileri">
+  {{ stat('Aktif doktor', total_doctors_count, note='Kartlarda bakiye ve bu ayın işleri', icon='people') }}
+  {{ stat('Bu ay toplam', current_month_work_total|tl, note='KDV dahil', icon='clipboard2-pulse', href=url_for('parties.list_work_orders', view='month')) }}
+  {{ stat('Toplam açık bakiye', total_clinic_balance|tl, note='Tüm dönemler', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
 </div>
 <div class="toolbar-panel flex-wrap justify-content-between">
   <form method="GET" action="{{ url_for('parties.list_parties') }}" class="list-search">
     <input type="hidden" name="status" value="{{ status }}">
     {% if request.args.get('eksik') == '1' %}<input type="hidden" name="eksik" value="1">{% endif %}
+    {% if request.args.get('borclu') == '1' %}<input type="hidden" name="borclu" value="1">{% endif %}
     <div class="input-group">
       <label class="input-group-text" for="doctor-search"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Doktor ara</span></label>
       <input id="doctor-search" type="search" class="form-control js-live-search" name="search" value="{{ search }}" data-results="#parties-results" placeholder="Ad, telefon veya vergi no" autocomplete="off">
@@ -28,8 +30,10 @@
   <div class="d-flex align-items-center gap-3 flex-wrap"><nav class="list-tabs" aria-label="Doktor durumu">
     {% set missing_only = request.args.get('eksik') == '1' %}
     {% for value, label in [('active', 'Aktif'), ('inactive', 'Pasif'), ('all', 'Tümü')] %}
-    <a href="{{ url_for('parties.list_parties', status=value, search=search) }}" {% if status == value and not missing_only %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
+    <a href="{{ url_for('parties.list_parties', status=value, search=search) }}" {% if status == value and not missing_only and not request.args.get('borclu') %}aria-current="page" class="active"{% endif %}>{{ label }}</a>
     {% endfor %}
+    {% set debtors_only = request.args.get('borclu') == '1' %}
+    <a href="{{ url_for('parties.list_parties', status='active', borclu=1, search=search) }}" {% if debtors_only %}aria-current="page" class="active"{% endif %} title="Açık bakiyesi olan doktorlar"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Borcu olanlar</a>
     <a href="{{ url_for('parties.list_parties', status='active', eksik=1) }}" {% if missing_only %}aria-current="page" class="active"{% endif %} title="Telefonu ya da e-Fatura bilgisi eksik doktorlar"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Eksik bilgi</a>
   </nav>
   <div class="view-mode-toggle" id="partiesViewToggle" role="group" aria-label="Doktor görünümü">

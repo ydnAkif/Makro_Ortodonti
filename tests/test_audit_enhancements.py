@@ -8,10 +8,10 @@ from app.services.base_pdf import BasePDF
 def test_treatment_price_formatted_property():
     """Test Treatment price_formatted property returns correct currency symbol."""
     t1 = Treatment(name="Aparey TL", price_eur=150.00, currency="TL", category=TreatmentCategory.ANA_ISLEMLER)
-    assert t1.price_formatted == "₺150.00"
+    assert t1.price_formatted == "₺150,00"
 
     t2 = Treatment(name="Aparey EUR", price_eur=50.00, currency="EUR", category=TreatmentCategory.ANA_ISLEMLER)
-    assert t2.price_formatted == "€50.00"
+    assert t2.price_formatted == "€50,00"
 
 
 def test_base_pdf_header_and_footer_helpers():

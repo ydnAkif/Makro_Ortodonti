@@ -7,12 +7,13 @@ from decimal import Decimal
 
 from app.services.base_pdf import BasePDF
 from app.services.settings_service import get_clinic_identity
+from app.services.formatting import format_tl
 
 DISCLAIMER = "Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir."
 
 
 def _tl(value: Decimal) -> str:
-    return f"₺{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return format_tl(value)
 
 
 class DocumentPDF(BasePDF):
@@ -86,6 +87,49 @@ class DocumentPDF(BasePDF):
         self.cell(36, 7, self._safe_text(value), align="R")
         self.ln()
 
+    def summary_box(self, rows: Sequence[tuple[str, str, str]], note: str = "") -> None:
+        """Renkli özet kutusu. rows: (etiket, değer, tür) — tür: plain | total | paid | due | clear."""
+        if self.get_y() > 220:
+            self.add_page()
+        fills = {
+            "plain": self.SURFACE,
+            "total": (238, 236, 253),
+            "paid": (226, 243, 236),
+            "due": (250, 230, 227),
+            "clear": (226, 243, 236),
+        }
+        colors = {
+            "plain": self.INK,
+            "total": self.AQUA_DARK,
+            "paid": self.POSITIVE,
+            "due": self.DANGER,
+            "clear": self.POSITIVE,
+        }
+        left, width = 100, 98
+        self.set_draw_color(*self.LINE)
+        for label, value, kind in rows:
+            strong = kind in ("total", "due", "clear", "paid")
+            height = 9 if kind in ("due", "clear") else 7.5
+            self.set_fill_color(*fills[kind])
+            self.set_x(left)
+            if kind in ("due", "clear", "paid"):
+                # Vurgulu satır: solda renkli şerit.
+                self.set_fill_color(*colors[kind])
+                self.rect(left, self.get_y(), 1.6, height, style="F")
+                self.set_fill_color(*fills[kind])
+            self.set_font(self.default_font, "B" if strong else "", 10 if kind in ("due", "clear") else 8.5)
+            self.set_text_color(*(colors[kind] if strong else self.MUTED))
+            self.cell(width * 0.58, height, self._safe_text("  " + label), fill=True)
+            self.set_text_color(*colors[kind])
+            self.cell(width * 0.42, height, self._safe_text(value + "  "), fill=True, align="R")
+            self.ln(height + 1.2)
+        if note:
+            self.set_x(left)
+            self.set_font(self.default_font, "", 7.8)
+            self.set_text_color(*self.MUTED)
+            self.multi_cell(width, 4.6, self._safe_text(note))
+        self.ln(2)
+
     def bytes(self) -> bytes:
         output = self.output()
         return bytes(output) if isinstance(output, (bytes, bytearray)) else str(output).encode("latin-1", "ignore")
@@ -139,12 +183,23 @@ def generate_receipt_pdf(receipt, allocations: list[dict], method_labels: dict[s
         if not table_rows:
             table_rows.append(("", "", "Bu dönemde iş emri bulunmuyor.", ""))
         pdf.data_table(("Tarih", "Hasta", "İşlem", "Tutar"), (24, 52, 76, 34), table_rows, "LLLR")
-        pdf.total_line("Bu ayki işler", _tl(period["subtotal"]))
+        summary = [("Bu ayki işler (KDV hariç)", _tl(period["subtotal"]), "plain")]
         if period["vat"]:
-            pdf.total_line(f"KDV (%{period['vat_rate']:.0f})", _tl(period["vat"]))
-        pdf.total_line("Bu ay toplamı", _tl(period["total"]))
-        pdf.total_line("Bu ödemeyle kapanan", "-" + _tl(row["amount"]))
-        pdf.total_line("Bu ayın kalan borcu", _tl(period["outstanding"]))
+            summary.append((f"KDV (%{period['vat_rate']:.0f})", _tl(period["vat"]), "plain"))
+        summary.append(("Bu ayın toplam tutarı", _tl(period["total"]), "total"))
+        summary.append(("Bu ödemeyle düşülen", "-" + _tl(row["amount"]), "paid"))
+        outstanding = period["outstanding"]
+        month = row["label"].replace(" hesap özeti", "")
+        if outstanding > 0:
+            summary.append(("Bu ay için kalan borcunuz", _tl(outstanding), "due"))
+            note = (
+                f"Bu ödemeyle {month} hesabınızdan {_tl(row['amount'])} düşülmüştür; "
+                f"bu ay için kalan borcunuz {_tl(outstanding)}'dir."
+            )
+        else:
+            summary.append(("Bu ay için borcunuz kalmadı", _tl(Decimal("0.00")), "clear"))
+            note = f"Bu ödemeyle {month} hesabınız tamamen kapanmıştır. Teşekkür ederiz."
+        pdf.summary_box(summary, note)
     if receipt.notes:
         pdf.ln(4)
         pdf.set_font(pdf.default_font, "", 8)

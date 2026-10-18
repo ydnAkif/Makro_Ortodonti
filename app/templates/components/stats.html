@@ -1,0 +1,19 @@
+{# Gösterge şeridi hücresi. trend: önceki döneme göre % değişim (None ise gösterilmez);
+   trend_invert=True artışın kötü olduğu değerler (açık bakiye gibi) için renkleri çevirir. #}
+{% macro stat(label, value, note=None, icon=None, href=None, tone=None, trend=None, trend_invert=False, trend_label='geçen aya göre', tip=None, extra_class=None) -%}
+{%- set tag = 'a' if href else 'div' -%}
+<{{ tag }} class="stat-cell{% if tone %} is-{{ tone }}{% endif %}{% if href %} is-link{% endif %}{% if extra_class %} {{ extra_class }}{% endif %}"{% if href %} href="{{ href }}"{% endif %}{% if tip %} data-tip="{{ tip }}"{% endif %}>
+  <span class="stat-head"><span class="stat-label">{{ label }}</span>{% if icon %}<span class="stat-icon" aria-hidden="true"><i class="bi bi-{{ icon }}"></i></span>{% endif %}</span>
+  <strong>{{ value }}</strong>
+  {%- if trend is not none or note %}
+  <span class="stat-foot">
+    {%- if trend is not none -%}
+    {%- set good = (trend >= 0) != trend_invert -%}
+    <span class="stat-trend {{ 'is-good' if good else 'is-bad' }}{% if trend == 0 %} is-flat{% endif %}" title="{{ trend_label }}"><i class="bi bi-{{ 'arrow-up-right' if trend > 0 else ('arrow-down-right' if trend < 0 else 'dash') }}" aria-hidden="true"></i>%{{ '%.0f'|format(trend|abs) }}<span class="visually-hidden"> {{ trend_label }}</span></span>
+    {%- endif -%}
+    {%- if note %}<small class="stat-note">{{ note }}</small>{% endif -%}
+  </span>
+  {%- endif %}
+  {%- if href %}<i class="bi bi-arrow-up-right stat-go" aria-hidden="true"></i>{% endif %}
+</{{ tag }}>
+{%- endmacro %}

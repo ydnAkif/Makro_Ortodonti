@@ -9,9 +9,23 @@ from flask import Blueprint, jsonify, request
 from app.authz import api_permissions_required
 from app.extensions import db
 from app.models.models import Party, PartyType, WorkOrder
-from app.services.search_service import tr_contains, tr_order
+from app.services.search_service import tr_contains, tr_fold, tr_order
 
 api_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
+
+COMMAND_PREFIXES = (
+    ("tahsilat", "collect"),
+    ("odeme", "collect"),
+    ("is emri", "work_order"),
+    ("yeni is", "work_order"),
+    ("ekstre", "ledger"),
+    ("cari", "ledger"),
+)
+ACTIONS = {
+    "collect": ("Tahsilat al", "/payments/collect?party_id={id}"),
+    "work_order": ("İş emri ekle", "/parties/work-orders/new?party_id={id}"),
+    "ledger": ("Cari ekstre", "/parties/{id}/ledger"),
+}
 
 
 @api_bp.route("/search")
@@ -21,6 +35,15 @@ def global_search():
     search = request.args.get("q", "").strip()
     if not search:
         return jsonify({"items": []})
+
+    # Komut önekleri: "tahsilat ayşe", "iş emri ayşe", "ekstre ayşe".
+    folded = tr_fold(search)
+    command = None
+    for prefix, name in COMMAND_PREFIXES:
+        if folded == prefix or folded.startswith(prefix + " "):
+            command = name
+            search = search[len(prefix) :].strip()
+            break
 
     parties = (
         db.session.execute(
@@ -36,6 +59,9 @@ def global_search():
         .scalars()
         .all()
     )
+
+    if command and not search:
+        return jsonify({"items": []})
 
     work_orders = (
         db.session.execute(
@@ -55,6 +81,21 @@ def global_search():
     )
 
     items = []
+    # Eşleşen ilk doktorlar için doğrudan eylemler (komut yazıldıysa yalnız o eylem).
+    for party in parties[: 3 if command else 1]:
+        for key in [command] if command else ["collect", "work_order", "ledger"]:
+            label, url = ACTIONS[key]
+            items.append(
+                {
+                    "id": party.id,
+                    "type": "Eylem",
+                    "name": f"{label} — {party.display_name}",
+                    "subtitle": "",
+                    "url": url.format(id=party.id),
+                }
+            )
+    if command:
+        return jsonify({"items": items})
     for p in parties:
         items.append(
             {

@@ -11,6 +11,7 @@ from app.extensions import db
 from app.services.validation_service import year_arg
 from app.models.models import Party, PartyType, Makbuz, MakbuzPayment, PartyPayment, Receipt, money
 from app.authz import permissions_required
+from app.services.formatting import format_tl
 
 payments_bp = Blueprint("payments", __name__)
 
@@ -209,7 +210,8 @@ def list_payments():
         payment_entries=payment_entries,
         party_payment_entries=party_payment_entries,
         receipts=receipts,
-        receipt_allocations={receipt.id: _receipt_allocations(receipt) for receipt in receipts},
+        receipt_allocations={receipt.id: _receipt_allocations(receipt, detailed=False) for receipt in receipts},
+        today=date.today(),
         previous_balance_rows=previous_balance_rows,
         method_labels=METHOD_LABELS,
         grand_billed=grand_billed,
@@ -268,12 +270,12 @@ def mark_paid(makbuz_id):
 
         if makbuz.outstanding_amount > 0:
             flash(
-                f"{receipt.receipt_no} numaralı fişle kısmi ödeme kaydedildi: ₺{paid_amount:,.2f}. "
-                f"Kalan bakiye: ₺{makbuz.outstanding_amount:,.2f}",
+                f"{receipt.receipt_no} numaralı fişle kısmi ödeme kaydedildi: {format_tl(paid_amount)}. "
+                f"Kalan bakiye: {format_tl(makbuz.outstanding_amount)}",
                 "success",
             )
         else:
-            flash(f"{receipt.receipt_no} numaralı fişle ödeme kaydedildi: ₺{paid_amount:,.2f}", "success")
+            flash(f"{receipt.receipt_no} numaralı fişle ödeme kaydedildi: {format_tl(paid_amount)}", "success")
         return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
 
     from app.services.makbuz_account_service import account_statement
@@ -304,7 +306,7 @@ def _collect_form(party: Party | None, status: int = 200):
             {
                 "id": doctor.id,
                 "name": doctor.display_name,
-                "meta": f"₺{balance:,.2f} açık" if balance > 0 else "Borcu yok",
+                "meta": f"{format_tl(balance)} açık" if balance > 0 else "Borcu yok",
                 "balance": float(balance),
             }
         )
@@ -377,12 +379,99 @@ def collect():
     remaining = party_balance(party)
     if remaining > 0:
         flash(
-            f"{receipt.receipt_no} numaralı fişle ₺{amount:,.2f} tahsil edildi. Kalan bakiye: ₺{remaining:,.2f}",
+            f"{receipt.receipt_no} numaralı fişle {format_tl(amount)} tahsil edildi. Kalan bakiye: {format_tl(remaining)}",
             "success",
         )
     else:
-        flash(f"{receipt.receipt_no} numaralı fişle ₺{amount:,.2f} tahsil edildi. Hesap kapandı.", "success")
+        flash(f"{receipt.receipt_no} numaralı fişle {format_tl(amount)} tahsil edildi. Hesap kapandı.", "success")
     return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
+
+
+@payments_bp.route("/pending/bulk", methods=["POST"])
+@login_required
+@permissions_required("billing.edit")
+def bulk_pending():
+    """Ödeme bekleyenlerde toplu işlem: seçilenleri tahsil et ya da (yönetici) özetleri sil."""
+    from app.authz import has_permission
+    from app.models.models import MakbuzSendLog
+    from app.services.makbuz_account_service import record_opening_balance_payment, record_payment
+    from app.services.validation_service import parse_date
+
+    back = url_for("payments.list_payments", tab="pending")
+    selected = request.form.getlist("selected")
+    makbuz_ids = sorted({int(v[2:]) for v in selected if v.startswith("m:") and v[2:].isdigit()})
+    opening_ids = sorted({int(v[2:]) for v in selected if v.startswith("o:") and v[2:].isdigit()})
+    if not makbuz_ids and not opening_ids:
+        flash("Önce listeden en az bir satır seçin.", "danger")
+        return redirect(back)
+
+    action = request.form.get("action")
+    if action == "delete":
+        if not has_permission(current_user, "billing.delete_makbuz"):
+            flash("Hesap özeti silme yetkiniz yok.", "danger")
+            return redirect(back)
+        deleted, skipped = 0, []
+        for makbuz in db.session.execute(db.select(Makbuz).where(Makbuz.id.in_(makbuz_ids))).scalars().all():
+            if makbuz.payment_entries or makbuz.collected_amount > 0:
+                skipped.append(f"{makbuz.party.display_name if makbuz.party else '-'} {makbuz.month:02d}/{makbuz.year}")
+                continue
+            db.session.execute(
+                db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz.id).values(makbuz_id=None)
+            )
+            db.session.delete(makbuz)
+            deleted += 1
+        db.session.commit()
+        message = f"{deleted} aylık hesap özeti silindi."
+        if opening_ids:
+            message += " Devreden borç satırları silinmez; atlandı."
+        if skipped:
+            message += f" Ödemesi olduğu için atlananlar: {', '.join(skipped)}."
+        flash(message, "warning")
+        return redirect(back)
+
+    if action != "collect":
+        flash("Geçersiz işlem.", "danger")
+        return redirect(back)
+    method = request.form.get("payment_method", "cash")
+    if method not in METHOD_LABELS:
+        flash("Geçerli bir ödeme yöntemi seçin.", "danger")
+        return redirect(back)
+    paid_at = parse_date(request.form.get("paid_at", "")) or date.today()
+
+    receipts, total = [], Decimal("0.00")
+    try:
+        for makbuz in db.session.execute(
+            db.select(Makbuz).where(Makbuz.id.in_(makbuz_ids)).order_by(Makbuz.year, Makbuz.month)
+        ).scalars():
+            amount = makbuz.outstanding_amount
+            if amount <= 0:
+                continue
+            receipt = record_payment(
+                makbuz, payment_date=paid_at, amount=amount, method=method, created_by_id=current_user.id
+            )
+            receipts.append(receipt)
+            total += amount
+        for party in db.session.execute(db.select(Party).where(Party.id.in_(opening_ids))).scalars():
+            amount = party.previous_balance_outstanding
+            if amount <= 0:
+                continue
+            receipts.append(
+                record_opening_balance_payment(
+                    party, payment_date=paid_at, amount=amount, method=method, created_by_id=current_user.id
+                )
+            )
+            total += amount
+        db.session.commit()
+    except (TypeError, ValueError) as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return redirect(back)
+
+    if not receipts:
+        flash("Seçilen satırlarda tahsil edilecek tutar kalmamış.", "info")
+        return redirect(back)
+    flash(f"{len(receipts)} fişle toplam {format_tl(total)} tahsil edildi.", "success")
+    return redirect(url_for("payments.list_payments", tab="paid"))
 
 
 @payments_bp.route("/receipts/<int:receipt_id>/send", methods=["POST"])
@@ -402,9 +491,9 @@ def send_receipt(receipt_id):
         return redirect(back)
     balance = party_balance(receipt.party)
     caption = (
-        f"Sayın {receipt.party.display_name}, {receipt.payment_date:%d.%m.%Y} tarihli ₺{receipt.amount:,.2f} "
+        f"Sayın {receipt.party.display_name}, {receipt.payment_date:%d.%m.%Y} tarihli {format_tl(receipt.amount)} "
         f"ödemeniz alınmıştır (fiş {receipt.receipt_no}). "
-        + (f"Güncel bakiyeniz: ₺{balance:,.2f}." if balance > 0 else "Hesabınızda açık borç kalmamıştır.")
+        + (f"Güncel bakiyeniz: {format_tl(balance)}." if balance > 0 else "Hesabınızda açık borç kalmamıştır.")
         + " Teşekkür ederiz. Bu belge bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir."
     )
     result = WhatsAppService.send_document(
@@ -467,11 +556,11 @@ def pay_previous_balance(party_id):
         remaining = party.previous_balance_outstanding
         if remaining > 0:
             flash(
-                f"{receipt.receipt_no} · devreden borç tahsilatı kaydedildi: ₺{amount:,.2f}. Kalan: ₺{remaining:,.2f}",
+                f"{receipt.receipt_no} · devreden borç tahsilatı kaydedildi: {format_tl(amount)}. Kalan: {format_tl(remaining)}",
                 "success",
             )
         else:
-            flash(f"{receipt.receipt_no} · devreden borç tamamen kapatıldı: ₺{amount:,.2f}", "success")
+            flash(f"{receipt.receipt_no} · devreden borç tamamen kapatıldı: {format_tl(amount)}", "success")
         return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
 
     return render_template(
@@ -519,7 +608,10 @@ def _void_and_report(receipt: Receipt) -> None:
     receipt_no, amount = receipt.receipt_no, receipt.amount
     void_receipt(receipt)
     db.session.commit()
-    flash(f"{receipt_no} numaralı ₺{amount:,.2f} tutarındaki tahsilat fişi bütün parçalarıyla geri alındı.", "warning")
+    flash(
+        f"{receipt_no} numaralı {format_tl(amount)} tutarındaki tahsilat fişi bütün parçalarıyla geri alındı.",
+        "warning",
+    )
 
 
 @payments_bp.route("/receipts/<int:receipt_id>/void", methods=["POST"])
@@ -548,8 +640,8 @@ def delete_payment(payment_id):
     sync_makbuz_collection(makbuz)
     db.session.commit()
     flash(
-        f"₺{payment.amount:,.2f} tutarındaki tahsilat hareketi silindi. "
-        f"Güncel kalan: ₺{makbuz.outstanding_amount:,.2f}",
+        f"{format_tl(payment.amount)} tutarındaki tahsilat hareketi silindi. "
+        f"Güncel kalan: {format_tl(makbuz.outstanding_amount)}",
         "warning",
     )
     return redirect(url_for("payments.list_payments", tab="paid"))
@@ -567,14 +659,14 @@ def delete_party_payment(payment_id):
     db.session.delete(payment)
     db.session.commit()
     flash(
-        f"₺{amount:,.2f} tutarındaki devreden borç tahsilatı silindi; borç yeniden açıldı.",
+        f"{format_tl(amount)} tutarındaki devreden borç tahsilatı silindi; borç yeniden açıldı.",
         "warning",
     )
     return redirect(url_for("payments.list_payments", tab="paid"))
 
 
-def _receipt_allocations(receipt: Receipt) -> list[dict]:
-    """Fişin mahsup edildiği hesaplar; aylık özetler o ayın işleri ve KDV'siyle birlikte."""
+def _receipt_allocations(receipt: Receipt, detailed: bool = True) -> list[dict]:
+    """Fişin mahsup edildiği hesaplar; ``detailed`` ise aylık özetler o ayın işleri ve KDV'siyle birlikte."""
     from app.constants import MONTH_NAMES
     from app.models.models import WorkOrder
     from app.services.work_order_items import line_items
@@ -582,6 +674,10 @@ def _receipt_allocations(receipt: Receipt) -> list[dict]:
     rows = []
     for entry in sorted(receipt.makbuz_entries, key=lambda e: (e.makbuz.year, e.makbuz.month), reverse=True):
         makbuz = entry.makbuz
+        if not detailed:
+            label = f"{MONTH_NAMES[makbuz.month]} {makbuz.year} hesap özeti"
+            rows.append({"label": label, "amount": entry.amount, "period": None})
+            continue
         start = date(makbuz.year, makbuz.month, 1)
         end = date(makbuz.year + (makbuz.month == 12), makbuz.month % 12 + 1, 1)
         work_orders = (
@@ -603,7 +699,22 @@ def _receipt_allocations(receipt: Receipt) -> list[dict]:
                     "vat": money(makbuz.vat_amount),
                     "vat_rate": makbuz.vat_rate,
                     "total": money(makbuz.grand_total),
-                    "outstanding": makbuz.outstanding_amount,
+                    # Fişteki kalan, bu ödeme anındaki kalandır (sonraki ödemeler sayılmaz).
+                    "outstanding": max(
+                        money(
+                            makbuz.grand_total
+                            - sum(
+                                (
+                                    part.amount
+                                    for part in makbuz.payment_entries
+                                    if (part.receipt_id is not None and part.receipt_id <= receipt.id)
+                                    or (part.receipt_id is None and part.payment_date <= receipt.payment_date)
+                                ),
+                                Decimal("0.00"),
+                            )
+                        ),
+                        Decimal("0.00"),
+                    ),
                 },
             }
         )

@@ -25,12 +25,12 @@
     <section class="panel receipt-amount"{% if just_paid %} data-celebrate="payment"{% endif %}>
         <span class="receipt-stamp{% if just_paid %} is-new{% endif %}" aria-hidden="true">Ödendi</span>
         <p class="stat-label">Ödenen tutar</p>
-        <p class="stat-value stat-value-xl" data-celebrate-origin>₺{{ "{:,.2f}".format(receipt.amount) }}</p>
+        <p class="stat-value stat-value-xl" data-celebrate-origin>{{ (receipt.amount)|tl }}</p>
         {% if balance_after <= 0 %}<p class="settled-badge{% if just_paid %} is-new{% endif %}"><i class="bi bi-stars" aria-hidden="true"></i>Doktorun açık borcu kalmadı</p>{% endif %}
         <dl class="fact-list">
             <div><dt>Yöntem</dt><dd>{{ method_labels.get(receipt.method, receipt.method) }}</dd></div>
             <div><dt>Referans</dt><dd>{{ receipt.reference or '—' }}</dd></div>
-            <div><dt>Doktorun güncel bakiyesi</dt><dd>₺{{ "{:,.2f}".format(balance_after) }}</dd></div>
+            <div><dt>Doktorun güncel bakiyesi</dt><dd>{{ (balance_after)|tl }}</dd></div>
             {% if receipt.notes %}<div><dt>Not</dt><dd>{{ receipt.notes }}</dd></div>{% endif %}
         </dl>
     </section>
@@ -40,7 +40,7 @@
             <thead><tr><th>Hesap</th><th class="text-end">Tutar</th></tr></thead>
             <tbody>
             {% for row in allocations %}
-                <tr><td>{{ row.label }}</td><td class="text-end num-cell">₺{{ "{:,.2f}".format(row.amount) }}</td></tr>
+                <tr><td>{{ row.label }}</td><td class="text-end num-cell">{{ (row.amount)|tl }}</td></tr>
             {% endfor %}
             </tbody>
         </table>
@@ -78,13 +78,19 @@
             </tbody>
         </table>
     </div>
-    <dl class="receipt-totals">
-        <div><dt>Bu ayki işler</dt><dd>{{ period.subtotal|tl }}</dd></div>
+    {% set month_label = row.label|replace(' hesap özeti', '') %}
+    <dl class="receipt-summary">
+        <div><dt>Bu ayki işler <small>KDV hariç</small></dt><dd>{{ period.subtotal|tl }}</dd></div>
         {% if period.vat %}<div><dt>KDV (%{{ '%.0f'|format(period.vat_rate) }})</dt><dd>{{ period.vat|tl }}</dd></div>{% endif %}
-        <div class="is-strong"><dt>Bu ay toplamı</dt><dd>{{ period.total|tl }}</dd></div>
-        <div class="is-positive"><dt>Bu ödemeyle kapanan</dt><dd>−{{ row.amount|tl }}</dd></div>
-        <div><dt>Bu ayın kalan borcu</dt><dd>{{ period.outstanding|tl }}</dd></div>
+        <div class="is-total"><dt>Bu ayın toplam tutarı</dt><dd>{{ period.total|tl }}</dd></div>
+        <div class="is-paid"><dt><i class="bi bi-check2-circle" aria-hidden="true"></i>Bu ödemeyle düşülen</dt><dd>−{{ row.amount|tl }}</dd></div>
+        {% if period.outstanding > 0 %}
+        <div class="is-due"><dt><i class="bi bi-hourglass-split" aria-hidden="true"></i>Bu ay için kalan borç</dt><dd>{{ period.outstanding|tl }}</dd></div>
+        {% else %}
+        <div class="is-clear"><dt><i class="bi bi-stars" aria-hidden="true"></i>Bu ay için borç kalmadı</dt><dd>{{ 0|tl }}</dd></div>
+        {% endif %}
     </dl>
+    <p class="receipt-summary-note">{% if period.outstanding > 0 %}Bu ödemeyle {{ month_label }} hesabından {{ row.amount|tl }} düşüldü; bu ay için kalan borç {{ period.outstanding|tl }}.{% else %}Bu ödemeyle {{ month_label }} hesabı tamamen kapandı.{% endif %}</p>
 </section>
 {% endfor %}
 <p class="doc-disclaimer">Bilgilendirme amaçlıdır; resmi fatura veya makbuz değildir.</p>

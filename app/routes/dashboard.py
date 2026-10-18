@@ -46,6 +46,56 @@ def index():
         or 0
     )
 
+    # Son 6 ayın iş tutarı: eğilim rozeti ve küçük grafik için.
+    from app.constants import MONTH_NAMES
+
+    work_series = []
+    for back in range(5, -1, -1):
+        y, m = current_year, current_month - back
+        while m < 1:
+            y, m = y - 1, m + 12
+        total = (
+            db.session.execute(
+                db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0)).where(
+                    extract("year", WorkOrder.work_date) == y,
+                    extract("month", WorkOrder.work_date) == m,
+                )
+            ).scalar()
+            or 0
+        )
+        work_series.append({"label": MONTH_NAMES[m][:3], "value": float(total)})
+
+    # Bu ayın takvim ısı haritası: gün başına iş sayısı ve tutarı.
+    import calendar as _calendar
+
+    day_rows = db.session.execute(
+        db.select(
+            WorkOrder.work_date, db.func.count(WorkOrder.id), db.func.coalesce(db.func.sum(WorkOrder.total_price), 0)
+        )
+        .where(
+            extract("year", WorkOrder.work_date) == current_year,
+            extract("month", WorkOrder.work_date) == current_month,
+        )
+        .group_by(WorkOrder.work_date)
+    ).all()
+    per_day = {row[0].day: (int(row[1]), float(row[2])) for row in day_rows}
+    busiest = max((count for count, _total in per_day.values()), default=0)
+    first_weekday, days_in_month = _calendar.monthrange(current_year, current_month)
+    heatmap = {
+        "offset": first_weekday,
+        "days": [
+            {
+                "day": day,
+                "count": per_day.get(day, (0, 0))[0],
+                "total": per_day.get(day, (0, 0))[1],
+                "level": 0 if not per_day.get(day) else min(4, 1 + (per_day[day][0] * 3) // max(busiest, 1)),
+                "is_today": day == today.day,
+                "is_future": day > today.day,
+            }
+            for day in range(1, days_in_month + 1)
+        ],
+    }
+
     recent_work_orders = (
         db.session.execute(
             db.select(WorkOrder)
@@ -187,6 +237,8 @@ def index():
         total_dentists=total_dentists,
         monthly_work_orders=monthly_work_orders,
         monthly_total_try=monthly_total_try,
+        work_series=work_series,
+        heatmap=heatmap,
         recent_work_orders=recent_work_orders,
         kasa_rows=kasa_rows,
         kasa_total_work=kasa_total_work,

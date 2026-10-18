@@ -28,6 +28,7 @@ from flask import has_app_context
 
 from app.extensions import db
 from app.models.models import WhatsAppSession
+from app.services.formatting import format_tl
 
 logger = logging.getLogger(__name__)
 
@@ -514,18 +515,20 @@ class WhatsAppService:
 
         vat_rate_val = _safe_decimal(getattr(makbuz, "vat_rate", 0))
         vat_amount_val = _safe_decimal(getattr(makbuz, "vat_amount", 0))
-        vat_text = f"• Bu Ayın KDV'si (%{vat_rate_val:g}): ₺{vat_amount_val:,.2f}\n" if makbuz.vat_applied else ""
+        vat_text = f"• Bu Ayın KDV'si (%{vat_rate_val:g}): {format_tl(vat_amount_val)}\n" if makbuz.vat_applied else ""
         carried_text = (
-            f"• Devreden Borç: ₺{statement.carried_over_balance:,.2f}\n" if statement.carried_over_balance > 0 else ""
+            f"• Devreden Borç: {format_tl(statement.carried_over_balance)}\n"
+            if statement.carried_over_balance > 0
+            else ""
         )
         prev_periods_text = ""
         if statement.previous_periods:
             lines = ["Önceki dönemlerden kalanlar:"]
             for open_period in statement.previous_periods:
                 lines.append(
-                    f"{open_period.period_label}: ₺{open_period.original_total:,.2f} hesap özeti"
-                    f" - ₺{open_period.collected:,.2f} ödenen"
-                    f" = ₺{open_period.outstanding:,.2f} kalan"
+                    f"{open_period.period_label}: {format_tl(open_period.original_total)} hesap özeti"
+                    f" - {format_tl(open_period.collected)} ödenen"
+                    f" = {format_tl(open_period.outstanding)} kalan"
                 )
             prev_periods_text = "\n".join(lines) + "\n"
 
@@ -533,10 +536,10 @@ class WhatsAppService:
 
 {period} dönemi hesap özetiniz:
 
-• Bu Ayki İşler (KDV Hariç): ₺{makbuz.subtotal:,.2f}
-{vat_text}• Bu Ay Toplamı: ₺{makbuz.grand_total:,.2f}
+• Bu Ayki İşler (KDV Hariç): {format_tl(makbuz.subtotal)}
+{vat_text}• Bu Ay Toplamı: {format_tl(makbuz.grand_total)}
 {carried_text}{prev_periods_text}------------------------------
-• TOPLAM ÖDENECEK BAKİYE: ₺{statement.total_due:,.2f}
+• TOPLAM ÖDENECEK BAKİYE: {format_tl(statement.total_due)}
 
 Bu bilgilendirme bilgilendirme amaçlıdır. Ayrıntılı hesap dökümü ekte yer almaktadır.
 

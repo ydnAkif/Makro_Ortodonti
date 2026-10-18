@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import date, timedelta
 from decimal import Decimal
 import io
@@ -631,8 +633,8 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
     report = client.get("/reports/").get_data(as_text=True)
     assert "Tahsil edilen" in report
     assert "<h1>Raporlar</h1>" in report
-    assert "<span>Tahsil edilen (₺)</span><strong>₺0.00</strong>" in report
-    assert "<span>Açık bakiye (₺)</span><strong>₺2,000.00</strong>" in report
+    assert re.search(r"Tahsil edilen</span>.*?<strong>₺0,00</strong>", report, re.S)
+    assert re.search(r"Açık bakiye</span>.*?<strong>₺2.000,00</strong>", report, re.S)
 
     with app.app_context():
         makbuz = db.session.get(Makbuz, makbuz_id)
@@ -648,11 +650,9 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
         assert makbuz.paid_amount == Decimal("800.00")
 
     report_after_payment = client.get("/reports/").get_data(as_text=True)
-    assert (
-        "<span>Tahsil edilen (₺)</span><strong>₺800.00</strong><small>1 ödeme hareketi</small>" in report_after_payment
-    )
-    assert "<span>Açık bakiye (₺)</span><strong>₺1,200.00</strong>" in report_after_payment
-    assert "₺1,600.00" not in report_after_payment
+    assert re.search(r"Tahsil edilen</span>.*?<strong>₺800,00</strong>.*?1 ödeme hareketi", report_after_payment, re.S)
+    assert re.search(r"Açık bakiye</span>.*?<strong>₺1.200,00</strong>", report_after_payment, re.S)
+    assert "₺1.600,00" not in report_after_payment
 
 
 def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app):
@@ -671,8 +671,8 @@ def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app
 
     # Bu ay: onceki aydan kalan 1.500 TL acik bakiye gorunur, 2.500 TL tahsilat bu doneme aittir.
     current_report = client.get("/reports/").get_data(as_text=True)
-    assert "<span>Açık bakiye (₺)</span><strong>₺1,500.00</strong>" in current_report
-    assert "<span>Tahsil edilen (₺)</span><strong>₺2,500.00</strong>" in current_report
+    assert re.search(r"Açık bakiye</span>.*?<strong>₺1.500,00</strong>", current_report, re.S)
+    assert re.search(r"Tahsil edilen</span>.*?<strong>₺2.500,00</strong>", current_report, re.S)
 
     # Gecmis donem: ozet o doneme dahil, bugunku tahsilat gecmis doneme yazilmaz,
     # ancak acik bakiye (tum donemlerden kalan) hala 1.500 TL'dir.
@@ -680,8 +680,8 @@ def test_reports_include_old_receivables_and_keep_invoice_rate_basis(client, app
         as_text=True
     )
     assert "1 iş emri · 1 aylık özet" in historical_report
-    assert "<span>Tahsil edilen (₺)</span><strong>₺0.00</strong><small>0 ödeme hareketi</small>" in historical_report
-    assert "<span>Açık bakiye (₺)</span><strong>₺1,500.00</strong>" in historical_report
+    assert re.search(r"Tahsil edilen</span>.*?<strong>₺0,00</strong>.*?0 ödeme hareketi", historical_report, re.S)
+    assert re.search(r"Açık bakiye</span>.*?<strong>₺1.500,00</strong>", historical_report, re.S)
 
 
 def test_reports_aging_report(client, app):
@@ -693,7 +693,7 @@ def test_reports_aging_report(client, app):
     response = client.get("/reports/")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Toplam açık bakiye: ₺1,000.00" in html
+    assert "Toplam açık bakiye: ₺1.000,00" in html
     assert "Devreden & Açık Borçlar" in html
     assert "Vadesi henüz gelmedi" in html
     assert "1–30 gün gecikmiş" in html
@@ -789,8 +789,9 @@ def test_party_work_order_totals_on_detail(client, app):
     response = client.get(f"/parties/{party_id}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "600.00" in html
-    assert "Önceki Ay Detay Hastası" not in html
+    assert "600,00" in html
+    # Zaman çizelgesi bütün son hareketleri gösterir; ay filtresi iş emri listesine uygulanır.
+    assert "Önceki Ay Detay Hastası" not in html.split('id="timeline-title"')[0]
 
     previous_response = client.get(
         f"/parties/{party_id}?year={previous_month_date.year}&month={previous_month_date.month}"
@@ -849,7 +850,7 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
     assert "İkinci Test Apareyi" in day_html
     assert "Test Ekstra İşlemi" in day_html
     assert "Kontrol notu" in day_html
-    assert "₺800.00" in day_html
+    assert "₺800,00" in day_html
     assert f"/work-orders/{today_order_id}/edit" in day_html
 
     search_html = client.get(f"/parties/work-orders?view=day&date={today.isoformat()}&search=test+ekstra").get_data(

@@ -244,7 +244,7 @@ endblock %} {% block content %}
                     {% if c.has_phone %}<small class="text-muted">{{ c.party.phone|phone_display }}</small>{% else %}<span class="badge bg-light text-muted border">Telefon yok</span>{% endif %}
                   </td>
                   <td class="text-end fw-semibold">
-                    ₺{{ "{:,.2f}".format(c.makbuz.grand_total) }}
+                    {{ (c.makbuz.grand_total)|tl }}
                   </td>
                   <td>
                     <span

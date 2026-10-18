@@ -57,17 +57,17 @@
 {% if makbuz %}
 <div class="stat-strip" aria-label="Dönem özeti">
     <div>
-        <span class="stat-label">Bu ayın işi</span>
+        <span class="stat-head"><span class="stat-label">Bu ayın işi</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-clipboard2-check"></i></span></span>
         <strong>{{ makbuz.subtotal|tl }}</strong>
         <small class="stat-note">{{ work_orders|length }} iş emri · KDV hariç</small>
     </div>
     <div>
-        <span class="stat-label">KDV</span>
+        <span class="stat-head"><span class="stat-label">KDV</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-percent"></i></span></span>
         <strong>{{ makbuz.vat_amount|tl }}</strong>
         <small class="stat-note">{% if makbuz.vat_applied %}%{{ '{:.0f}'.format(makbuz.vat_rate) }} · yalnızca bu ayın işine{% else %}Uygulanmıyor{% endif %}</small>
     </div>
     <div class="is-positive">
-        <span class="stat-label">Bu döneme tahsil edilen</span>
+        <span class="stat-head"><span class="stat-label">Bu döneme tahsil edilen</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-wallet2"></i></span></span>
         <strong>{{ makbuz.collected_amount|tl }}</strong>
         {% if makbuz.grand_total > 0 %}
         {% set pct = [((makbuz.collected_amount / makbuz.grand_total) * 100)|int, 100]|min %}
@@ -76,7 +76,7 @@
         {% endif %}
     </div>
     <div class="{% if statement and statement.total_due > 0 %}is-balance{% else %}is-positive{% endif %}">
-        <span class="stat-label">Toplam açık bakiye</span>
+        <span class="stat-head"><span class="stat-label">Toplam açık bakiye</span><span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span></span>
         <strong>{{ (statement.total_due if statement else makbuz.outstanding_amount)|tl }}</strong>
         <small class="stat-note">{% if statement and statement.carried_over_balance > 0 %}Önceki dönemlerden devir {{ statement.carried_over_balance|tl }} dahil{% else %}Devreden borç yok{% endif %}</small>
     </div>

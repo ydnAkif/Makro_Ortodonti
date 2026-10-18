@@ -11,6 +11,7 @@ from decimal import Decimal
 from app.constants import VAT_RATE
 from app.extensions import db
 from app.models.models import Makbuz, MakbuzSendLog, Party, PartyType, WorkOrder, money
+from app.services.formatting import format_tl
 
 # Bir ayın tutarı son üç ayın ortalamasının bu katını aşarsa göndermeden önce bakılır.
 UNUSUAL_FACTOR = Decimal("2")
@@ -137,7 +138,7 @@ def month_close(year: int, month: int) -> MonthClose:
         if past:
             average = money(sum(past, Decimal("0.00")) / len(past))
             if makbuz.grand_total > average * UNUSUAL_FACTOR:
-                row.issues.append(f"Tutar son aylardaki ortalamanın (₺{average:,.2f}) iki katından fazla.")
+                row.issues.append(f"Tutar son aylardaki ortalamanın ({format_tl(average)}) iki katından fazla.")
         if party.applies_kdv and makbuz.subtotal > 0 and not makbuz.vat_amount:
             row.issues.append(f"Doktor KDV'li ama özette KDV (%{VAT_RATE:.0f}) yok.")
         rows.append(row)

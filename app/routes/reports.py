@@ -28,6 +28,7 @@ from app.services.reports_service import (
 )
 from app.services.settings_service import get_setting as _get_setting
 from app.constants import VAT_RATE
+from app.services.formatting import format_number
 
 
 reports_bp = Blueprint("reports", __name__)
@@ -369,12 +370,12 @@ def doctor_pdf(party_id: int):
     period_lbl = _period_label(start_date, end_date)
     summary_rows = [
         ("İş emri sayısı", str(detail.doctor.work_order_count)),
-        ("Toplam iş emri (₺)", f"{detail.doctor.total_try:,.2f}"),
+        ("Toplam iş emri (₺)", f"{format_number(detail.doctor.total_try)}"),
         ("Aylık özet sayısı", str(detail.doctor.makbuz_count)),
-        ("Aylık özet toplamı (₺)", f"{detail.doctor.makbuz_total_try:,.2f}"),
-        ("Tahsil edilen (₺)", f"{detail.doctor.collected_try:,.2f}"),
-        ("Açık bakiye (₺)", f"{detail.doctor.outstanding_try:,.2f}"),
-        ("Devreden borç (₺)", f"{detail.doctor.previous_debt:,.2f}"),
+        ("Aylık özet toplamı (₺)", f"{format_number(detail.doctor.makbuz_total_try)}"),
+        ("Tahsil edilen (₺)", f"{format_number(detail.doctor.collected_try)}"),
+        ("Açık bakiye (₺)", f"{format_number(detail.doctor.outstanding_try)}"),
+        ("Devreden borç (₺)", f"{format_number(detail.doctor.previous_debt)}"),
     ]
     vat_list = [{"label": v.label, "gross": v.gross, "vat_amount": v.vat_amount, "net": v.net} for v in vat_data]
     aging_list = [{"label": b.label, "count": b.count, "amount": b.amount} for b in detail.aging if b.amount > 0]
@@ -437,9 +438,9 @@ def period_pdf():
 
     period_lbl = _period_label(start_date, end_date)
     summary_rows = [
-        ("Toplam iş tutarı (₺)", f"{overview.issued_try:,.2f}"),
-        ("Toplam tahsil (₺)", f"{overview.collected_try:,.2f}"),
-        ("Açık bakiye (₺)", f"{overview.outstanding_try:,.2f}"),
+        ("Toplam iş tutarı (₺)", f"{format_number(overview.issued_try)}"),
+        ("Toplam tahsil (₺)", f"{format_number(overview.collected_try)}"),
+        ("Açık bakiye (₺)", f"{format_number(overview.outstanding_try)}"),
         ("Tahsilat oranı", f"%{overview.collection_ratio}"),
         ("İş emri sayısı", str(overview.work_order_count)),
         ("Aylık özet sayısı", str(overview.makbuz_count)),

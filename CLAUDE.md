@@ -160,7 +160,8 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - `.bar-chart`, `.meter`, `.bucket-row` — CSS charts (cash flow)
 - `.ledger-table` — cari ekstre rows by kind (`.is-work`, `.is-vat`, `.is-payment`, `.is-opening`)
 - `.party-card-item` with `.party-card-balance-band` — doctor cards (hover lift −3 px is asserted by e2e)
-- Jinja filter `|tl` formats money as `₺1,234.56`; `has_permission(user, perm)` is available in templates
+- Money is Turkish-formatted everywhere: `app/services/formatting.py` (`format_tl` → `₺1.234,56`, `-₺280,00`; `format_number`). Jinja: `|tl`, `|tl(0)`, `|num(4)`; globals `pct_change`, `wo_vat`, `line_items`; `has_permission(user, perm)`. Never write `"{:,.2f}"` or `f"{x:,.2f}"` for display
+- `components/stats.html` → `stat(label, value, note, icon, href, tone, trend, ...)` is the only KPI cell; tones `positive|balance|accent|warn`, other cells rotate `--tint-1..4`. `[data-tip]` shows a tooltip bubble
 - `.wo-day` / `.wo-item` / `.wo-chip` — day-grouped work order book; `.btn-icon` — quiet icon buttons
 - `.collect-grid`, `.allocation-list`, `.quick-amount` — collect screen; `.receipt-totals` — statement-style totals
 - `.close-steps` (`.is-current`, `.is-done`, `.is-warn`) — month close stepper; `tr.is-flagged`, `.close-issue`

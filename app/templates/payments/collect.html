@@ -113,8 +113,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!amountInput || !source) return;
     var accounts = JSON.parse(source.textContent);
     var total = accounts.reduce(function (sum, a) { return sum + a.outstanding; }, 0);
-    var fmt = new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    function tl(v) { return '₺' + fmt.format(v); }
+    var fmt = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    function tl(v) { return (v < 0 ? '-₺' : '₺') + fmt.format(Math.abs(v)); }
     var list = document.getElementById('allocation-list');
     var paidEl = document.getElementById('allocation-paid');
     var leftEl = document.getElementById('allocation-left');

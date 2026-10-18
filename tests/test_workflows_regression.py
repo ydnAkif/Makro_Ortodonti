@@ -281,12 +281,12 @@ def test_paginated_work_orders_keep_total_and_navigation(client, app, account):
         db.session.commit()
     login(client, "admin", "admin-pass")
     first = client.get("/parties/work-orders?view=month&year=2026&month=6").get_data(as_text=True)
-    assert "₺6,200.00" in first
+    assert "₺6.200,00" in first
     assert "Sonraki" in first
     second = client.get("/parties/work-orders?view=month&year=2026&month=6&page=2").get_data(as_text=True)
     assert "Sayfa Hasta 00" in second
     assert "Sayfa Hasta 50" not in second
-    assert "₺6,200.00" in second
+    assert "₺6.200,00" in second
     assert "Önceki" in second
 
 
@@ -311,7 +311,7 @@ def test_statement_pagination_uses_full_period_totals(client, app, account):
     login(client, "admin", "admin-pass")
     for page in (1, 2):
         html = client.get(f"/makbuzlar/?view=month&year=2026&month=6&per_page=10&page={page}").get_data(as_text=True)
-        assert "₺2,410.00" in html
+        assert "₺2.410,00" in html
         assert "13 doktor" in html
         assert "Liste sayfaları" in html
     assert "page=1" in html

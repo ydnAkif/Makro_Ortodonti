@@ -1,4 +1,4 @@
-# Yapılacaklar · V6.2
+# Yapılacaklar · V6.5
 
 Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 
@@ -29,6 +29,13 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Doktora dönük metinlerde "Ödeme/Ödenen".
 - [x] Hareket ve kutlamalar; varlık önbelleği dosya zamanıyla sürümleniyor.
 
+## V6.5 (18 Ekim 2026) · ayrıntı: docs/V6.5.md
+
+- [x] Türkçe tutar biçimi her yerde (`₺1.234,56`).
+- [x] İkonlu, bağlantılı, eğilim rozetli ve renkli gösterge şeridi tüm sayfalarda; bildirim yığını, sekmeler, numaralı sayfalama.
+- [x] Toplu tahsilat / toplu özet silme, borçlu filtresi, katalogda satır içi kaydet, ⌘K komutları, doktor zaman çizelgesi, genel bakış grafikleri.
+- [ ] v7: `docs/V7_PROMPT.md` (Windows kurulumu, yeni bilgi mimarisi, bildirim merkezi, N+1 düzeltmesi, e-Fatura çekirdeği).
+
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
 - [x] **Excel aktarımı:** Doktorlar → Geçiş aktarımı (başlık adına göre sütun tanıma, önizleme, mükerrer koruması, şablon). Sahibin gerçek dosyası gelince önizlemede denenmeli; tanınmayan başlık varsa `HEADER_ALIASES`'a eklenir. Aktarımdan önce `db-tools backup`.
@@ -47,7 +54,7 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 
 ## Diğer
 
-- [ ] Tutarları Türkçe biçimde (`₺1.234,56`) göster. Bugün ekranlarda `₺1,234.56` kullanılıyor, PDF'ler zaten Türkçe biçimde. Değişiklik testlerdeki metin karşılaştırmalarını da etkiler, bu yüzden ayrı bir iş olarak yapılmalı.
+- [x] Tutarları Türkçe biçimde (`₺1.234,56`) göster (v6.5).
 - [ ] Raporlarda kur kaydı olmayan günlerdeki iş emirleri EUR'ya 1:1 kurla çevriliyor; EUR göstergelerini düzelt veya kaldır.
 - [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 

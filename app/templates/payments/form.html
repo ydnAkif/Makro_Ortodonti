@@ -21,12 +21,12 @@
             <div class="card-body">
                 <div class="alert alert-info mb-3">
                     <i class="bi bi-info-circle"></i>
-                    Dönem özeti tutarı: <strong>₺{{ "{:,.2f}".format(makbuz.grand_total) }}</strong>
-                    · Bu dönem kalan: <strong>₺{{ "{:,.2f}".format(makbuz.outstanding_amount) }}</strong>
-                    · Toplam açık bakiye: <strong>₺{{ "{:,.2f}".format(effective_outstanding) }}</strong>
-                    {% if statement and statement.previous_balance > 0 %}<br><small>Önceki açık dönem devri: ₺{{ "{:,.2f}".format(statement.previous_balance) }}</small>{% endif %}
-                    {% if makbuz.party and makbuz.party.previous_balance_outstanding > 0 %}<br><small>Devreden borç: ₺{{ "{:,.2f}".format(makbuz.party.previous_balance_outstanding) }}</small>{% endif %}
-                    {% if makbuz.vat_applied %}<br><small>(Matrah ₺{{ "{:,.2f}".format(makbuz.subtotal) }} + KDV %{{ '{:.2f}'.format(makbuz.vat_rate) }})</small>{% endif %}
+                    Dönem özeti tutarı: <strong>{{ (makbuz.grand_total)|tl }}</strong>
+                    · Bu dönem kalan: <strong>{{ (makbuz.outstanding_amount)|tl }}</strong>
+                    · Toplam açık bakiye: <strong>{{ (effective_outstanding)|tl }}</strong>
+                    {% if statement and statement.previous_balance > 0 %}<br><small>Önceki açık dönem devri: {{ (statement.previous_balance)|tl }}</small>{% endif %}
+                    {% if makbuz.party and makbuz.party.previous_balance_outstanding > 0 %}<br><small>Devreden borç: {{ (makbuz.party.previous_balance_outstanding)|tl }}</small>{% endif %}
+                    {% if makbuz.vat_applied %}<br><small>(Matrah {{ (makbuz.subtotal)|tl }} + KDV %{{ '{:.2f}'.format(makbuz.vat_rate) }})</small>{% endif %}
                 </div>
                 <form method="POST" action="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}">
                     <div class="row g-3 mb-3">
@@ -39,7 +39,7 @@
                             <input type="number" step="0.01" min="0.01" max="{{ '{:.2f}'.format(effective_outstanding) }}" class="form-control" name="paid_amount" autofocus data-select-on-focus value="{{ '{:.2f}'.format(makbuz.outstanding_amount) }}" required>
                             <div class="form-text">
                                 {% if effective_outstanding > makbuz.outstanding_amount %}
-                                Dönem kalanı (₺{{ "{:,.2f}".format(makbuz.outstanding_amount) }}) veya devreden dahil toplam açık bakiye (₺{{ "{:,.2f}".format(effective_outstanding) }}) kadar ödeme girebilirsiniz.
+                                Dönem kalanı ({{ (makbuz.outstanding_amount)|tl }}) veya devreden dahil toplam açık bakiye ({{ (effective_outstanding)|tl }}) kadar ödeme girebilirsiniz.
                                 {% else %}
                                 Kısmi ödeme girebilirsiniz; kalan borç açık kalır.
                                 {% endif %}
@@ -87,7 +87,7 @@
                                 <td>{{ entry.payment_date.strftime('%d.%m.%Y') }}</td>
                                 <td>{{ method_labels.get(entry.method, entry.method) }}</td>
                                 <td>{{ entry.reference or entry.notes or '-' }}</td>
-                                <td class="text-end fw-bold">₺{{ "{:,.2f}".format(entry.amount) }}</td>
+                                <td class="text-end fw-bold">{{ (entry.amount)|tl }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

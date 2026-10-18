@@ -76,7 +76,7 @@
     </details>
 
     <details class="disclosure-panel" id="exchange-settings" data-settings-group="general">
-        <summary><span><i class="bi bi-currency-exchange" aria-hidden="true"></i><strong>Döviz kurları</strong><small>{% if exchange_rates %}Son kayıt {{ exchange_rates[0].rate_date.strftime('%d.%m.%Y') }} · EUR/TRY ₺{{ "{:,.4f}".format(exchange_rates[0].eur_to_try) }}{% else %}Kur kaydı yok{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <summary><span><i class="bi bi-currency-exchange" aria-hidden="true"></i><strong>Döviz kurları</strong><small>{% if exchange_rates %}Son kayıt {{ exchange_rates[0].rate_date.strftime('%d.%m.%Y') }} · EUR/TRY ₺{{ (exchange_rates[0].eur_to_try)|num(4) }}{% else %}Kur kaydı yok{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="disclosure-content">
             <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                 <p class="text-muted mb-0 small">Kur otomatik alınabilir veya belirli bir tarih için elle girilebilir.</p>
@@ -89,7 +89,7 @@
                 <button type="submit" class="btn btn-outline-secondary">Kur ekle</button>
             </form>
             <div class="table-responsive settings-rate-table"><table class="table table-sm"><thead><tr><th>Tarih</th><th class="text-end">EUR/TRY</th><th class="text-end">USD/TRY</th></tr></thead><tbody>
-                {% for rate in exchange_rates %}<tr><td>{{ rate.rate_date.strftime('%d.%m.%Y') }}</td><td class="text-end">₺{{ "{:,.4f}".format(rate.eur_to_try) }}</td><td class="text-end">{{ "₺{:,.4f}".format(rate.usd_to_try) if rate.usd_to_try else "—" }}</td></tr>
+                {% for rate in exchange_rates %}<tr><td>{{ rate.rate_date.strftime('%d.%m.%Y') }}</td><td class="text-end">₺{{ (rate.eur_to_try)|num(4) }}</td><td class="text-end">{{ ("₺" ~ (rate.usd_to_try)|num(4)) if rate.usd_to_try else "—" }}</td></tr>
                 {% else %}<tr><td colspan="3" class="empty-state">Henüz kur eklenmemiş.</td></tr>{% endfor %}
             </tbody></table></div>
         </div>

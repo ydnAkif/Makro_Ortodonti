@@ -8,6 +8,7 @@ from app.constants import MONTHS, VAT_RATE
 from app.extensions import db
 from app.models.models import WorkOrder, Party, Makbuz, money
 from app.services.validation_service import month_arg, parse_date, year_arg
+from app.services.formatting import format_tl
 
 STATUS_LABELS = {
     Makbuz.STATUS_DRAFT: "Açık Bakiye",
@@ -68,8 +69,8 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
         new_total = money(subtotal + money(subtotal * rate / Decimal("100")))
         if new_total < raw_collected:
             raise ValueError(
-                f"{year}-{month:02d} dönemine ₺{raw_collected:,.2f} tahsilat kaydedilmiş; dönem toplamı "
-                f"₺{new_total:,.2f} tutarına düşürülemez. Önce ilgili tahsilat fişini geri alın."
+                f"{year}-{month:02d} dönemine {format_tl(raw_collected)} tahsilat kaydedilmiş; dönem toplamı "
+                f"{format_tl(new_total)} tutarına düşürülemez. Önce ilgili tahsilat fişini geri alın."
             )
 
     makbuz = existing or Makbuz(party_id=party_id, year=year, month=month)
@@ -283,6 +284,12 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         else:
             d["work_orders_url"] = f"/parties/{d['party_id']}"
 
+    status_counts = {
+        "all": len(doctors),
+        "draft": sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_DRAFT),
+        "sent": sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_SENT),
+        "paid": sum(1 for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_PAID),
+    }
     status_filter = str(request_args.get("status_filter", "all"))
     if status_filter == "draft":
         doctors = [d for d in doctors if d["makbuz"] and d["makbuz"].status == Makbuz.STATUS_DRAFT]
@@ -336,6 +343,7 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
         "period_label": period_label,
         "status_filter": status_filter,
         "status_labels": STATUS_LABELS,
+        "status_counts": status_counts,
         "preparation_count": preparation_count,
         "draft_count": draft_count,
         "awaiting_payment_count": awaiting_payment_count,

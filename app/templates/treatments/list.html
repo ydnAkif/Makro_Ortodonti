@@ -34,7 +34,9 @@
 </div>
 
 <div class="work-panel">
-    <div class="work-panel__header"><div><h2>Fiyat listesi</h2><p>Ad, kategori ve fiyatı satır üzerinden güncelleyebilirsiniz.</p></div></div>
+    <div class="work-panel__header"><div><h2>Fiyat listesi</h2><p>Adı, kategoriyi ya da fiyatı değiştirip satırdaki <strong>Kaydet</strong>'e veya Enter'a basın.</p></div>
+        <div class="catalog-bulk" id="catalog-bulk" hidden><span id="catalog-bulk-count"></span><button type="button" class="btn btn-success btn-sm" id="catalog-save-all"><i class="bi bi-check2-all" aria-hidden="true"></i>Tümünü kaydet</button></div>
+    </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 catalog-table" id="treatmentsTable">
                 <thead class="table-light">
@@ -42,7 +44,7 @@
                         <th style="width:30%">İşlem</th>
                         <th style="width:15%">Kategori</th>
                         <th style="width:20%" class="text-end">Fiyat</th>
-                        <th style="width:20%" class="text-end">Eylem</th>
+                        <th style="width:24%" class="text-end">Eylem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -67,17 +69,13 @@
                             </div>
                         </td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-success save-row d-none" title="Kaydet" aria-label="Satırdaki değişiklikleri kaydet">
-                                <i class="bi bi-check-lg"></i>
-                            </button>
-                            <a href="{{ url_for('treatments.edit_treatment', treatment_id=treatment.id) }}" class="btn btn-sm btn-outline-secondary" title="Ayrıntılı düzenle" aria-label="{{ treatment.name }} ayrıntılarını düzenle">
-                                <i class="bi bi-pencil"></i>
-                            </a>
-                            <form method="POST" action="{{ url_for('treatments.delete_treatment', treatment_id=treatment.id) }}" class="d-inline" data-confirm="Bu işlemi silmek istediğinize emin misiniz?">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil" aria-label="{{ treatment.name }} işlemini sil">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
+                            <div class="catalog-actions">
+                                <button type="button" class="save-row" disabled title="Değişiklik yok" aria-label="{{ treatment.name }} değişikliklerini kaydet"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="save-row__label">Kaydet</span></button>
+                                <a href="{{ url_for('treatments.edit_treatment', treatment_id=treatment.id) }}" class="btn-icon" title="Ayrıntılı düzenle" aria-label="{{ treatment.name }} ayrıntılarını düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                <form method="POST" action="{{ url_for('treatments.delete_treatment', treatment_id=treatment.id) }}" class="d-inline" data-confirm="Bu işlemi silmek istediğinize emin misiniz?">
+                                    <button type="submit" class="btn-icon is-danger" title="Sil" aria-label="{{ treatment.name }} işlemini sil"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {% else %}
@@ -99,92 +97,98 @@
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const table = document.getElementById('treatmentsTable');
+document.addEventListener('DOMContentLoaded', function () {
+    var table = document.getElementById('treatmentsTable');
     if (!table) return;
+    var bulk = document.getElementById('catalog-bulk');
+    var bulkCount = document.getElementById('catalog-bulk-count');
+    var symbols = {TL: '₺', EUR: '€', USD: '$'};
 
-    const categoryLabels = {{ category_labels | tojson }};
-
-    table.addEventListener('input', function(e) {
-        const target = e.target;
-        if (target.classList.contains('editable') || target.classList.contains('editable-input') || target.classList.contains('editable-select')) {
-            const row = target.closest('tr');
-            const saveBtn = row.querySelector('.save-row');
-            if (saveBtn) saveBtn.classList.remove('d-none');
-        }
-    });
-
-    table.addEventListener('change', function(e) {
-        const target = e.target;
-        if (target.classList.contains('editable-select')) {
-            const row = target.closest('tr');
-            const saveBtn = row.querySelector('.save-row');
-            if (saveBtn) saveBtn.classList.remove('d-none');
-        }
-    });
-
-    table.addEventListener('click', function(e) {
-        const saveBtn = e.target.closest('.save-row');
-        if (!saveBtn) return;
-
-        const row = saveBtn.closest('tr');
-        const id = row.dataset.id;
-        const payload = { id: parseInt(id) };
-
-        row.querySelectorAll('[data-field]').forEach(el => {
-            const field = el.dataset.field;
-            if (el.tagName === 'SELECT') {
-                payload[field] = el.value;
-            } else if (el.tagName === 'INPUT') {
-                payload[field] = field === 'price_eur' ? parseFloat(el.value) || 0 : el.value.trim();
-            } else {
-                payload[field] = el.textContent.trim();
-            }
+    function read(row) {
+        var values = {};
+        row.querySelectorAll('[data-field]').forEach(function (el) {
+            var field = el.dataset.field;
+            values[field] = el.tagName === 'SELECT' || el.tagName === 'INPUT' ? el.value.trim() : el.textContent.trim();
         });
+        return values;
+    }
+    function priceLabel(values) {
+        var amount = parseFloat(values.price_eur) || 0;
+        return (symbols[values.currency] || '') + amount.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    var rows = Array.from(table.querySelectorAll('tbody tr[data-id]'));
+    rows.forEach(function (row) { row._original = read(row); });
 
-        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-        saveBtn.disabled = true;
+    function refresh(row) {
+        var now = read(row);
+        var dirty = Object.keys(now).some(function (key) { return now[key] !== row._original[key]; });
+        row.classList.toggle('is-dirty', dirty);
+        var button = row.querySelector('.save-row');
+        button.disabled = !dirty;
+        button.title = dirty ? 'Kaydet (Enter)' : 'Değişiklik yok';
+        var count = rows.filter(function (r) { return r.classList.contains('is-dirty'); }).length;
+        bulk.hidden = count < 2;
+        bulkCount.textContent = count + ' satır değişti';
+    }
+    table.addEventListener('input', function (e) { var row = e.target.closest('tr[data-id]'); if (row) refresh(row); });
+    table.addEventListener('change', function (e) { var row = e.target.closest('tr[data-id]'); if (row) refresh(row); });
 
-        fetch("{{ url_for('treatments.api_update_treatment') }}", {
+    function save(row) {
+        var button = row.querySelector('.save-row');
+        if (button.disabled) return Promise.resolve();
+        var before = row._original;
+        var now = read(row);
+        var payload = {id: parseInt(row.dataset.id, 10), name: now.name, category: now.category, currency: now.currency, price_eur: parseFloat(now.price_eur) || 0};
+        button.classList.add('is-busy');
+        return fetch("{{ url_for('treatments.api_update_treatment') }}", {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': '{{ csrf_token() }}'
-            },
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}'},
             body: JSON.stringify(payload)
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.ok) {
-                saveBtn.classList.add('d-none');
-                saveBtn.innerHTML = '<i class="bi bi-check-lg"></i>';
-                saveBtn.disabled = false;
-
-                row.querySelector('[data-field="name"]').textContent = data.treatment.name;
-                row.querySelector('[data-field="price_eur"]').value = data.treatment.price_eur;
-                row.querySelector('[data-field="category"]').value = data.treatment.category;
-                row.querySelector('[data-field="currency"]').value = data.treatment.currency;
-            } else {
-                alert('Hata: ' + (data.error || 'Bilinmeyen hata'));
-                saveBtn.innerHTML = '<i class="bi bi-check-lg"></i>';
-                saveBtn.disabled = false;
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            button.classList.remove('is-busy');
+            if (!data.ok) {
+                if (window.MakroMotion) window.MakroMotion.toast('Kaydedilemedi: ' + (data.error || 'bilinmeyen hata'), 'danger');
+                return;
             }
-        })
-        .catch(() => {
-            alert('Bağlantı hatası');
-            saveBtn.innerHTML = '<i class="bi bi-check-lg"></i>';
-            saveBtn.disabled = false;
+            row.querySelector('[data-field="name"]').textContent = data.treatment.name;
+            row.querySelector('[data-field="price_eur"]').value = (parseFloat(data.treatment.price_eur) || 0).toFixed(2);
+            row.querySelector('[data-field="category"]').value = data.treatment.category;
+            row.querySelector('[data-field="currency"]').value = data.treatment.currency;
+            row._original = read(row);
+            refresh(row);
+            var after = row._original;
+            if (priceLabel(before) !== priceLabel(after)) {
+                var diff = document.createElement('span');
+                diff.className = 'price-diff';
+                diff.textContent = priceLabel(before) + ' → ' + priceLabel(after);
+                row.querySelector('.catalog-price-group').appendChild(diff);
+                setTimeout(function () { diff.remove(); }, 4000);
+            }
+            row.classList.remove('is-saved');
+            void row.offsetWidth;
+            row.classList.add('is-saved');
+        }).catch(function () {
+            button.classList.remove('is-busy');
+            if (window.MakroMotion) window.MakroMotion.toast('Bağlantı hatası; değişiklik kaydedilmedi.', 'danger');
         });
+    }
+    table.addEventListener('click', function (e) {
+        var button = e.target.closest('.save-row');
+        if (button) save(button.closest('tr'));
     });
-
-    // Save on Enter in editable cells
-    table.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' && (e.target.classList.contains('editable') || e.target.classList.contains('editable-input'))) {
-            e.preventDefault();
-            const row = e.target.closest('tr');
-            const saveBtn = row.querySelector('.save-row');
-            if (saveBtn && !saveBtn.classList.contains('d-none')) saveBtn.click();
-        }
+    table.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        if (!e.target.closest('[data-field]')) return;
+        e.preventDefault();
+        save(e.target.closest('tr'));
+    });
+    document.getElementById('catalog-save-all').addEventListener('click', function () {
+        var dirty = rows.filter(function (r) { return r.classList.contains('is-dirty'); });
+        dirty.reduce(function (chain, row) { return chain.then(function () { return save(row); }); }, Promise.resolve())
+            .then(function () { if (window.MakroMotion) window.MakroMotion.toast(dirty.length + ' işlem kaydedildi.', 'success'); });
+    });
+    window.addEventListener('beforeunload', function (e) {
+        if (rows.some(function (r) { return r.classList.contains('is-dirty'); })) { e.preventDefault(); e.returnValue = ''; }
     });
 });
 </script>

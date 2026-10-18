@@ -9,6 +9,7 @@ from fpdf.enums import XPos, YPos
 from app.services.base_pdf import BasePDF
 
 from app.constants import MONTH_NAMES
+from app.services.formatting import format_number, format_tl
 
 
 class ReportPDF(BasePDF):
@@ -154,7 +155,7 @@ def generate_doctor_report_pdf(
             pdf.cell(widths[0], 6, wo.work_date.strftime("%d.%m.%Y"), border="B", fill=True)
             pdf.cell(widths[1], 6, pdf.fit_text(wo.patient_name or "", widths[1] - 2), border="B", fill=True)
             pdf.cell(widths[2], 6, pdf.fit_text(_items_text(wo), widths[2] - 2), border="B", fill=True)
-            pdf.cell(widths[3], 6, f"{wo.total_price:,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[3], 6, f"{format_number(wo.total_price)}", border="B", fill=True, align="R")
             pdf.ln()
         pdf.ln(2)
 
@@ -181,9 +182,9 @@ def generate_doctor_report_pdf(
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, period, border="B", fill=True)
             pdf.cell(widths[1], 6, str(getattr(m, "work_order_count", 0)), border="B", fill=True, align="C")
-            pdf.cell(widths[2], 6, f"{m.grand_total:,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[3], 6, f"{collected:,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[4], 6, f"{outstanding:,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[2], 6, f"{format_number(m.grand_total)}", border="B", fill=True, align="R")
+            pdf.cell(widths[3], 6, f"{format_number(collected)}", border="B", fill=True, align="R")
+            pdf.cell(widths[4], 6, f"{format_number(outstanding)}", border="B", fill=True, align="R")
             pdf.cell(widths[5], 6, status_map.get(m.status, m.status), border="B", fill=True, align="C")
             pdf.ln()
         pdf.ln(2)
@@ -204,9 +205,9 @@ def generate_doctor_report_pdf(
             pdf.set_text_color(*pdf.INK)
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, v.get("label", ""), border="B", fill=True, align="C")
-            pdf.cell(widths[1], 6, f"{v.get('gross', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[2], 6, f"{v.get('vat_amount', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[3], 6, f"{v.get('net', 0):,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[1], 6, f"{format_number(v.get('gross', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[2], 6, f"{format_number(v.get('vat_amount', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[3], 6, f"{format_number(v.get('net', 0))}", border="B", fill=True, align="R")
             pdf.ln()
         pdf.ln(2)
 
@@ -220,7 +221,7 @@ def generate_doctor_report_pdf(
             pdf.set_font(pdf.default_font, "", 7)
             pdf.set_text_color(*pdf.INK)
             pdf.cell(70, 6, f"{label} ({count} aylık özet)")
-            pdf.cell(30, 6, f"{amount:,.2f} ₺", align="R")
+            pdf.cell(30, 6, f"{format_number(amount)} ₺", align="R")
             pdf.ln()
 
     output = pdf.output()
@@ -275,10 +276,10 @@ def generate_period_report_pdf(
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, row.get("doctor_name", "")[:35], border="B", fill=True)
             pdf.cell(widths[1], 6, str(row.get("work_order_count", 0)), border="B", fill=True, align="C")
-            pdf.cell(widths[2], 6, f"{row.get('total_try', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[3], 6, f"{row.get('collected_try', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[4], 6, f"{row.get('outstanding_try', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[5], 6, f"{row.get('previous_debt', 0):,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[2], 6, f"{format_number(row.get('total_try', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[3], 6, f"{format_number(row.get('collected_try', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[4], 6, f"{format_number(row.get('outstanding_try', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[5], 6, f"{format_number(row.get('previous_debt', 0))}", border="B", fill=True, align="R")
             pdf.ln()
         pdf.ln(2)
 
@@ -298,9 +299,9 @@ def generate_period_report_pdf(
             pdf.set_text_color(*pdf.INK)
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, v.get("label", ""), border="B", fill=True, align="C")
-            pdf.cell(widths[1], 6, f"{v.get('gross', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[2], 6, f"{v.get('vat_amount', 0):,.2f}", border="B", fill=True, align="R")
-            pdf.cell(widths[3], 6, f"{v.get('net', 0):,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[1], 6, f"{format_number(v.get('gross', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[2], 6, f"{format_number(v.get('vat_amount', 0))}", border="B", fill=True, align="R")
+            pdf.cell(widths[3], 6, f"{format_number(v.get('net', 0))}", border="B", fill=True, align="R")
             pdf.ln()
         pdf.ln(2)
 
@@ -321,7 +322,7 @@ def generate_period_report_pdf(
             pdf.set_font(pdf.default_font, "", 6.5)
             pdf.cell(widths[0], 6, row.get("label", ""), border="B", fill=True)
             pdf.cell(widths[1], 6, str(row.get("count", 0)), border="B", fill=True, align="C")
-            pdf.cell(widths[2], 6, f"{row.get('amount', 0):,.2f}", border="B", fill=True, align="R")
+            pdf.cell(widths[2], 6, f"{format_number(row.get('amount', 0))}", border="B", fill=True, align="R")
             pdf.ln()
 
     output = pdf.output()
@@ -343,7 +344,7 @@ def generate_work_orders_pdf(
     pdf.add_page()
     pdf.add_report_title(
         "İŞ EMİRLERİ LİSTESİ",
-        f"Dönem: {period_label}  |  {len(work_orders)} İş Emri  |  {doctor_count} Doktor  |  Toplam: ₺{period_total:,.2f}",
+        f"Dönem: {period_label}  |  {len(work_orders)} İş Emri  |  {doctor_count} Doktor  |  Toplam: {format_tl(period_total)}",
     )
 
     widths = (20, 40, 36, 64, 26)
@@ -367,7 +368,7 @@ def generate_work_orders_pdf(
         pdf.cell(widths[1], 6, pdf.fit_text(doctor_name, widths[1] - 2), border="B", fill=True)
         pdf.cell(widths[2], 6, pdf.fit_text(wo.patient_name or "-", widths[2] - 2), border="B", fill=True)
         pdf.cell(widths[3], 6, pdf.fit_text(_items_text(wo), widths[3] - 2), border="B", fill=True)
-        pdf.cell(widths[4], 6, f"{wo.total_price:,.2f}", border="B", align="R", fill=True)
+        pdf.cell(widths[4], 6, f"{format_number(wo.total_price)}", border="B", align="R", fill=True)
         pdf.ln()
         fill = not fill
 
@@ -375,7 +376,7 @@ def generate_work_orders_pdf(
     pdf.set_font(pdf.default_font, "B", 7.5)
     pdf.set_fill_color(*pdf.SURFACE)
     pdf.cell(sum(widths[:4]), 7, f"GENEL TOPLAM ({len(work_orders)} İş Emri)", fill=True)
-    pdf.cell(widths[4], 7, f"{period_total:,.2f} TL", align="R", fill=True)
+    pdf.cell(widths[4], 7, f"{format_number(period_total)} TL", align="R", fill=True)
 
     output = pdf.output()
     return bytes(output) if isinstance(output, (bytes, bytearray)) else str(output).encode("latin-1", errors="ignore")
@@ -395,7 +396,7 @@ def generate_makbuz_list_pdf(
     pdf.add_page()
     pdf.add_report_title(
         "AYLIK HESAP ÖZETİ LİSTESİ",
-        f"Dönem: {period_label}  |  {len(doctors)} Doktor  |  Toplam Tutar: ₺{grand_total_price:,.2f}",
+        f"Dönem: {period_label}  |  {len(doctors)} Doktor  |  Toplam Tutar: {format_tl(grand_total_price)}",
     )
     pdf.set_fill_color(*pdf.SURFACE)
     pdf.set_text_color(*pdf.MUTED)
@@ -440,7 +441,7 @@ def generate_makbuz_list_pdf(
 
         pdf.cell(widths[0], 6, doc_name, border="B", fill=True)
         pdf.cell(widths[1], 6, str(d.get("count", 0)), border="B", fill=True, align="C")
-        pdf.cell(widths[2], 6, f"{price:,.2f}", border="B", fill=True, align="R")
+        pdf.cell(widths[2], 6, f"{format_number(price)}", border="B", fill=True, align="R")
         pdf.cell(widths[3], 6, status_text, border="B", fill=True, align="C")
         pdf.cell(widths[4], 6, vat_text, border="B", fill=True, align="C")
         pdf.ln()
@@ -450,7 +451,7 @@ def generate_makbuz_list_pdf(
     pdf.set_font(pdf.default_font, "B", 7.5)
     pdf.set_fill_color(*pdf.SURFACE)
     pdf.cell(widths[0] + widths[1], 7, f"GENEL TOPLAM ({len(doctors)} Doktor)", fill=True)
-    pdf.cell(widths[2], 7, f"{grand_total_price:,.2f} TL", align="R", fill=True)
+    pdf.cell(widths[2], 7, f"{format_number(grand_total_price)} TL", align="R", fill=True)
     pdf.cell(widths[3] + widths[4], 7, "", fill=True)
 
     output = pdf.output()
@@ -475,7 +476,7 @@ def generate_kdv_doctors_pdf(
 
     pdf.add_report_title(
         "KDV UYGULANAN DOKTORLAR - AYLIK RAPOR",
-        f"Dönem: {period_label}  |  {len(kdv_doctors_data)} KDV'li Doktor  |  Toplam KDV: ₺{total_vat:,.2f}",
+        f"Dönem: {period_label}  |  {len(kdv_doctors_data)} KDV'li Doktor  |  Toplam KDV: {format_tl(total_vat)}",
     )
 
     pdf.set_fill_color(*pdf.SURFACE)
@@ -520,9 +521,9 @@ def generate_kdv_doctors_pdf(
         pdf.cell(widths[0], 6, doc_name, border="B", fill=True)
         pdf.cell(widths[1], 6, tax_id, border="B", fill=True, align="C")
         pdf.cell(widths[2], 6, str(work_order_count), border="B", fill=True, align="C")
-        pdf.cell(widths[3], 6, f"{net:,.2f}", border="B", fill=True, align="R")
-        pdf.cell(widths[4], 6, f"{vat:,.2f}", border="B", fill=True, align="R")
-        pdf.cell(widths[5], 6, f"{grand:,.2f}", border="B", fill=True, align="R")
+        pdf.cell(widths[3], 6, f"{format_number(net)}", border="B", fill=True, align="R")
+        pdf.cell(widths[4], 6, f"{format_number(vat)}", border="B", fill=True, align="R")
+        pdf.cell(widths[5], 6, f"{format_number(grand)}", border="B", fill=True, align="R")
         pdf.ln()
         fill = not fill
 
@@ -530,9 +531,9 @@ def generate_kdv_doctors_pdf(
     pdf.set_font(pdf.default_font, "B", 7.5)
     pdf.set_fill_color(*pdf.SURFACE)
     pdf.cell(widths[0] + widths[1] + widths[2], 7, f"GENEL TOPLAM ({len(kdv_doctors_data)} Doktor)", fill=True)
-    pdf.cell(widths[3], 7, f"{total_net:,.2f} TL", align="R", fill=True)
-    pdf.cell(widths[4], 7, f"{total_vat:,.2f} TL", align="R", fill=True)
-    pdf.cell(widths[5], 7, f"{total_grand:,.2f} TL", align="R", fill=True)
+    pdf.cell(widths[3], 7, f"{format_number(total_net)} TL", align="R", fill=True)
+    pdf.cell(widths[4], 7, f"{format_number(total_vat)} TL", align="R", fill=True)
+    pdf.cell(widths[5], 7, f"{format_number(total_grand)} TL", align="R", fill=True)
 
     output = pdf.output()
     return bytes(output) if isinstance(output, (bytes, bytearray)) else str(output).encode("latin-1", errors="ignore")

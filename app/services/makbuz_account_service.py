@@ -7,6 +7,7 @@ from decimal import Decimal
 from app.extensions import db
 from app.models.models import Makbuz, MakbuzPayment, Party, PartyPayment, Receipt, money
 from app.constants import MONTH_NAMES
+from app.services.formatting import format_tl
 
 
 @dataclass(frozen=True)
@@ -147,7 +148,7 @@ def record_payment(
     statement = account_statement(makbuz)
     limit = statement.total_due
     if amount > limit:
-        raise ValueError(f"Ödeme kalan ₺{limit:,.2f} bakiyeyi aşamaz.")
+        raise ValueError(f"Ödeme kalan {format_tl(limit)} bakiyeyi aşamaz.")
 
     receipt = _new_receipt(
         makbuz.party_id,
@@ -222,7 +223,7 @@ def record_opening_balance_payment(
         raise ValueError("Geçerli bir ödeme tutarı girin.")
     outstanding = party.previous_balance_outstanding
     if amount > outstanding:
-        raise ValueError(f"Ödeme ₺{outstanding:,.2f} devreden borcu aşamaz.")
+        raise ValueError(f"Ödeme {format_tl(outstanding)} devreden borcu aşamaz.")
     receipt = _new_receipt(
         party.id,
         payment_date=payment_date,

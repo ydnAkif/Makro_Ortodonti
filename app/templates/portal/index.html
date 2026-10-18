@@ -2,6 +2,7 @@
 {% block title %}Hekim Portalı · {{ party.display_name }} - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="workspace-header">
     <div>
         <h1>Sayın {{ party.display_name }}</h1>
@@ -17,23 +18,11 @@
 </header>
 
 <!-- Summary Metrics -->
-<div class="summary-line summary-line--four mb-4">
-    <div>
-        <span><i class="bi bi-clipboard2-check text-primary me-1"></i>Seçili Ay İş Sayısı</span>
-        <strong>{{ work_orders|length }} iş</strong>
-    </div>
-    <div>
-        <span><i class="bi bi-cash-stack text-info me-1"></i>Seçili Ay İş Toplamı</span>
-        <strong>₺{{ "{:,.2f}".format(period_total) }}</strong>
-    </div>
-    <div>
-        <span><i class="bi bi-check2-circle text-success me-1"></i>Toplam Ödenen</span>
-        <strong class="text-success">₺{{ "{:,.2f}".format(account_summary.total_paid if account_summary else 0) }}</strong>
-    </div>
-    <div>
-        <span><i class="bi bi-exclamation-circle text-danger me-1"></i>Güncel Kalan Bakiye</span>
-        <strong class="text-danger">₺{{ "{:,.2f}".format(account_summary.outstanding_balance if account_summary else 0) }}</strong>
-    </div>
+<div class="stat-strip" aria-label="Hesap özeti">
+  {{ stat('Seçili ay iş sayısı', work_orders|length ~ ' iş', icon='clipboard2-check') }}
+  {{ stat('Seçili ay iş toplamı', period_total|tl, icon='cash-stack', tone='accent') }}
+  {{ stat('Toplam ödenen', (account_summary.total_paid if account_summary else 0)|tl, icon='wallet2', tone='positive') }}
+  {{ stat('Güncel kalan bakiye', (account_summary.outstanding_balance if account_summary else 0)|tl, icon='hourglass-split', tone='balance') }}
 </div>
 
 <!-- Period Filter -->
@@ -101,7 +90,7 @@
                                 <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Tamir</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end fw-bold">₺{{ "{:,.2f}".format(wo.total_price) }}</td>
+                            <td class="text-end fw-bold">{{ (wo.total_price)|tl }}</td>
                         </tr>
                         {% else %}
                         <tr>
@@ -113,7 +102,7 @@
                     <tfoot class="table-light">
                         <tr>
                             <td colspan="3" class="fw-bold">DÖNEM İŞ TOPLAMI ({{ work_orders|length }} işlem)</td>
-                            <td class="text-end fw-bold fs-6">₺{{ "{:,.2f}".format(period_total) }}</td>
+                            <td class="text-end fw-bold fs-6">{{ (period_total)|tl }}</td>
                         </tr>
                     </tfoot>
                     {% endif %}
@@ -136,7 +125,7 @@
                     <div>
                         <strong>{{ months[m.month - 1][1] }} {{ m.year }}</strong>
                         <div class="small text-muted">
-                            Toplam: ₺{{ "{:,.2f}".format(m.grand_total) }}
+                            Toplam: {{ (m.grand_total)|tl }}
                             {% if m.luca_invoice_no %} · <span class="text-success">Fatura: {{ m.luca_invoice_no }}</span>{% endif %}
                         </div>
                     </div>

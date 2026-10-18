@@ -8,30 +8,33 @@
     <article class="party-card-item">
       <div class="party-card-header">
         <div class="party-avatar" aria-hidden="true">{{ initials }}</div>
-        <div class="min-w-0">
-          <h3 class="party-card-title"><a href="{{ url_for('parties.detail_party', party_id=p.id) }}">{{ p.display_name }}</a>{% if not p.is_active %} <span class="badge badge-tint-secondary">Pasif</span>{% endif %}</h3>
-          {% if p.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" class="party-card-phone phone-wa-link" title="WhatsApp mesajı gönder"><i class="bi bi-whatsapp" aria-hidden="true"></i> {{ p.phone|phone_display }}</a>{% else %}<span class="party-card-phone">Telefon yok</span>{% endif %}
+        <div class="min-w-0 flex-grow-1">
+          <h3 class="party-card-title"><a href="{{ url_for('parties.detail_party', party_id=p.id) }}" title="{{ p.display_name }}">{{ p.display_name }}</a></h3>
+          {% if p.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" class="party-card-phone phone-wa-link" title="WhatsApp mesajı gönder"><i class="bi bi-whatsapp" aria-hidden="true"></i> {{ p.phone|phone_display }}</a>{% else %}<span class="party-card-phone"><i class="bi bi-telephone-x" aria-hidden="true"></i> Telefon yok</span>{% endif %}
+          {% set missing = p.missing_fields %}
+          {% if missing or p.applies_kdv or not p.is_active %}
+          <div class="party-card-tags">
+            {% if not p.is_active %}<span class="party-tag"><i class="bi bi-pause-circle" aria-hidden="true"></i>Pasif</span>{% endif %}
+            {% if p.applies_kdv %}<span class="party-tag is-info" title="KDV uygulanır"><i class="bi bi-percent" aria-hidden="true"></i>KDV</span>{% endif %}
+            {% if missing %}<a class="party-tag is-warn" href="{{ url_for('parties.edit_party', party_id=p.id) }}" title="Eksik: {{ missing|join(', ') }}" data-tip="Eksik: {{ missing|join(', ') }}"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>Eksik bilgi</a>{% endif %}
+          </div>
+          {% endif %}
         </div>
-        <span class="ms-auto d-flex gap-1">
-        {% set missing = p.missing_fields %}
-        {% if missing %}<a class="badge badge-tint-warning text-decoration-none" href="{{ url_for('parties.edit_party', party_id=p.id) }}" title="Eksik: {{ missing|join(', ') }}"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Eksik bilgi</a>{% endif %}
-        {% if p.applies_kdv %}<span class="badge badge-tint-info" title="KDV uygulanır">KDV</span>{% endif %}
-        </span>
       </div>
 
       <a class="party-card-balance-band{% if bal > 0 %} is-open{% endif %}" href="{{ url_for('parties.party_ledger', party_id=p.id) }}" title="Cari ekstreyi aç">
         <span>{% if bal > 0 %}Açık bakiye{% else %}Hesap{% endif %}</span>
-        {% if bal > 0 %}<strong class="party-card-balance">₺{{ "{:,.2f}".format(bal) }}</strong>{% else %}<strong class="is-clear"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Borçsuz</strong>{% endif %}
+        {% if bal > 0 %}<strong class="party-card-balance">{{ (bal)|tl }}</strong>{% else %}<strong class="is-clear"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Borçsuz</strong>{% endif %}
       </a>
 
       <div class="party-card-body" aria-label="Bu ayın tutarları">
         <div class="party-card-stat">
           <span class="party-card-stat-label">Bu ay toplam</span>
-          <span class="party-card-stat-val">₺{{ "{:,.2f}".format(finance.work_total if finance else 0) }}</span>
+          <span class="party-card-stat-val">{{ (finance.work_total if finance else 0)|tl }}</span>
         </div>
         <div class="party-card-stat">
           <span class="party-card-stat-label">Bu ay tahsilat</span>
-          <span class="party-card-stat-val is-credit">₺{{ "{:,.2f}".format(finance.payment_total if finance else 0) }}</span>
+          <span class="party-card-stat-val is-credit">{{ (finance.payment_total if finance else 0)|tl }}</span>
         </div>
       </div>
 
@@ -68,9 +71,9 @@
             {% if not p.is_active %}<span class="badge bg-secondary ms-1">Pasif</span>{% endif %}
             <small class="record-meta">{% if p.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" title="WhatsApp mesajı gönder">{{ p.phone|phone_display }}</a>{% else %}Telefon kayıtlı değil{% endif %}{% if p.applies_kdv %} · KDV uygulanır{% endif %}</small>
           </td>
-          <td class="text-end num-cell">₺{{ "{:,.2f}".format(finance.work_total if finance else 0) }}</td>
-          <td class="text-end num-cell">₺{{ "{:,.2f}".format(finance.payment_total if finance else 0) }}</td>
-          <td class="text-end num-cell fw-semibold">₺{{ "{:,.2f}".format(finance.balance if finance else 0) }}</td>
+          <td class="text-end num-cell">{{ (finance.work_total if finance else 0)|tl }}</td>
+          <td class="text-end num-cell">{{ (finance.payment_total if finance else 0)|tl }}</td>
+          <td class="text-end num-cell fw-semibold">{{ (finance.balance if finance else 0)|tl }}</td>
           <td class="text-end"><div class="row-actions">
             {% if p.is_active %}<a href="{{ url_for('parties.add_work_order', party_id=p.id) }}" class="btn btn-outline-secondary btn-sm">İş emri ekle</a>
             {% else %}<form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary btn-sm">Aktifleştir</button></form>{% endif %}

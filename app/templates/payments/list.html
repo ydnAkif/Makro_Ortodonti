@@ -2,17 +2,12 @@
 {% block title %}Tahsilatlar - {{ clinic_name }}{% endblock %}
 
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="workspace-header"><div><h1>Tahsilatlar</h1><p>Bekleyen ödemeleri kaydedin ve doktor bakiyelerini izleyin.</p></div>{% if has_permission(current_user, 'billing.edit') %}<div class="workspace-actions"><a href="{{ url_for('payments.collect') }}" class="btn btn-success btn-sm" data-shortcut-new><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a></div>{% endif %}</header>
-<div class="summary-line">
-    <div>
-        <span>Aylık özet toplamı</span>
-        <strong>₺{{ "{:,.2f}".format(grand_billed) }}</strong>
-    </div>
-    <div>
-        <span>Tahsil edilen</span>
-        <strong class="text-success">₺{{ "{:,.2f}".format(grand_paid) }}</strong>
-    </div>
-    <div><span>Açık bakiye</span><strong>₺{{ "{:,.2f}".format(grand_outstanding) }}</strong><small>{{ pending_doctors|length }} doktor</small></div>
+<div class="stat-strip" aria-label="Tahsilat özeti">
+  {{ stat('Aylık özet toplamı', grand_billed|tl, note='Seçili dönem', icon='file-earmark-text', href=url_for('makbuzlar.list_makbuzlar')) }}
+  {{ stat('Tahsil edilen', grand_paid|tl, note='%' ~ ('%.0f'|format((grand_paid * 100 / grand_billed) if grand_billed else 0)) ~ ' tahsil oranı', icon='wallet2', tone='positive') }}
+  {{ stat('Açık bakiye', grand_outstanding|tl, note=pending_doctors|length ~ ' doktor bekliyor', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
 </div>
 
 <!-- Section Tabs -->
@@ -46,10 +41,13 @@
             </div>
             <div class="card-body {% if pending_makbuzlar or previous_balance_rows %}p-0{% endif %}">
                 {% if pending_makbuzlar or previous_balance_rows %}
+                <form method="POST" action="{{ url_for('payments.bulk_pending') }}" id="bulk-pending-form" data-no-busy>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
+                                <th class="col-w-checkbox"><input class="form-check-input" type="checkbox" id="bulk-select-all" aria-label="Tümünü seç"></th>
                                 <th>Doktor</th>
                                 <th>Dönem</th>
                                 <th>Gönderim Tarihi</th>
@@ -62,43 +60,45 @@
                         <tbody>
                             {% for m in pending_makbuzlar %}
                             <tr>
+                                <td><input class="form-check-input bulk-row" type="checkbox" name="selected" value="m:{{ m.id }}" data-amount="{{ '%.2f'|format(m.outstanding_amount) }}" aria-label="{{ m.party.name if m.party else '' }} {{ m.month }}/{{ m.year }} seç"></td>
                                 <td class="fw-semibold"><a href="{{ url_for('parties.detail_party', party_id=m.party_id) }}">{{ m.party.name if m.party else '-' }}</a></td>
                                 <td>{{ m.month }}/{{ m.year }}</td>
-                                <td>{{ m.sent_at.strftime('%d.%m.%Y') if m.sent_at else '-' }}</td>
-                                <td class="text-end">₺{{ "{:,.2f}".format(m.grand_total) }}</td>
-                                <td class="text-end text-success">₺{{ "{:,.2f}".format(m._payment_total if m._payment_total is defined else m.collected_amount) }}</td>
+                                <td>{% if m.sent_at %}{{ m.sent_at.strftime('%d.%m.%Y') }}{% set waited = (today - m.sent_at.date()).days if today is defined else none %}{% if waited is not none %} <span class="age-chip{% if waited > 60 %} is-late{% elif waited > 30 %} is-warn{% endif %}" title="Gönderimden bu yana">{{ waited }} gün</span>{% endif %}{% else %}<span class="text-muted">Gönderilmedi</span>{% endif %}</td>
+                                <td class="text-end">{{ (m.grand_total)|tl }}</td>
+                                <td class="text-end text-success">{{ (m._payment_total if m._payment_total is defined else m.collected_amount)|tl }}</td>
                                 <td class="text-end fw-semibold">
                                     {% if m.outstanding_amount > 0 %}
-                                    ₺{{ "{:,.2f}".format(m.outstanding_amount) }}
+                                    {{ (m.outstanding_amount)|tl }}
                                     {% if m.is_partially_paid %}<span class="badge bg-warning text-dark ms-1">Kısmi ödendi</span>{% endif %}
                                     {% if m._effective_outstanding is defined and m._effective_outstanding > m.outstanding_amount %}
-                                    <br><small class="text-muted fw-normal" style="font-size:0.75rem;">Toplam Açık: ₺{{ "{:,.2f}".format(m._effective_outstanding) }}</small>
+                                    <br><small class="text-muted fw-normal" style="font-size:0.75rem;">Toplam Açık: {{ (m._effective_outstanding)|tl }}</small>
                                     {% endif %}
                                     {% else %}
                                     <span class="text-secondary">₺0.00</span>
                                     {% if m._effective_outstanding is defined and m._effective_outstanding > 0 %}
-                                    <br><small class="text-danger fw-bold" style="font-size:0.8rem;">Devreden Borç: ₺{{ "{:,.2f}".format(m._effective_outstanding) }}</small>
+                                    <br><small class="text-danger fw-bold" style="font-size:0.8rem;">Devreden Borç: {{ (m._effective_outstanding)|tl }}</small>
                                     {% endif %}
                                     {% endif %}
                                 </td>
                                 <td class="text-end">
-                                    <a href="{{ url_for('payments.mark_paid', makbuz_id=m.id) }}" class="btn btn-sm btn-outline-secondary">
-                                        <i class="bi bi-plus-circle"></i> Tahsilat kaydet
+                                    <a href="{{ url_for('payments.collect', party_id=m.party_id) }}" class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Tahsilat al
                                     </a>
                                 </td>
                             </tr>
                             {% endfor %}
                             {% for row in previous_balance_rows %}
                             <tr>
+                                <td><input class="form-check-input bulk-row" type="checkbox" name="selected" value="o:{{ row.party.id }}" data-amount="{{ '%.2f'|format(row.outstanding) }}" aria-label="{{ row.party.display_name }} devreden borç seç"></td>
                                 <td class="fw-bold">{{ row.party.display_name }}</td>
                                 <td><span class="badge bg-warning-subtle text-dark border border-warning-subtle">Devreden borç</span></td>
                                 <td>-</td>
                                 <td class="text-end text-muted">-</td>
                                 <td class="text-end text-muted">-</td>
-                                <td class="text-end fw-semibold">₺{{ "{:,.2f}".format(row.outstanding) }}</td>
+                                <td class="text-end fw-semibold">{{ (row.outstanding)|tl }}</td>
                                 <td class="text-end">
-                                    <a href="{{ url_for('payments.pay_previous_balance', party_id=row.party.id) }}" class="btn btn-sm btn-outline-secondary">
-                                        <i class="bi bi-plus-circle"></i> Tahsilat kaydet
+                                    <a href="{{ url_for('payments.collect', party_id=row.party.id) }}" class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-cash-coin" aria-hidden="true"></i> Tahsilat al
                                     </a>
                                 </td>
                             </tr>
@@ -106,6 +106,20 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="bulk-bar" id="bulk-bar" hidden>
+                    <span class="bulk-bar__count"><strong id="bulk-count">0</strong> satır · <strong id="bulk-total">₺0.00</strong></span>
+                    <label class="visually-hidden" for="bulk-date">Ödeme tarihi</label>
+                    <input type="date" class="form-control form-control-sm" id="bulk-date" name="paid_at" value="{{ today.isoformat() }}">
+                    <label class="visually-hidden" for="bulk-method">Ödeme yöntemi</label>
+                    <select class="form-select form-select-sm" id="bulk-method" name="payment_method">
+                        {% for key, label in method_labels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" name="action" value="collect" class="btn btn-success btn-sm" data-confirm="Seçilen satırların kalan tutarları tahsil edilsin mi? Her satır için ayrı bir ödeme fişi oluşturulur." data-confirm-title="Toplu tahsilat" data-confirm-btn="Evet, tahsil et" data-confirm-btn-class="btn-success" data-confirm-icon="bi-cash-coin"><i class="bi bi-cash-coin" aria-hidden="true"></i>Seçilenleri tahsil et</button>
+                    {% if has_permission(current_user, 'billing.delete_makbuz') %}
+                    <button type="submit" name="action" value="delete" class="btn btn-outline-danger btn-sm" data-confirm="Seçilen aylık hesap özetleri silinsin mi? Ödemesi olan özetler ve devreden borç satırları atlanır."><i class="bi bi-trash" aria-hidden="true"></i>Özetleri sil</button>
+                    {% endif %}
+                </div>
+                </form>
                 {% else %}
                 <div class="empty-state-card">
                     <div class="empty-state-icon"><i class="bi bi-wallet2"></i></div>
@@ -131,10 +145,10 @@
                         <tr>
                             <td><a class="receipt-no" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.receipt_no }}</a><small class="record-meta">{{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></td>
                             <td><a class="record-name" href="{{ url_for('parties.detail_party', party_id=receipt.party_id) }}">{{ receipt.party.display_name }}</a></td>
-                            <td>{% for row in receipt_allocations[receipt.id] %}<small class="record-meta">{{ row.label }} · ₺{{ "{:,.2f}".format(row.amount) }}</small>{% endfor %}</td>
+                            <td>{% for row in receipt_allocations[receipt.id] %}<small class="record-meta">{{ row.label }} · {{ (row.amount)|tl }}</small>{% endfor %}</td>
                             <td>{{ method_labels.get(receipt.method, receipt.method) }}</td>
                             <td>{{ receipt.reference or receipt.notes or '—' }}</td>
-                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(receipt.amount) }}</td>
+                            <td class="text-end num-cell is-credit">{{ (receipt.amount)|tl }}</td>
                             <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payments.receipt_pdf', receipt_id=receipt.id) }}" target="_blank" rel="noopener" aria-label="{{ receipt.receipt_no }} yazdır"><i class="bi bi-printer" aria-hidden="true"></i></a>
                                 {% if has_permission(current_user, 'billing.delete_payment') %}
@@ -153,7 +167,7 @@
                             <td><small class="record-meta">{{ '%02d'|format(m.month) }}/{{ m.year }} hesap özeti</small></td>
                             <td>{{ method_labels.get(entry.method, entry.method) }}</td>
                             <td>{{ entry.reference or entry.notes or '-' }}</td>
-                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(entry.amount) }}</td>
+                            <td class="text-end num-cell is-credit">{{ (entry.amount)|tl }}</td>
                             <td class="text-end text-nowrap">
                                 {% if has_permission(current_user, 'billing.delete_payment') %}<form method="POST" action="{{ url_for('payments.delete_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu tahsilat hareketi silinsin mi? Kalan borç yeniden hesaplanacaktır.">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
@@ -168,7 +182,7 @@
                             <td><small class="record-meta">Devreden (açılış) borcu</small></td>
                             <td>{{ method_labels.get(entry.method, entry.method) }}</td>
                             <td>{{ entry.reference or entry.notes or '-' }}</td>
-                            <td class="text-end num-cell is-credit">₺{{ "{:,.2f}".format(entry.amount) }}</td>
+                            <td class="text-end num-cell is-credit">{{ (entry.amount)|tl }}</td>
                             <td class="text-end text-nowrap">
                                 {% if has_permission(current_user, 'billing.delete_payment') %}<form method="POST" action="{{ url_for('payments.delete_party_payment', payment_id=entry.id) }}" class="d-inline" data-confirm="Bu devreden borç tahsilatı silinsin mi? Borç yeniden açılacaktır.">
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
@@ -246,15 +260,15 @@
                                         <div>
                                             <a href="{{ url_for('parties.detail_party', party_id=r.party.id) }}" class="fw-bold text-decoration-none d-block">{{ r.party.name }}</a>
                                             {% if r.carried_over_balance > 0 %}
-                                            <small class="text-muted" style="font-size:0.75rem;"><i class="bi bi-clock-history me-1"></i>Devreden borç: ₺{{ "{:,.2f}".format(r.carried_over_balance) }}</small>
+                                            <small class="text-muted" style="font-size:0.75rem;"><i class="bi bi-clock-history me-1"></i>Devreden borç: {{ (r.carried_over_balance)|tl }}</small>
                                             {% endif %}
                                         </div>
                                     </div>
                                 </td>
                                 <td class="text-center"><span class="badge bg-secondary">{{ r.makbuz_count }}</span></td>
-                                <td class="text-end">₺{{ "{:,.2f}".format(r.billed) }}</td>
-                                <td class="text-end text-success">₺{{ "{:,.2f}".format(r.paid) }}</td>
-                                <td class="text-end fw-bold {% if r.outstanding > 0 %}text-danger{% endif %}">₺{{ "{:,.2f}".format(r.outstanding) }}</td>
+                                <td class="text-end">{{ (r.billed)|tl }}</td>
+                                <td class="text-end text-success">{{ (r.paid)|tl }}</td>
+                                <td class="text-end fw-bold {% if r.outstanding > 0 %}text-danger{% endif %}">{{ (r.outstanding)|tl }}</td>
                                 <td class="text-end">
                                     <a href="{{ url_for('parties.detail_party', party_id=r.party.id) }}" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye"></i> Detay
@@ -278,9 +292,9 @@
                             <tr>
                                 <td class="fw-bold">TOPLAM</td>
                                 <td></td>
-                                <td class="text-end fw-bold">₺{{ "{:,.2f}".format(grand_billed) }}</td>
-                                <td class="text-end fw-bold">₺{{ "{:,.2f}".format(grand_paid) }}</td>
-                                <td class="text-end fw-bold fs-5">₺{{ "{:,.2f}".format(grand_outstanding) }}</td>
+                                <td class="text-end fw-bold">{{ (grand_billed)|tl }}</td>
+                                <td class="text-end fw-bold">{{ (grand_paid)|tl }}</td>
+                                <td class="text-end fw-bold fs-5">{{ (grand_outstanding)|tl }}</td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -292,4 +306,32 @@
     </div>
 </div>
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('bulk-pending-form');
+    if (!form) return;
+    var all = document.getElementById('bulk-select-all');
+    var bar = document.getElementById('bulk-bar');
+    var count = document.getElementById('bulk-count');
+    var total = document.getElementById('bulk-total');
+    var fmt = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    function boxes() { return Array.from(form.querySelectorAll('.bulk-row')); }
+    function update() {
+        var chosen = boxes().filter(function (b) { return b.checked; });
+        var sum = chosen.reduce(function (acc, b) { return acc + (parseFloat(b.dataset.amount) || 0); }, 0);
+        bar.hidden = chosen.length === 0;
+        count.textContent = chosen.length;
+        total.textContent = '₺' + fmt.format(sum);
+        all.checked = chosen.length > 0 && chosen.length === boxes().length;
+        all.indeterminate = chosen.length > 0 && chosen.length < boxes().length;
+        boxes().forEach(function (b) { b.closest('tr').classList.toggle('is-selected', b.checked); });
+    }
+    all.addEventListener('change', function () { boxes().forEach(function (b) { b.checked = all.checked; }); update(); });
+    form.addEventListener('change', function (e) { if (e.target.classList.contains('bulk-row')) update(); });
+    update();
+});
+</script>
 {% endblock %}

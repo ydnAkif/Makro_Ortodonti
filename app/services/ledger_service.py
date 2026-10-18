@@ -18,6 +18,7 @@ from decimal import Decimal
 from app.constants import MONTH_NAMES
 from app.extensions import db
 from app.models.models import Makbuz, MakbuzPayment, Party, PartyPayment, WorkOrder, money
+from app.services.formatting import format_tl
 
 PRESETS = {
     "month": "Bu ay",
@@ -180,6 +181,6 @@ def build_ledger(party: Party, start: date, end: date) -> Ledger:
 def ledger_caption(ledger: Ledger) -> str:
     return (
         f"Sayın {ledger.party.name}, {ledger.start.strftime('%d.%m.%Y')}–{ledger.end.strftime('%d.%m.%Y')} "
-        f"dönemine ait cari hesap ekstreniz ektedir. Güncel bakiye: ₺{ledger.closing_balance:,.2f}. "
+        f"dönemine ait cari hesap ekstreniz ektedir. Güncel bakiye: {format_tl(ledger.closing_balance)}. "
         "Bu belge bilgilendirme amaçlıdır; resmi fatura değildir."
     )

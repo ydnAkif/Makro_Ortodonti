@@ -6,6 +6,8 @@ V6 yeni bir görsel dil ("Kontur": sıcak taş zemin, tek mor-indigo vurgu, sist
 
 V6.2 günlük akışı hızlandırır: tek ekranda tahsilat (dağılım önizlemeli), ay kapanışı, güne göre gruplanmış iş emri defteri, geçiş için Excel aktarımı ve hareketli geri bildirimler. [V6.2 notları](docs/V6.2.md).
 
+V6.5 Türkçe tutar biçimi, renkli gösterge şeritleri, toplu tahsilat ve sayfa geçişlerini getirir. [V6.5 notları](docs/V6.5.md). Sonraki sürüm için görev metni: [docs/V7_PROMPT.md](docs/V7_PROMPT.md).
+
 V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında aparey ve ekstra işlemler ayrı sütunlarda değil, tek listede kalem kalem ve TL tutarıyla yazar. Hesap özeti ekranı yeni tasarıma taşındı, açılır listelerdeki görünüm hatası ve rapor PDF'lerindeki taşmalar düzeltildi, kullanılmayan kod kaldırıldı.
 
 **Canlıya geçiş:** Laboratuvar 1 Ocak 2027'de Windows bir bilgisayarda kullanmaya başlar. Açılış borçları ve mevcut işler Excel'den aktarılacak, her ayın 1'inde hesap özetleri WhatsApp'tan gidecek, ardından KDV uygulanan doktorlara e-Fatura entegratörü üzerinden resmi fatura kesilecek. Excel aktarımı, Windows kurulumu ve e-Fatura bağlantısı henüz hazır değildir; ayrıntılar [TODO.md](TODO.md) içinde.

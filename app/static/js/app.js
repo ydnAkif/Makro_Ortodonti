@@ -268,13 +268,23 @@ document.addEventListener('DOMContentLoaded', function() {
             var x = rect.left + rect.width / 2;
             var y = rect.top + rect.height / 2;
             var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-            document.documentElement.classList.add('is-theme-switching');
+            // Geceye: yeni (koyu) görünüm düğmeden büyür. Gündüze: eski (koyu) görünüm düğmeye doğru küçülüp batar.
+            var toDark = next === 'dark';
+            var root = document.documentElement;
+            root.classList.add('is-theme-switching');
+            root.classList.toggle('is-theme-to-light', !toDark);
             var transition = document.startViewTransition(apply);
-            transition.finished.finally(function() { document.documentElement.classList.remove('is-theme-switching'); });
+            transition.finished.finally(function() { root.classList.remove('is-theme-switching', 'is-theme-to-light'); });
             transition.ready.then(function() {
-                document.documentElement.animate(
-                    {clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)']},
-                    {duration: 520, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', pseudoElement: '::view-transition-new(root)'}
+                var small = 'circle(0px at ' + x + 'px ' + y + 'px)';
+                var big = 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)';
+                root.animate(
+                    {clipPath: toDark ? [small, big] : [big, small]},
+                    {
+                        duration: toDark ? 520 : 620,
+                        easing: toDark ? 'cubic-bezier(0.2, 0.7, 0.2, 1)' : 'cubic-bezier(0.55, 0, 0.75, 0.3)',
+                        pseudoElement: toDark ? '::view-transition-new(root)' : '::view-transition-old(root)'
+                    }
                 );
             });
         });
@@ -533,6 +543,50 @@ document.addEventListener('DOMContentLoaded', function() {
         showSettingsSection(location.hash);
     }
 
+    // ── İpucu baloncuğu: [data-tip] (satır sonları korunur) ──
+    var tipEl = null;
+    function showTip(target) {
+        var text = target.getAttribute('data-tip');
+        if (!text) return;
+        if (!tipEl) {
+            tipEl = document.createElement('div');
+            tipEl.className = 'tip-bubble';
+            tipEl.setAttribute('role', 'tooltip');
+            tipEl.id = 'tip-bubble';
+            document.body.appendChild(tipEl);
+        }
+        tipEl.textContent = text;
+        tipEl.classList.remove('is-visible');
+        var rect = target.getBoundingClientRect();
+        tipEl.style.left = '0px';
+        tipEl.style.top = '0px';
+        var width = tipEl.offsetWidth;
+        var height = tipEl.offsetHeight;
+        var left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
+        var top = rect.top - height - 10;
+        tipEl.classList.toggle('is-below', top < 8);
+        if (top < 8) top = rect.bottom + 10;
+        tipEl.style.left = left + 'px';
+        tipEl.style.top = top + 'px';
+        target.setAttribute('aria-describedby', 'tip-bubble');
+        requestAnimationFrame(function () { tipEl.classList.add('is-visible'); });
+    }
+    function hideTip(target) {
+        if (tipEl) tipEl.classList.remove('is-visible');
+        if (target) target.removeAttribute('aria-describedby');
+    }
+    document.addEventListener('mouseover', function (e) {
+        var target = e.target.closest('[data-tip]');
+        if (target && !target.contains(e.relatedTarget)) showTip(target);
+    });
+    document.addEventListener('mouseout', function (e) {
+        var target = e.target.closest('[data-tip]');
+        if (target && !target.contains(e.relatedTarget)) hideTip(target);
+    });
+    document.addEventListener('focusin', function (e) { var t = e.target.closest('[data-tip]'); if (t) showTip(t); });
+    document.addEventListener('focusout', function (e) { var t = e.target.closest('[data-tip]'); if (t) hideTip(t); });
+    window.addEventListener('scroll', function () { hideTip(null); }, true);
+
     // ── Doktor seçici (iş emri ve tahsilat formları) ─────────
     // <input data-party-picker="<json script id>" data-picker-target="<hidden id>"
     //        [data-picker-focus="<selector>"] [data-picker-navigate="/yol?party_id={id}">
@@ -672,24 +726,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // ₺1,234.56 / ₺-280.00 / 42 gibi değerleri sıfırdan sayarak gösterir.
+    // ₺1.234,56 / -₺280,00 / 42 gibi değerleri sıfırdan sayarak gösterir.
     function countUp(el) {
         if (reduceMotion || el.children.length) return;
         var text = el.textContent.trim();
-        var match = text.match(/^(₺?)(-?)([\d,]+)(\.\d+)?$/);
+        var match = text.match(/^(-?)(₺?)(\d{1,3}(?:\.\d{3})*|\d+)(,\d+)?$/);
         if (!match) return;
         var decimals = match[4] ? match[4].length - 1 : 0;
-        var target = parseFloat((match[2] + match[3].replace(/,/g, '') + (match[4] || '')));
+        var target = parseFloat(match[3].replace(/\./g, '') + (match[4] ? '.' + match[4].slice(1) : ''));
         if (!target) return;
-        var formatter = new Intl.NumberFormat('en-US', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
+        var negative = match[1] === '-';
+        var formatter = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
         var started = null;
         var duration = 750;
         function frame(now) {
             if (started === null) started = now;
             var progress = Math.min((now - started) / duration, 1);
             var eased = 1 - Math.pow(1 - progress, 3);
-            var value = target * eased;
-            el.textContent = match[1] + (value < 0 ? '-' : '') + formatter.format(Math.abs(value));
+            el.textContent = (negative ? '-' : '') + match[2] + formatter.format(target * eased);
             if (progress < 1) requestAnimationFrame(frame);
             else el.textContent = text;
         }
@@ -716,7 +770,7 @@ document.addEventListener('DOMContentLoaded', function() {
             alert.appendChild(bar);
         }
     }
-    document.querySelectorAll('main > .alert').forEach(decorateAlert);
+    document.querySelectorAll('.toast-stack > .alert').forEach(decorateAlert);
 
     function toast(message, category) {
         var main = document.querySelector('main');
@@ -731,8 +785,9 @@ document.addEventListener('DOMContentLoaded', function() {
         close.setAttribute('data-bs-dismiss', 'alert');
         close.setAttribute('aria-label', 'Bildirimi kapat');
         alert.appendChild(close);
-        var anchor = main.querySelector(':scope > .alert, :scope > header, :scope > .page-head');
-        main.insertBefore(alert, anchor || main.firstChild);
+        var stack = document.getElementById('toast-stack');
+        if (stack) stack.appendChild(alert);
+        else main.insertBefore(alert, main.firstChild);
         decorateAlert(alert);
     }
 

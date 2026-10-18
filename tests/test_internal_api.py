@@ -44,7 +44,11 @@ def test_staff_session_finds_doctors_and_patients(client, app):
     login(client, "staff", "staff-pass")
     assert client.get("/api/v1/search").get_json() == {"items": []}
     items = client.get("/api/v1/search?q=cagri").get_json()["items"]
-    assert [item["type"] for item in items] == ["Doktor"]
+    assert [item["type"] for item in items] == ["Eylem", "Eylem", "Eylem", "Doktor"]
+    assert items[0]["url"].startswith("/payments/collect?party_id=")
+    commands = client.get("/api/v1/search?q=tahsilat cagri").get_json()["items"]
+    assert [item["type"] for item in commands] == ["Eylem"] and "Tahsilat al" in commands[0]["name"]
+    assert client.get("/api/v1/search?q=ekstre").get_json() == {"items": []}
     items = client.get("/api/v1/search?q=sule").get_json()["items"]
     assert items[0]["type"] == "İş Emri" and "Şule Hasta" in items[0]["name"]
 

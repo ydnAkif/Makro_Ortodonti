@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Nakit akışı - {{ clinic_name }}{% endblock %}
 {% block content %}
+{% from "components/stats.html" import stat %}
 <header class="page-head">
   <div>
     <span class="page-eyebrow">Analiz</span>
@@ -14,26 +15,10 @@
 
 {% set yoy = cf.this_month - cf.same_month_last_year %}
 <div class="stat-strip">
-  <div class="is-positive">
-    <span class="stat-label">Bu ay tahsil edilen</span>
-    <strong>{{ cf.this_month|tl }}</strong>
-    <small class="stat-note">{% if cf.same_month_last_year %}<span class="delta {{ 'up' if yoy > 0 else ('down' if yoy < 0 else 'flat') }}">{{ '+' if yoy > 0 else '' }}{{ yoy|tl }}</span> geçen yılın aynı ayına göre{% else %}Geçen yıl bu ay kayıt yok{% endif %}</small>
-  </div>
-  <div>
-    <span class="stat-label">Son 3 ay ortalaması</span>
-    <strong>{{ cf.run_rate|tl }}</strong>
-    <small class="stat-note">Tamamlanmış aylar</small>
-  </div>
-  <div class="is-balance">
-    <span class="stat-label">Açık alacak</span>
-    <strong>{{ cf.open_total|tl }}</strong>
-    <small class="stat-note">Aktif doktorlar · açılış borcu dahil</small>
-  </div>
-  <div class="is-accent">
-    <span class="stat-label">30 günde beklenen</span>
-    <strong>{{ cf.expected_30|tl }}</strong>
-    <small class="stat-note">{% if cf.rates_from_history %}Kendi tahsilat geçmişinizden{% else %}Varsayılan oranlarla · geçmiş henüz yetersiz{% endif %}</small>
-  </div>
+  {{ stat('Bu ay tahsil edilen', cf.this_month|tl, note='geçen yılın aynı ayına göre' if cf.same_month_last_year else 'Geçen yıl bu ay kayıt yok', icon='wallet2', tone='positive', trend=pct_change(cf.this_month, cf.same_month_last_year), trend_label='geçen yılın aynı ayına göre') }}
+  {{ stat('Son 3 ay ortalaması', cf.run_rate|tl, note='Tamamlanmış aylar', icon='bar-chart') }}
+  {{ stat('Açık alacak', cf.open_total|tl, note='Aktif doktorlar · açılış borcu dahil', icon='hourglass-split', tone='balance', href='#debtors') }}
+  {{ stat('30 günde beklenen', cf.expected_30|tl, note='Kendi tahsilat geçmişinizden' if cf.rates_from_history else 'Varsayılan oranlarla · geçmiş henüz yetersiz', icon='graph-up-arrow', tone='accent') }}
 </div>
 
 <div class="overview-grid">

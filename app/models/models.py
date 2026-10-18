@@ -186,7 +186,9 @@ class Treatment(Base, TimestampMixin):
             symbol = "€"
         else:
             symbol = "₺"
-        return f"{symbol}{self.price_eur:.2f}"
+        from app.services.formatting import format_number
+
+        return f"{symbol}{format_number(self.price_eur)}"
 
     __table_args__ = (UniqueConstraint("name", name="uq_treatment_name"),)
 

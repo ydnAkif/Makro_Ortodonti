@@ -68,7 +68,7 @@ def test_dentist_work_order_and_makbuz_payment_critical_flow(authenticated_page,
     page.locator("#apparatus-search").focus()
     with page.expect_navigation():
         page.keyboard.press("Control+Enter")
-    assert "₺100.00" in page.locator(".balance-metric").inner_text()
+    assert "₺100,00" in page.locator(".balance-metric").inner_text()
 
     page.goto(f"{live_server_url}/makbuzlar/{party_id}")
     page.wait_for_selector('a[href*="/pdf"]')
@@ -79,7 +79,7 @@ def test_dentist_work_order_and_makbuz_payment_critical_flow(authenticated_page,
     page.get_by_role("button", name="Kaydet").click()
     # V6: tahsilat numaralı fişe yönlendirir.
     page.wait_for_url(f"{live_server_url}/payments/receipts/*")
-    assert page.get_by_text("₺100.00").first.is_visible()
+    assert page.get_by_text("₺100,00").first.is_visible()
     assert page.get_by_text("TF-", exact=False).first.is_visible()
 
 
@@ -221,7 +221,7 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     page.get_by_role("link", name="Tahsilat al", exact=True).click()
     assert "/payments/collect" in page.url
     page.locator('input[name="paid_amount"]').fill("1500")
-    assert "₺2,500.00" in page.locator("#allocation-left").inner_text()
+    assert "₺2.500,00" in page.locator("#allocation-left").inner_text()
     page.get_by_role("button", name=re.compile(r"tahsil et$")).click()
     page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
@@ -237,7 +237,7 @@ def test_opening_debt_and_partial_collections_from_doctor_detail(authenticated_p
     page.wait_for_url(f"{live_server_url}/payments/receipts/*")
 
     page.goto(f"{live_server_url}/parties/?search=borc+takibi")
-    assert page.locator("#partiesGridView").get_by_text("₺3,100.00", exact=False).is_visible()
+    assert page.locator("#partiesGridView").get_by_text("₺3.100,00", exact=False).is_visible()
 
 
 def test_doctor_card_hover_motion_is_preserved(authenticated_page, live_server_url):

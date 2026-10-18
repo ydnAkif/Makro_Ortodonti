@@ -142,7 +142,7 @@
                   {{ macros.badge_list(wo.apparatus_type, "apparatus-display badge badge-soft-aqua") }}
                 </td>
                 <td class="text-end text-nowrap fw-semibold">
-                  ₺{{ "{:,.2f}".format(wo.total_price) }}
+                  {{ (wo.total_price)|tl }}
 
                 </td>
                 <td class="text-end pe-3">
@@ -219,13 +219,11 @@
                         {{ macros.badge_list(wo.apparatus_type) }}
                       </div>
                       <div class="col-md-6">
-                        <strong>Aparey Fiyatı:</strong> ₺{{
-                        "{:,.2f}".format(wo.apparatus_price) }}<br />
-                        <strong>Ekstra Fiyatı:</strong> ₺{{
-                        "{:,.2f}".format(wo.extra_price) }}<br />
+                        <strong>Aparey Fiyatı:</strong> {{ (wo.apparatus_price)|tl }}<br />
+                        <strong>Ekstra Fiyatı:</strong> {{ (wo.extra_price)|tl }}<br />
                         <strong class="text-primary">Toplam:</strong>
                         <span class="text-primary fw-bold"
-                          >₺{{ "{:,.2f}".format(wo.total_price) }}</span
+                          >{{ (wo.total_price)|tl }}</span
                         >
                       </div>
                     </div>
@@ -270,13 +268,13 @@
                 <div class="text-muted small">{{ wo.work_date.strftime('%d.%m.%Y') }}</div>
               </div>
               <div class="text-end">
-                <div class="fw-bold text-primary">₺{{ "{:,.2f}".format(wo.total_price) }}</div>
+                <div class="fw-bold text-primary">{{ (wo.total_price)|tl }}</div>
               </div>
             </div>
             <div class="mt-2">{{ macros.badge_list(wo.apparatus_type, "apparatus-display badge badge-soft-aqua") }}</div>
             <div class="d-flex justify-content-between small text-muted mt-2">
-              <span>Aparey: ₺{{ "{:,.2f}".format(wo.apparatus_price) }}</span>
-              <span>Ekstra: ₺{{ "{:,.2f}".format(wo.extra_price) }}</span>
+              <span>Aparey: {{ (wo.apparatus_price)|tl }}</span>
+              <span>Ekstra: {{ (wo.extra_price)|tl }}</span>
             </div>
             {% set extra_value = wo.extra_addons|clean_optional %}
             {% if extra_value %}

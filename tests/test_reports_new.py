@@ -104,8 +104,8 @@ def test_monthly_kdv_doctors_page_and_pdf_only_include_marked_doctors(client, ap
     assert page.status_code == 200
     assert "Dr. KDV Listesinde" in html
     assert "Dr. KDV Dışında" not in html
-    assert "₺50.00" in html
-    assert "₺550.00" in html
+    assert "₺50,00" in html
+    assert "₺550,00" in html
 
     pdf = client.get("/reports/kdv-doctors/pdf?year=2026&month=7")
     assert pdf.status_code == 200

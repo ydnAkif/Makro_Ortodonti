@@ -4,26 +4,18 @@
 {% block content %}
 {% set f = form_data or {} %}
 {% set ret = request.form if request.method == 'POST' else request.args %}
-<div class="mb-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a></li>
-            {% if party %}<li class="breadcrumb-item"><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a></li>{% endif %}
-            <li class="breadcrumb-item active">{% if work_order %}İş Emri Düzenle{% else %}Yeni İş Emri{% endif %}</li>
-        </ol>
-    </nav>
-</div>
+<nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_work_orders') }}">İş emirleri</a>{% if party %}<i class="bi bi-chevron-right" aria-hidden="true"></i><a href="{{ url_for('parties.detail_party', party_id=party.id) }}">{{ party.display_name }}</a>{% endif %}<i class="bi bi-chevron-right" aria-hidden="true"></i><span>{% if work_order %}Düzenle{% else %}Yeni{% endif %}</span></nav>
+<header class="page-head">
+    <div>
+        <span class="page-eyebrow">{% if work_order %}İş emri düzenle{% else %}Yeni iş emri{% endif %}</span>
+        <h1 class="page-title">{% if work_order %}{{ work_order.patient_name }}{% elif party %}{{ party.display_name }}{% else %}İş emri ekle{% endif %}</h1>
+        <p class="page-lede">{% if work_order %}{{ party.display_name }} · {{ work_order.work_date.strftime('%d.%m.%Y') }}{% else %}Tarih, hasta ve işlemleri girin; fiyat katalogdan gelir. <kbd>⌘ Enter</kbd> kaydeder, <kbd>⇧⌘ Enter</kbd> kaydedip yenisini açar.{% endif %}</p>
+    </div>
+</header>
 
-<div class="row justify-content-center">
-    <div class="col-md-10">
+<div class="row">
+    <div class="col-xl-10">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">
-                    <i class="bi bi-clipboard2-plus"></i>
-                    {% if work_order %}İş Emri Düzenle{% else %}Yeni İş Emri Ekle{% endif %}
-                    {% if work_order %}<small class="text-muted ms-2">{{ party.display_name }}</small>{% endif %}
-                </h5>
-            </div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('parties.edit_work_order', party_id=party.id, wo_id=work_order.id) if work_order else url_for('parties.new_work_order') }}">
                     {% if ret.get('return_to') %}

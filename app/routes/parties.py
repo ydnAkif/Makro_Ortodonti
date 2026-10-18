@@ -19,6 +19,7 @@ from app.services.reports_pdf_service import generate_work_orders_pdf
 from app.services.settings_service import get_clinic_identity
 from app.constants import MONTHS, VAT_RATE
 from app.services.work_order_items import line_items
+from app.services.formatting import format_tl
 
 logger = logging.getLogger(__name__)
 parties_bp = Blueprint("parties", __name__)
@@ -61,6 +62,13 @@ def list_parties():
         query = query.where(Party.is_active.is_(True))
     elif status == "inactive":
         query = query.where(Party.is_active.is_(False))
+
+    if request.args.get("borclu") == "1":
+        from app.services.makbuz_account_service import party_balance
+
+        candidates = db.session.execute(query).scalars().all()
+        debtor_ids = [party.id for party in candidates if party_balance(party) > 0]
+        query = query.where(Party.id.in_(debtor_ids or [-1]))
 
     if request.args.get("eksik") == "1":
 
@@ -333,6 +341,17 @@ def _resolve_work_order_query(request_args):
         day_groups[-1]["total"] = money(day_groups[-1]["total"] + row["gross"])
 
     period_net = money(sum((wo.total_price for wo in all_work_orders), Decimal("0.00")))
+    previous_period_total = None
+    if view == "month" and not search:
+        prev_start = date(prev_nav_year, prev_nav_month, 1)
+        previous_period_total = money(
+            db.session.execute(
+                db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0))
+                .join(Party, WorkOrder.party_id == Party.id)
+                .where(Party.is_active.is_(True), WorkOrder.work_date >= prev_start, WorkOrder.work_date < period_start)
+            ).scalar()
+            or 0
+        )
     period_vat = money(sum((_vat(wo) for wo in all_work_orders), Decimal("0.00")))
 
     return {
@@ -353,6 +372,7 @@ def _resolve_work_order_query(request_args):
         "doctor_count": len({wo.party_id for wo in all_work_orders}),
         "period_total": period_net,
         "period_vat": period_vat,
+        "previous_period_total": previous_period_total,
         "period_gross": money(period_net + period_vat),
         "day_groups": day_groups,
         "today": today,
@@ -747,6 +767,59 @@ def migration_template():
     )
 
 
+def _party_timeline(party: Party, limit: int = 8) -> list[dict]:
+    """Doktorun son hareketleri: iş emirleri, ödeme fişleri ve WhatsApp gönderimleri."""
+    from app.models.models import MakbuzSendLog, Receipt
+    from app.constants import MONTH_NAMES
+
+    events: list[dict] = []
+    for wo in db.session.execute(
+        db.select(WorkOrder).where(WorkOrder.party_id == party.id).order_by(WorkOrder.id.desc()).limit(limit)
+    ).scalars():
+        events.append(
+            {
+                "when": wo.work_date,
+                "kind": "work",
+                "icon": "clipboard2-plus",
+                "title": f"{wo.patient_name} · {', '.join(wo.apparatus_names) or 'iş emri'}",
+                "amount": wo.total_price,
+                "url": url_for("parties.edit_work_order", party_id=party.id, wo_id=wo.id),
+            }
+        )
+    for receipt in db.session.execute(
+        db.select(Receipt).where(Receipt.party_id == party.id).order_by(Receipt.id.desc()).limit(limit)
+    ).scalars():
+        events.append(
+            {
+                "when": receipt.payment_date,
+                "kind": "payment",
+                "icon": "wallet2",
+                "title": f"Ödeme alındı · {receipt.receipt_no}",
+                "amount": receipt.amount,
+                "url": url_for("payments.receipt_detail", receipt_id=receipt.id),
+            }
+        )
+    for log in db.session.execute(
+        db.select(MakbuzSendLog)
+        .where(MakbuzSendLog.party_id == party.id)
+        .order_by(MakbuzSendLog.id.desc())
+        .limit(limit)
+    ).scalars():
+        events.append(
+            {
+                "when": log.created_at.date() if log.created_at else date.today(),
+                "kind": "sent" if log.success else "failed",
+                "icon": "whatsapp" if log.success else "exclamation-triangle",
+                "title": f"{MONTH_NAMES[log.month]} {log.year} özeti "
+                + ("WhatsApp ile gönderildi" if log.success else "gönderilemedi"),
+                "amount": None,
+                "url": url_for("makbuzlar.detail_makbuz", party_id=party.id, year=log.year, month=log.month),
+            }
+        )
+    events.sort(key=lambda event: event["when"], reverse=True)
+    return events[:limit]
+
+
 @parties_bp.route("/<int:party_id>")
 @login_required
 @permissions_required("clinical.view")
@@ -934,8 +1007,10 @@ def detail_party(party_id):
         else None
     )
 
+    timeline = _party_timeline(party)
     return render_template(
         "parties/detail.html",
+        timeline=timeline,
         party=party,
         portal_user=portal_user,
         account_outstanding=account_outstanding,
@@ -1119,7 +1194,7 @@ def edit_party(party_id):
             outstanding = _get_party_outstanding(party)
             if outstanding > Decimal("0.00"):
                 flash(
-                    f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan pasife alınamaz.",
+                    f"Bu doktorun {format_tl(outstanding)} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan pasife alınamaz.",
                     "danger",
                 )
                 return redirect(url_for("parties.edit_party", party_id=party.id))
@@ -1160,7 +1235,7 @@ def delete_party(party_id):
     outstanding = _get_party_outstanding(party)
     if outstanding > Decimal("0.00"):
         flash(
-            f"Bu doktorun ₺{outstanding:,.2f} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan doktor silinemez veya pasifleştirilemez.",
+            f"Bu doktorun {format_tl(outstanding)} devreden / açık borcu bulunmaktadır. Borcu kapatılmadan doktor silinemez veya pasifleştirilemez.",
             "danger",
         )
         return redirect(url_for("parties.detail_party", party_id=party.id))

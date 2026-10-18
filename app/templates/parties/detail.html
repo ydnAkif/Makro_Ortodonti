@@ -2,6 +2,7 @@
 {% import "components/macros.html" as macros %}
 {% block title %}{{ party.display_name }} - {{ clinic_name }}{% endblock %}
 {% block content %}
+{% from "components/stats.html" import stat %}
 <nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span>{{ party.display_name }}</span></nav>
 <header class="workspace-header doctor-heading">
   <div class="doctor-identity"><span class="doctor-portrait" aria-hidden="true">{{ (party.display_name|replace('Dr. ', ''))[:2]|upper }}</span><div>
@@ -19,11 +20,11 @@
 {% if missing %}
 <a class="today-chip is-warn mb-3" href="{{ url_for('parties.edit_party', party_id=party.id) }}"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>Eksik bilgi: {{ missing|join(', ') }} · Tamamla</a>
 {% endif %}
-<div class="summary-line summary-line--four account-overview" id="account-overview" aria-label="Doktor hesabı">
-  <div><span>{{ period_label }} · toplam</span><strong>₺{{ "{:,.2f}".format(period_grand_total) }}</strong><small>Net ₺{{ "{:,.2f}".format(total_overall) }} · KDV ₺{{ "{:,.2f}".format(period_grand_total - total_overall) }}</small></div>
-  <div><span>Dönem tahsilatı</span><strong>₺{{ "{:,.2f}".format(period_collected) }}</strong><small>Seçili döneme kaydedilen ödemeler</small></div>
-  <div><span>Devreden borç</span><strong>₺{{ "{:,.2f}".format(devreden_total) }}</strong><small>Seçili dönemden önceki açık tutar</small></div>
-  <div class="balance-metric"><span>Toplam açık bakiye</span><strong>₺{{ "{:,.2f}".format(account_outstanding) }}</strong><small>Tüm dönemler · tahsilatlar düşülmüş</small></div>
+<div class="stat-strip account-overview" id="account-overview" aria-label="Doktor hesabı">
+  {{ stat(period_label ~ ' · toplam', period_grand_total|tl, note='Net ' ~ (total_overall|tl) ~ ' · KDV ' ~ ((period_grand_total - total_overall)|tl), icon='clipboard2-pulse', href=url_for('makbuzlar.detail_makbuz', party_id=party.id, year=year, month=month) if view == 'month' else none) }}
+  {{ stat('Dönem tahsilatı', period_collected|tl, note='Seçili döneme kaydedilen ödemeler', icon='wallet2', tone='positive', href=url_for('parties.party_ledger', party_id=party.id)) }}
+  {{ stat('Devreden borç', devreden_total|tl, note='Seçili dönemden önceki açık tutar', icon='arrow-return-right') }}
+  {{ stat('Toplam açık bakiye', account_outstanding|tl, note='Tüm dönemler · ödemeler düşülmüş', icon='hourglass-split', tone='balance' if account_outstanding > 0 else 'positive', href=collection_url, extra_class='balance-metric') }}
 </div>
 <section class="work-panel" aria-labelledby="doctor-orders-heading">
   <div class="work-panel__header"><div><h2 id="doctor-orders-heading">İş emirleri</h2><p>{{ period_label }}{% if search %} · “{{ search }}” için {{ work_orders|length }} sonuç{% endif %}</p></div>
@@ -37,6 +38,27 @@
   </div>
   {% include 'parties/_work_orders.html' %}
 </section>
+{% if not search %}
+<section class="work-panel" aria-labelledby="timeline-title">
+  <div class="work-panel__header"><div><h2 id="timeline-title">Son hareketler</h2><p>İş emirleri, ödemeler ve gönderimler</p></div><a class="text-link" href="{{ url_for('parties.party_ledger', party_id=party.id) }}">Cari ekstre <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+  {% if timeline %}
+  <ol class="timeline">
+    {% for event in timeline %}
+    <li class="timeline__item is-{{ event.kind }}">
+      <span class="timeline__dot" aria-hidden="true"><i class="bi bi-{{ event.icon }}"></i></span>
+      <a class="timeline__body" href="{{ event.url }}">
+        <span class="timeline__title">{{ event.title }}</span>
+        <time datetime="{{ event.when.isoformat() }}">{{ event.when.strftime('%d.%m.%Y') }}</time>
+      </a>
+      {% if event.amount is not none %}<span class="timeline__amount">{{ '+' if event.kind == 'payment' else '' }}{{ event.amount|tl }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty-state-card"><div class="empty-state-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></div><h5>Henüz hareket yok</h5><p>İlk iş emri eklendiğinde burada görünür.</p></div>
+  {% endif %}
+</section>
+{% endif %}
 <div class="doctor-secondary-grid">
   <details class="disclosure-panel"><summary><span><i class="bi bi-person-vcard" aria-hidden="true"></i><strong>İletişim ve hesap bilgileri</strong><small>Adres, fatura bilgileri ve devreden borç</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content">
     <dl class="account-facts">
@@ -44,8 +66,8 @@
       {% if party.address %}<div><dt>Adres</dt><dd>{{ party.address }}</dd></div>{% endif %}
       {% if party.billing_title %}<div><dt>Fatura ünvanı</dt><dd>{{ party.billing_title }}</dd></div>{% endif %}
       {% if party.tax_id %}<div><dt>Vergi no / TCKN</dt><dd>{{ party.tax_id }}{% if party.tax_office %} · {{ party.tax_office }}{% endif %}</dd></div>{% endif %}
-      <div><dt>Başlangıç / devreden borç</dt><dd>₺{{ "{:,.2f}".format(party.previous_balance) }}</dd></div>
-      <div><dt>Devreden borçtan tahsil edilen</dt><dd>₺{{ "{:,.2f}".format(party.previous_balance_collected) }}</dd></div>
+      <div><dt>Başlangıç / devreden borç</dt><dd>{{ (party.previous_balance)|tl }}</dd></div>
+      <div><dt>Devreden borçtan tahsil edilen</dt><dd>{{ (party.previous_balance_collected)|tl }}</dd></div>
       {% if party.notes %}<div><dt>Not</dt><dd>{{ party.notes }}</dd></div>{% endif %}
     </dl>
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('parties.edit_party', party_id=party.id) }}#previous_balance">Devreden borcu düzenle</a>
@@ -54,7 +76,7 @@
       {% else %}<form method="POST" class="d-inline" action="{{ url_for('parties.activate_party', party_id=party.id) }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Aktifleştir</button></form>{% endif %}
     {% endif %}
   </div></details>
-  <details class="disclosure-panel"><summary><span><i class="bi bi-calendar3" aria-hidden="true"></i><strong>{{ year }} yılı</strong><small>{{ year_work_order_count }} iş emri · ₺{{ "{:,.2f}".format(year_total_with_vat) }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Ay</th><th class="text-end">İş emri</th><th class="text-end">Toplam</th></tr></thead><tbody>{% for mt in monthly_totals %}<tr><td>{{ mt.month_name }}</td><td class="text-end">{{ mt.count }}</td><td class="text-end">₺{{ "{:,.2f}".format(mt.grand_total) }}</td></tr>{% endfor %}</tbody></table></div></details>
+  <details class="disclosure-panel"><summary><span><i class="bi bi-calendar3" aria-hidden="true"></i><strong>{{ year }} yılı</strong><small>{{ year_work_order_count }} iş emri · {{ (year_total_with_vat)|tl }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Ay</th><th class="text-end">İş emri</th><th class="text-end">Toplam</th></tr></thead><tbody>{% for mt in monthly_totals %}<tr><td>{{ mt.month_name }}</td><td class="text-end">{{ mt.count }}</td><td class="text-end">{{ (mt.grand_total)|tl }}</td></tr>{% endfor %}</tbody></table></div></details>
 </div>
 {% if current_user.role == 'admin' and portal_enabled %}
 <details class="disclosure-panel mt-3"><summary><span><i class="bi bi-person-lock" aria-hidden="true"></i><strong>Doktor portalı</strong><small>Giriş bilgileri</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content"><form method="POST" action="{{ url_for('parties.manage_portal_account', party_id=party.id) }}" class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="portal-user">Kullanıcı adı</label><input id="portal-user" name="portal_username" class="form-control" value="{{ portal_user.username if portal_user else '' }}" required></div><div class="col-sm-5"><label class="form-label" for="portal-pass">Şifre</label><input id="portal-pass" type="password" name="portal_password" class="form-control" minlength="8" required></div><div class="col-sm-2"><button class="btn btn-outline-secondary" type="submit">Kaydet</button></div></form><a class="text-link d-inline-block mt-3" href="{{ url_for('portal.index', party_id=party.id) }}">Portalı görüntüle</a></div></details>

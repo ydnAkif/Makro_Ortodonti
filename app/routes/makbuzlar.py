@@ -16,6 +16,7 @@ from app.constants import MONTHS, VAT_RATE
 from app.services.makbuz_send_queue import send_makbuz_via_whatsapp
 from app.services.makbuz_service import STATUS_LABELS, get_work_orders_for_period, resolve_makbuzlar_query
 from app.services.makbuz_service import generate_makbuz as generate_makbuz_service
+from app.services.formatting import format_tl
 
 
 def _parse_vat_form(prefix: str = "") -> tuple[bool, Decimal]:
@@ -174,7 +175,7 @@ def generate_makbuz(party_id):
         db.get_or_404(Party, party_id)
         makbuz = generate_makbuz_service(party_id, year, month, vat_applied=vat_applied, vat_rate=vat_rate)
         db.session.commit()
-        flash(f"Aylık hesap özeti güncellendi: ₺{makbuz.grand_total:,.2f}", "success")
+        flash(f"Aylık hesap özeti güncellendi: {format_tl(makbuz.grand_total)}", "success")
     except ValueError as exc:
         db.session.rollback()
         flash(str(exc), "danger")

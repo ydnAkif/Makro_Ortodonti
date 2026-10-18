@@ -335,7 +335,7 @@ def test_previous_balance_reflected_in_payments_and_reports(client, app):
     resp = client.get("/payments/?tab=summary")
     assert resp.status_code == 200
     assert "Dr. Devreden Borçlu".encode() in resp.data
-    assert "7,500.00".encode() in resp.data
+    assert "7.500,00".encode() in resp.data
 
     from app.services.reports_service import build_doctor_summaries, build_aging_buckets
 

@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "6.2.0"
+__version__ = "6.5.0"
 
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,37 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["line_items"] = line_items
 
+    def _tip_lines(lines) -> str:
+        """İpucu metni: her kalem bir satırda, tutarıyla."""
+        return "\n".join(f"{line.name} · {_tl(line.amount)}" for line in lines)
+
+    app.jinja_env.filters["tip_lines"] = _tip_lines
+
+    def _pct_change(current, previous):
+        """Önceki değere göre yüzde değişim; önceki değer yoksa None (rozet gösterilmez)."""
+        try:
+            current, previous = float(current or 0), float(previous or 0)
+        except (TypeError, ValueError):
+            return None
+        if previous <= 0:
+            return None
+        return round((current - previous) * 100 / previous)
+
+    app.jinja_env.globals["pct_change"] = _pct_change
+
+    def _wo_vat(wo):
+        """İş emrinin bilgi amaçlı KDV'si (KDV uygulanan doktorlar); özetteki KDV aylık hesaplanır."""
+        from decimal import Decimal
+
+        from .constants import VAT_RATE
+        from .models.models import money
+
+        if wo.party is not None and wo.party.applies_kdv and wo.total_price:
+            return money(wo.total_price * VAT_RATE / Decimal("100"))
+        return Decimal("0.00")
+
+    app.jinja_env.globals["wo_vat"] = _wo_vat
+
     from .services.validation_service import normalize_optional_text
 
     app.jinja_env.filters["clean_optional"] = normalize_optional_text
@@ -109,12 +140,14 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.filters["currency_symbol"] = _currency_symbol
 
-    def _tl(value) -> str:
-        from decimal import Decimal
+    from .services.formatting import format_number, format_tl
 
-        return "₺{:,.2f}".format(value if value is not None else Decimal("0"))
+    def _tl(value, decimals: int = 2) -> str:
+        return format_tl(value, decimals)
 
     app.jinja_env.filters["tl"] = _tl
+    app.jinja_env.filters["num2"] = format_number
+    app.jinja_env.filters["num"] = format_number
 
     from .services.validation_service import format_tr_phone, format_whatsapp_url
 

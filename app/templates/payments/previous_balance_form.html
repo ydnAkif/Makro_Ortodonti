@@ -21,7 +21,7 @@
             <div class="card-body">
                 <div class="alert alert-info mb-3">
                     <i class="bi bi-info-circle"></i>
-                    Açık devreden borç: <strong>₺{{ "{:,.2f}".format(outstanding) }}</strong>
+                    Açık devreden borç: <strong>{{ (outstanding)|tl }}</strong>
                     <br><small>Başlangıçta girilen devreden borcu azaltır. Aylık hesapların tahsilatları ayrı izlenir.</small>
                 </div>
                 <form method="POST" action="{{ url_for('payments.pay_previous_balance', party_id=party.id) }}">
