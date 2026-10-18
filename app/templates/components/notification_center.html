@@ -28,7 +28,7 @@
                     {% for item in notification_preview %}
                     <li class="notification-preview-row" data-notification-id="{{ item.id }}">
                         <a class="notification-dock-item{% if not item.is_read %} is-unread{% endif %}" href="{{ item.target_url }}">
-                            <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
+                            <span class="notification-dock-kind">{{ {'whatsapp': 'WhatsApp gönderimi', 'overdue': 'Gecikmiş borç', 'backup': 'Yedekleme', 'rate': 'Döviz kuru', 'makbuz': 'Hesap özeti'}.get(item.kind, 'Uyarı') }}</span>
                             <span class="notification-dock-text">{{ item.title }}</span>
                             <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</time>
                         </a>

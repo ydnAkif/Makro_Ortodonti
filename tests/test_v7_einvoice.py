@@ -80,10 +80,12 @@ def test_neutral_document_is_draft_and_excludes_carried_debt(app, client):
         assert db.session.get(EInvoiceSequence, ("MKR", date.today().year)).last_number == 1
     login(client, "admin", "admin-pass")
     html = client.get("/einvoices/").get_data(as_text=True)
-    assert "Hazırlığı güncelle" in html and "resmi fatura değildir" in html
-    assert client.post(f"/einvoices/{mid}/prepare").status_code == 302
+    assert "Taslağı güncelle" in html and "resmi fatura değildir" in html
+    response = client.post(f"/einvoices/{mid}/prepare")
+    assert response.status_code == 302 and response.headers["Location"].endswith(f"/einvoices/{mid}/taslak")
+    draft = client.get(f"/einvoices/{mid}/taslak").get_data(as_text=True)
+    assert f"MKR{date.today().year}000000001" in draft and "₺110,00" in draft and "resmi fatura değildir" in draft
     assert "silinemez" in client.post(f"/makbuzlar/{mid}/delete", follow_redirects=True).get_data(as_text=True)
-    client.post("/payments/pending/bulk", data={"action": "delete", "selected": [f"m:{mid}"]})
     with app.app_context():
         assert db.session.get(Makbuz, mid) is not None
     client.post("/logout")

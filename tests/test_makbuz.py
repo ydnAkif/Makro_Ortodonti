@@ -266,7 +266,6 @@ def test_send_and_mark_paid_flow(client, app):
 
     payments_html = client.get("/payments/").get_data(as_text=True)
     assert "Dr. Paid Flow" in payments_html
-    assert "Ödeme Bekleyen Dönemler" in payments_html
 
     response = client.post(
         f"/payments/{makbuz_id}/mark-paid",
@@ -959,7 +958,7 @@ def test_previous_balance_only_doctor_can_be_collected_and_reopened(client, app)
 
     pending_html = client.get("/payments/").get_data(as_text=True)
     assert "Dr. Sadece Devreden" in pending_html
-    assert "Devreden borç" in pending_html
+    assert "Açılış borcu" in pending_html
     assert f"/payments/collect?party_id={party_id}" in pending_html
 
     response = client.post(

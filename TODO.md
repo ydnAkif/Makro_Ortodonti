@@ -1,4 +1,4 @@
-# Yapılacaklar · V7.5
+# Yapılacaklar · V8.0
 
 Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 
@@ -108,3 +108,16 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [ ] Aparey/ekstra kayıtlarını veri kaybettirmeyen bir migration ile yapılandırılmış JSON alanına taşımanın gerekliliğini değerlendir.
 
 Yeni ayar, gösterge veya ekran yalnızca somut kullanım ihtiyacıyla eklenir. %90 CI kapsam eşiği korunur.
+
+## V8.0 · Sadeleştirme ve canlıya hazırlık (18 Ekim 2026) · ayrıntı: docs/V8.md
+
+- [x] Mobil arayüz ve mobil testler kaldırıldı; testler paralel (~1 dk) ve "test en sonda" kuralı.
+- [x] Ödeme önce en eski borca (açılış borcu → en eski ay); tahsilatlı ayda hasta adı/not düzeltme; tahsilatlı ayın KDV'si korunur.
+- [x] Sade tahsilat ekranı ve "Ödenecek işlemler"; onay pencerelerinin yanlış türü (sil → WhatsApp) düzeldi.
+- [x] Bildirim merkezi (bütün gecikmiş borçlar, ses yalnız yeni uyarıda), kullanım sayacı.
+- [x] e-Fatura taslak görünümü/silme/toplu hazırlama ve ayar; e-posta 465/Gmail/test düğmesi.
+- [x] Ayarlar: hatırlatma ve uyarılar, sistem, sıfırlama, güvenli geri yükleme, dosyadan geri yükleme, klasör seçici.
+- [ ] Bütün ekranları tıklayarak hata avı (docs/V8_1_PROMPTS.md #1).
+- [ ] CSS sadeleştirme dalının birleştirilmesi (#2).
+- [ ] Excel geçiş provası ve 1 Ocak kontrol listesi (#4).
+- [ ] Windows kabulü (#5); e-Fatura entegratörü (#6).

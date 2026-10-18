@@ -20,6 +20,23 @@ from app.services.validation_service import (
 from app.services.formatting import format_tl
 
 
+def _same_items(submitted: str | None, stored: str | None) -> bool:
+    """Form JSON'u yeniden yazsa da aynı kalem listesi (ad, fiyat, para birimi) aynı sayılır."""
+    if (submitted or "") == (stored or ""):
+        return True
+
+    def key(raw: str | None):
+        items = json.loads(raw or "[]")
+        return [
+            (str(i.get("name", "")).strip(), parse_decimal(i.get("price", "0")), i.get("currency", "TL")) for i in items
+        ]
+
+    try:
+        return key(submitted) == key(stored)
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 class PartyService:
     @staticmethod
     def is_period_locked(party_id: int, year: int, month: int) -> bool:
@@ -290,13 +307,34 @@ class PartyService:
         if work_date != wo.work_date:
             if cls.is_period_locked(party_id, work_date.year, work_date.month):
                 raise PermissionError("Hedef dönemde tahsilat hareketi bulunduğu için iş emri bu tarihe taşınamaz.")
-        if cls.is_period_locked(party_id, wo.work_date.year, wo.work_date.month):
-            raise PermissionError(
-                "Bu dönemde tahsilat hareketi bulunduğu için iş emri düzenlenemez. Önce tahsilat kaydını geri alın."
-            )
 
-        is_remake = form_data.get("is_remake") == "on" or form_data.get("is_remake") is True
+        # Formda artık "Tamir / Garanti" anahtarı yok; gelmiyorsa kayıttaki değer korunur.
+        is_remake = (
+            form_data.get("is_remake") == "on" or form_data.get("is_remake") is True
+            if "is_remake" in form_data
+            else bool(wo.is_remake)
+        )
         apparatus_price, extra_price, exchange_rate_applied = cls._parse_work_order_money(form_data)
+        if cls.is_period_locked(party_id, wo.work_date.year, wo.work_date.month):
+            # Tahsilatlı dönemde yalnız tutarı etkilemeyen alanlar (hasta adı, not) düzeltilebilir.
+            unchanged = (
+                work_date == wo.work_date
+                and _same_items(str(form_data.get("apparatus_type", "")).strip(), wo.apparatus_type)
+                and _same_items(normalize_optional_text(form_data.get("extra_addons", "")), wo.extra_addons)
+                and apparatus_price == wo.apparatus_price
+                and extra_price == wo.extra_price
+                and exchange_rate_applied == wo.exchange_rate_applied
+                and is_remake == bool(wo.is_remake)
+            )
+            if not unchanged:
+                raise PermissionError(
+                    "Bu dönemde tahsilat hareketi bulunduğu için iş emrinin tarihi, işlemleri ve tutarı değiştirilemez; "
+                    "hasta adı ve not düzeltilebilir. Tutar için önce tahsilat fişini geri alın."
+                )
+            wo.patient_name = normalize_display_name(form_data.get("patient_name", ""))
+            wo.notes = normalize_optional_text(form_data.get("notes", ""))
+            db.session.commit()
+            return wo
 
         old_year, old_month = wo.work_date.year, wo.work_date.month
         pricing_before = (

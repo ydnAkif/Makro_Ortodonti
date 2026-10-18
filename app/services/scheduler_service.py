@@ -45,8 +45,7 @@ AUTO_SEND_WINDOW_DAYS = 7
 BACKUP_MAX_AGE_HOURS = 26
 CATCH_UP_INTERVAL_MINUTES = 15
 PAYMENT_REMINDER_TOGGLE_KEY = "whatsapp_payment_reminders"
-REMINDER_THRESHOLD_DAYS = 15  # makbuz "sent" bu kadar gündür ödenmemişse hatırlatılır
-REMINDER_COOLDOWN_DAYS = 7  # aynı makbuz için en erken bu kadar gün sonra tekrar hatırlat
+# Hatırlatma günleri Ayarlar > Hatırlatma ve uyarılar bölümündedir (settings_service.NUMBER_SETTINGS).
 
 
 def _previous_month(today: date) -> tuple[int, int]:
@@ -163,6 +162,13 @@ def _generate_monthly_drafts(app) -> None:
             month,
         )
 
+        from app.services.einvoice_service import auto_mode, period_summaries, prepare_many
+
+        if auto_mode() == "monthly":
+            prepared, skipped = prepare_many(period_summaries(year, month))
+            db.session.commit()
+            logger.info("Ay sonu fatura taslakları: %s hazırlandı, %s atlandı", prepared, len(skipped))
+
 
 def _auto_send_monthly_makbuzlar(app) -> None:
     """Ayın 1'inde yalnızca önceki aya ait iş emirlerinin makbuzlarını gönderir."""
@@ -253,7 +259,7 @@ def _send_payment_reminders(app) -> None:
     """Vadesi geçmiş (gönderilmiş, ödenmemiş, eşik gün sayısını aşan) makbuzlar
     için WhatsApp üzerinden tek satırlık hatırlatma gönderir. Ayar kapalıysa
     veya WhatsApp bağlı değilse hiçbir şey yapmaz. Aynı makbuza
-    REMINDER_COOLDOWN_DAYS içinde ikinci bir hatırlatma göndermez —
+    "reminder_cooldown_days" ayarı içinde ikinci bir hatırlatma göndermez —
     MakbuzSendLog geçmişine bakarak kontrol eder, ayrı bir tabloya gerek yok.
     """
     with app.app_context():
@@ -274,8 +280,10 @@ def _send_payment_reminders(app) -> None:
         from app.models.models import Makbuz, MakbuzSendLog, Party
 
         today = date.today()
-        threshold_datetime = datetime.now() - timedelta(days=REMINDER_THRESHOLD_DAYS)
-        cooldown_cutoff = datetime.now() - timedelta(days=REMINDER_COOLDOWN_DAYS)
+        from app.services.settings_service import get_int_setting
+
+        threshold_datetime = datetime.now() - timedelta(days=get_int_setting("reminder_after_days"))
+        cooldown_cutoff = datetime.now() - timedelta(days=get_int_setting("reminder_cooldown_days"))
 
         candidates = (
             db.session.execute(

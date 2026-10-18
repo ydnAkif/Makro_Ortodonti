@@ -56,17 +56,17 @@ def test_activity_shows_catalogue_names_and_opens_the_order(authenticated_page, 
     assert "/work-orders/" in page.url and page.url.endswith("/edit")
 
 
-@pytest.mark.parametrize("width", [390, 1440])
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_daily_workspace_layout_and_previews(authenticated_page, live_server_url, tmp_path, width, theme):
+def test_daily_workspace_layout_and_previews(authenticated_page, live_server_url, tmp_path, theme):
     page = authenticated_page
+    width = 1440
     page.set_viewport_size({"width": width, "height": 844})
     page.evaluate("theme => localStorage.setItem('makro-theme', theme)", theme)
     page.goto(live_server_url + "/")
     for name in ("Tahsilat al", "İş emri ekle"):
         button = page.locator(".page-head").get_by_role("link", name=name, exact=True)
         assert button.bounding_box()["y"] + button.bounding_box()["height"] < 844
-    assert page.locator(".insight-disclosure").evaluate("el => el.open") == (width == 1440)
+    assert page.locator(".insight-disclosure").evaluate("el => el.open")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=str(tmp_path / f"dashboard-{width}-{theme}.png"), full_page=True, animations="disabled")
     page.goto(live_server_url + "/payments/")

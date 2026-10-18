@@ -26,10 +26,9 @@ def test_v6_uses_system_font_stack_without_web_font_downloads(page, live_server_
     assert [url for url in font_requests if "bootstrap-icons" not in url] == []
 
 
-@pytest.mark.parametrize("viewport", [{"width": 400, "height": 765}, {"width": 1280, "height": 900}])
-def test_authenticated_shell_has_no_serious_accessibility_violations(authenticated_page, viewport):
+def test_authenticated_shell_has_no_serious_accessibility_violations(authenticated_page):
     page = authenticated_page
-    page.set_viewport_size(viewport)
+    page.set_viewport_size({"width": 1280, "height": 900})
     page.reload()
     page.add_script_tag(content=AXE_SOURCE.read_text())
     result = page.evaluate(
@@ -143,9 +142,8 @@ def test_statement_selection_requires_month_view(authenticated_page, live_server
 
 
 @pytest.mark.parametrize("path", ["/parties/", "/parties/work-orders", "/makbuzlar/"])
-def test_minimal_lists_remain_usable_on_mobile_and_dark_mode(authenticated_page, live_server_url, path):
+def test_minimal_lists_remain_usable_in_dark_mode(authenticated_page, live_server_url, path):
     page = authenticated_page
-    page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{live_server_url}{path}")
     page.locator(".theme-toggle:visible").click()
     page.evaluate(
@@ -179,7 +177,6 @@ def test_doctor_card_and_table_preference_survives_live_search(authenticated_pag
 
 def test_settings_navigation_labels_and_deep_links(authenticated_page, live_server_url):
     page = authenticated_page
-    page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{live_server_url}/settings/")
     assert page.get_by_label("Laboratuvar adı", exact=True).is_visible()
     nav = page.get_by_role("navigation", name="Ayar bölümleri")

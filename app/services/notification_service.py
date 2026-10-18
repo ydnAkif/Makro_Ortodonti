@@ -8,6 +8,7 @@ from app.services.backup_service import latest_backup_time
 from app.services.cashflow_service import build_cashflow
 from app.services.exchange_service import get_rate_health
 from app.models.models import Makbuz, Party, WorkOrder
+from app.services.settings_service import get_int_setting
 from app.services.whatsapp_service import WhatsAppService
 
 
@@ -35,13 +36,14 @@ def refresh_notifications(today: date | None = None) -> None:
                 f"{log.doctor_name}: hesap özeti gönderilemedi",
                 f"/makbuzlar/kapanis?year={log.year}&month={log.month}",
             )
-    for debtor in build_cashflow(today).debtors:
-        if (debtor.oldest_days or 0) > 60:
-            signals[f"overdue:{debtor.party.id}"] = (
-                "overdue",
-                f"{debtor.party.display_name}: 60 günü aşan borç",
-                f"/payments/collect?party_id={debtor.party.id}",
-            )
+    # Tek özet uyarı: doktor başına ayrı satır, 200+ doktorda paneli boğuyordu.
+    overdue = build_cashflow(today).overdue_party_ids
+    if overdue:
+        signals["overdue:summary"] = (
+            "overdue",
+            f"{len(overdue)} doktorun {get_int_setting('overdue_alert_days')} günü aşan borcu var",
+            "/reports/cashflow#debtors",
+        )
     backup = latest_backup_time()
     if backup is None or datetime.now() - backup > timedelta(hours=26):
         signals["backup:stale"] = ("backup", "Yedek güncel değil; doğrulanmış yedek alın", "/settings/#backup")
@@ -72,7 +74,7 @@ def refresh_notifications(today: date | None = None) -> None:
     missing = len(set(with_orders) - set(with_makbuz))
     if missing > 0:
         signals["makbuz:missing"] = (
-            "overdue",
+            "makbuz",
             f"{missing} doktorun hesap özeti henüz hazırlanmadı",
             f"/makbuzlar/kapanis?year={today.year}&month={today.month}",
         )
@@ -87,6 +89,8 @@ def refresh_notifications(today: date | None = None) -> None:
                     db.select(NotificationRead).where(NotificationRead.notification_id == row.id)
                 ):
                     db.session.delete(read)
+                # Yeniden açılan uyarı listede yeni olay olarak üstte görünür.
+                row.created_at = datetime.now()
             row.is_active = True
             row.title = title
             row.target_url = target

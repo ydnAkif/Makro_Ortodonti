@@ -4,7 +4,6 @@
 {% block content %}
 {% from 'components/stats.html' import stat %}
 <header class="page-head"><div><span class="page-eyebrow">Doktorlar</span><h1 class="page-title">{{ 'Doktor bilgilerini düzenle' if party else 'Yeni doktor' }}</h1><p class="page-lede">İletişim ve fatura bilgilerini bir arada yönetin.</p></div></header>
-<div class="stat-strip form-context">{{ stat('Hesap / kayıt', 'Kayıtlı doktor' if party else 'Yeni kayıt', icon='person-vcard', tone='accent') }}</div>
 <div class="row justify-content-center">
     <div class="col-md-8">
         <div class="work-panel form-panel">

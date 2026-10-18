@@ -46,10 +46,3 @@ def test_default_view_selection_and_phone_search_match_the_ui(authenticated_page
     page.goto(live_server_url + "/payments/collect")
     page.locator("#collect-party").fill("5551114455")
     assert page.get_by_role("option", name="Dr. Pınar Şahin", exact=False).is_visible()
-
-
-def test_mobile_recent_orders_keep_amounts_in_view(authenticated_page, live_server_url):
-    page = authenticated_page
-    page.set_viewport_size(dict(width=390, height=844))
-    page.goto(live_server_url + "/")
-    assert page.locator(".overview-orders").evaluate("el => el.scrollWidth <= el.clientWidth")

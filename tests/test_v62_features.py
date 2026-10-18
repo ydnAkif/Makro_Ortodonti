@@ -63,18 +63,20 @@ def test_open_accounts_and_allocation_follow_payment_order(app):
         party = db.session.get(Party, pid)
 
         accounts = party_open_accounts(party)
-        assert [a["label"] for a in accounts] == ["Eylül 2026", "Temmuz 2026", "Devreden (açılış) borcu"]
+        # Önce en eski borç: açılış borcu, sonra en eski ay, en son içinde bulunulan ay.
+        assert [a["label"] for a in accounts] == ["Devreden (açılış) borcu", "Temmuz 2026", "Eylül 2026"]
         plan = allocate(accounts, Decimal("1200"))
         assert [(p["label"], p["amount"], p["closes"]) for p in plan] == [
-            ("Eylül 2026", Decimal("500.00"), True),
-            ("Temmuz 2026", Decimal("700.00"), False),
+            ("Devreden (açılış) borcu", Decimal("300.00"), True),
+            ("Temmuz 2026", Decimal("900.00"), False),
         ]
 
         receipt = record_party_payment(party, payment_date=date(2026, 10, 1), amount=Decimal("1650"), method="cash")
         db.session.commit()
         assert receipt.amount == Decimal("1650.00")
         assert party_balance(party) == Decimal("150.00")
-        assert party_open_accounts(party) == [{"label": "Devreden (açılış) borcu", "outstanding": Decimal("150.00")}]
+        assert party_open_accounts(party) == [{"label": "Eylül 2026", "outstanding": Decimal("150.00")}]
+        assert party.previous_balance_outstanding == Decimal("0.00")
 
 
 def test_party_payment_without_statements_goes_to_opening_debt(app):

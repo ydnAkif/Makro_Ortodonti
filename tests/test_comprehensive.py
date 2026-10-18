@@ -535,12 +535,12 @@ def test_login_success(client):
     assert "Giriş başarılı!" in response.get_data(as_text=True)
 
 
-def test_ui_shell_uses_unique_mobile_navigation_target(client):
+def test_ui_shell_has_single_desktop_sidebar(client):
     login(client, "admin", "admin-pass")
     html = client.get("/").get_data(as_text=True)
 
-    assert html.count('id="mobileSidebar"') == 1
-    assert 'aria-controls="mobileSidebar"' in html
+    assert html.count('id="appSidebar"') == 1
+    assert "mobile-bottom-nav" not in html
     assert 'href="#main-content"' in html
 
 

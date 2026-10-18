@@ -1,4 +1,4 @@
-# Makro Ortodonti — Codebase Guide (v7.5.0)
+# Makro Ortodonti — Codebase Guide (v8.0.0)
 
 ## What this application is
 
@@ -13,6 +13,18 @@ It is not a generic clinic or hospital system. There are no appointment slots, n
 > **Deployment & go-live.** Production runs on a **Windows PC in the lab** (development happens on macOS). The lab starts using the system on **1 January 2027**: opening debts and existing work orders are imported from the owner's Excel, daily work orders are entered, statements go out via WhatsApp on the 1st of each month, then doctors' e-mail / TCKN / VKN / tax office are completed and official invoices are issued through an e-Fatura integrator. Anything platform-specific (paths, locks, schedulers, servers, fonts) must work on Windows.
 
 > **Documents are NOT official invoices.** Statements are informational ("Aylık Hesap Özeti"); official e-fatura is planned through an external provider API selected by the owner, and is not connected yet. The owner's API request means consuming that provider API, not offering this application as an API service or issuing access tokens. UI, PDF and WhatsApp text must say so and must not call them "makbuz"/"fatura" in user-facing copy (the class/table is still named `Makbuz` for history). In everything a **doctor reads** (cari ekstre page/PDF, payment receipt PDF, WhatsApp captions) money in is "Ödeme" / "Ödenen", never "Alacak" or "Tahsilat" — those read as the lab's debt. Internal staff actions keep "Tahsilat".
+
+> **Desktop only.** This is a desktop application (lab Windows PC, a wide browser window). There is no mobile layout: no phone top bar/bottom nav, no 390 px card views, no mobile e2e tests (`body` has `min-width: 1024px`). Do not add mobile CSS or mobile tests. The only phone-facing page is the doctor portal (`.portal-*`). An APK may come much later and will be planned separately.
+
+## Testing policy (read before running or writing tests)
+
+The full suite takes minutes; running it after every small step wastes the owner's time.
+
+- **While working, run no tests by default.** Make the change, check it in the browser (demo DB) when it is visible there.
+- **At the end of a task, run only the tests for the files you touched:** `pytest -n auto tests/test_x.py -k keyword`. Do not run e2e unless the change is about browser behaviour.
+- **Full suite only before a release/commit the owner asks for:** `pytest -n auto -m "not e2e"` (parallel, about 1 min), e2e only if UI changed.
+- **Do not write a new test for every change.** Add a test only for money/balance/KDV/receipt rules, data-loss risks or a bug that actually happened. No tests for copy, CSS, markup structure or coverage padding. Prefer extending an existing test file over creating `test_vXX_*.py`.
+- A scratch randomized check of the money rules (work orders, edits, payments, voids, KDV toggles; invariants: `party_balance == balances_for == ledger closing`, receipt = sum of parts, billed − paid = balance) is a better use of time than many small tests.
 
 ---
 
@@ -74,7 +86,20 @@ Routes: `parties.py` (doctor CRUD, workspace tabs, notes, selected export), `wor
 - Same-request receipt allocations and order-triggered summary changes collapse into their primary business action. Independent requests remain separate.
 - Notification read POSTs retain CSRF and per-user state; JSON responses update both visible/hidden docks. Successful refresh stores `notifications_last_checked_at`; no timestamp means no completed check.
 - Payments default to doctor rows; expanded periods show their own outstanding only, plus opening debt once. Period bulk operations remain under a disclosure. Year filters describe displayed balances; the doctor collection form retains its full-account allocation rules.
-- No new database migration in 7.5. Existing installs still require the 7.3 migration `20261018_05`.
+- 7.5 added no migration. v8 adds `20261019_01` (`feature_usage`, the usage counter); run `flask --app run:app db upgrade`.
+
+## V8 contracts (read `docs/V8.md`; next steps in `docs/V8_1_PROMPTS.md`)
+
+- **Usage counter** (`app/services/usage_service.py`, `/settings/kullanim`, admin only): every successful authenticated GET/POST counts per endpoint/method/day in memory and is flushed to `feature_usage` at most once a minute on its own connection (never inside the request transaction; not audited). `app.js` posts allowlisted UI events (`ui:palette`, `ui:shortcut`, `ui:theme`, `ui:columns`, `ui:notifications`, `ui:shortcuts-help`) to `/settings/kullanim/olay`. The report lists every registered route, so never-used screens show up with 0. Use it before removing features; no personal data is stored.
+- **Notifications:** overdue debt is one summary alert (`overdue:summary`, all active doctors, not just the top 10 debtors); missing statements use kind `makbuz`; a re-activated alert gets a new `created_at`. The bell sound plays only when the unread count rises above the last count heard (localStorage per user), never on every page load.
+- **E-mail (SMTP):** `email_service._settings()` reads the Settings screen and falls back to `.env` `SMTP_*`; port 465 uses `SMTP_SSL`, 587/25 use STARTTLS; spaces are stripped from Gmail app passwords; SMTP errors are shown in Turkish (Gmail needs a 16-character app password, not the account password); an undecryptable stored password gives a clear message instead of a crash. Settings → E-posta has "Test e-postası gönder" (`settings.send_test_email`). Only monthly statements are e-mailed.
+- **Invoice drafts:** Faturalanacaklar has a draft preview page (`einvoices.draft`, rendered from the stored JSON) and "Tümü için taslak hazırla" (`einvoices.prepare_all` → `prepare_many`, one savepoint per period, skips doctors with missing info and lists them). Setting `einvoice_auto_mode` = `manual` (default) / `monthly` (scheduler prepares the previous month after generating statements on the 1st) / `payment` (`record_payment` prepares drafts for the periods a receipt touched; never blocks the payment). Drafts only; no integrator.
+- **Payment allocation (v8):** doctor-level collections (`record_party_payment` → `record_payment(..., oldest_first=True)`) pay opening debt first, then the oldest open month up to the newest; `party_open_accounts` previews the same order. The period-specific legacy flow (`mark_paid`) keeps "this period → older months → opening debt".
+- **Tahsilat screen:** `payments/_overview.html` = one search (filters the list), three KPIs, debtor list (`details.debtor`) and receipts tab. The period bulk table and `/payments/pending/bulk` were removed. The doctor collect form lists "Ödenecek işlemler" (`_open_work`).
+- **Confirm dialogs:** `prepareConfirmModal` derives the kind from the action/button (danger button or delete/void URL → delete; email → send; WhatsApp/send → whatsapp), never from words in the message. Use `data-confirm-kind`/`-title`/`-btn` to override.
+- **Settings:** `settings_service.NUMBER_SETTINGS` (`overdue_alert_days`, `reminder_after_days`, `reminder_cooldown_days`, Jinja `setting_days()`), `notification_sound`, alerts/system/reset sections. Restore always takes a safety backup first and runs `flask_migrate.upgrade()` afterwards (`restore_with_safety`); `/settings/backup/upload-restore` accepts a `.db`; `/settings/klasorler` lists folders only for the mirror-folder picker. `reset_service` wipes operational data after a verified backup (confirm phrase SIFIRLA).
+- Removed from forms: work-order KPI boxes and the "Tamir / Garanti" switch (`update_work_order` keeps the stored `is_remake` when the field is absent); doctor list pages show 24 cards.
+- **Collected periods:** work orders in a period with collections can still have patient name and notes corrected; date, items and prices stay locked. `generate_makbuz` keeps a collected period's saved KDV choice and rate even if the doctor's `applies_kdv` changed later.
 
 ## V7.3 integrity contracts
 
@@ -169,7 +194,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 
 **Type & layout**
 - System font stack (`-apple-system` / SF Pro on macOS); no web fonts are downloaded. All money uses tabular numerals.
-- Fixed left sidebar `--sidebar-width: 252px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
+- Fixed left sidebar `--sidebar-width: 252px` holding brand, ⌘K search, navigation, user menu and theme toggle; no top bar, no mobile navigation.
 - Radii `--radius-xs/sm/md/lg` = 5/8/11/16 px; shadows `--shadow-xs/sm/md`.
 
 **Component patterns**
@@ -194,7 +219,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - Read `docs/V7.md`, `docs/V7_QA.md` and `docs/WINDOWS.md` for shipped behaviour and untested go-live checks.
 - Domain blueprints: `parties.py` owns doctor CRUD/workspace/notes; `work_orders.py`, `party_imports.py`, `ledger.py` own extracted routes. Endpoint namespaces changed; all public URL paths stay the same. Templates/API use the new namespaces.
 - Doctor tabs are `?sekme=ozet|isler|ekstre|odemeler|bilgiler`; old year/month/search links default to the work tab. A sticky account card shows global balance and latest receipt. Do not put a second unscoped collection link beside it.
-- `components/data_table.html` is the shared doctor/order/statement table: allowlisted server sorting with `?sirala=`, browser column preferences, row selection and a bulk bar. At 390 px rows become labelled cards. Order table is default; `?gorunum=defter` retains the daily book.
+- `components/data_table.html` is the shared doctor/order/statement table: allowlisted server sorting with `?sirala=`, browser column preferences, row selection and a bulk bar. Order table is default; `?gorunum=defter` retains the daily book.
 - Dashboard columns must not stack two right-side panels and leave an empty left column. Charts follow the orders/receivables row; recent receipts are a separate compact grid. An e2e geometry check protects this.
 - `Notification` + `NotificationRead` persist operational alerts and per-user reads. `refresh_notifications()` runs with scheduler catch-up or explicit POST refresh; no notification state goes into Settings.
 - `Party.quick_note` (280 chars) and `reminder_date` are cleared on anonymisation. Doctor-info Excel uses header aliases, preview + explicit confirmation and a digest to reject stale previews. No actual doctor data belongs in fixtures or screenshots.
@@ -240,7 +265,7 @@ Admin-only: deleting parties and monthly statements (`billing.delete_makbuz`), v
 - Official invoices only for doctors with `Party.applies_kdv`; others keep receiving the informational statement.
 - Integrator not chosen yet; it **must work from a dynamic IP** (API key/token auth, no static-IP whitelist). Turkcell e-Şirket was recommended (public REST + OpenAPI, self-service test key); Paraşüt is the alternative if the accountant already uses it.
 - Architecture: a provider-neutral core (UBL-TR document, numbering, ETTN/status storage, e-Fatura vs e-Arşiv decision via mükellef query, which doctors/months to invoice) plus one thin adapter per integrator. **Never ship an adapter that has not issued a real invoice in that integrator's test environment** (v5 removed an unverified Luca adapter for this reason). Migration `20261018_04` renames the `makbuzlar.luca_*` fields to `einvoice_*`, preserving values. `einvoice_service.py` contains a UBL-TR preparation model, atomic annual numbering and the `EInvoiceProvider` protocol; no real adapter or signed/schema-validated XML exists.
-- Open with the owner's accountant: monthly batch invoicing vs the 7-day invoicing rule, and the correct KDV rate (app uses 10 %).
+- Owner confirmed (2026-10-18): KDV is 10 % and monthly batch invoicing is acceptable.
 
 **Non-goals:**
 - Multi-clinic / multi-tenant
@@ -271,8 +296,8 @@ flask --app run:app purge-expired-audit-logs
 ruff check app/ tests/ migrations/ run.py
 ruff format --check app/ tests/ migrations/ run.py
 mypy app
-pytest -m "not e2e" --cov=app --cov-fail-under=90
-pytest -m e2e --browser chromium
+pytest -n auto -m "not e2e" --cov=app --cov-fail-under=90   # parallel, only before release
+pytest -m e2e --browser chromium                              # only when UI behaviour changed
 
 # Production (Linux/macOS; Windows uses serve.py and scripts/windows/)
 gunicorn --workers 1 --bind 0.0.0.0:8000 "run:app"

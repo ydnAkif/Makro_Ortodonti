@@ -5,6 +5,8 @@ from datetime import date
 from app.extensions import db
 from app.models.models import Settings, ExchangeRate, User
 from app.authz import permissions_required
+from app.services.einvoice_service import AUTO_MODES, auto_mode
+from app.services.settings_service import NUMBER_SETTINGS
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -35,7 +37,42 @@ def index():
         today=date.today(),
         backups=backups,
         users=users,
+        einvoice_modes=AUTO_MODES,
+        einvoice_mode=auto_mode(),
+        system=_system_info(),
     )
+
+
+def _system_info() -> dict:
+    """Ayarlar > Sistem: sürüm, veritabanı yeri/boyutu ve kayıt sayıları (salt okunur)."""
+    from pathlib import Path
+
+    from sqlalchemy import inspect, text
+
+    from app.models.models import Party, Receipt, WorkOrder
+    from app.services.backup_service import _backup_dir, _db_path
+
+    path = _db_path()
+    size = path.stat().st_size if path and path.exists() else 0
+    with db.engine.connect() as connection:
+        schema = (
+            connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
+            if inspect(connection).has_table("alembic_version")
+            else None
+        )
+    heads = sorted(
+        p.stem.split("_")[0] + "_" + p.stem.split("_")[1]
+        for p in (Path(__file__).resolve().parents[2] / "migrations" / "versions").glob("2026*.py")
+    )
+    count = lambda model: db.session.scalar(db.select(db.func.count()).select_from(model)) or 0  # noqa: E731
+    return {
+        "schema": schema,
+        "schema_behind": bool(schema and heads and schema < heads[-1]),
+        "db_path": str(path) if path else "—",
+        "db_size": f"{size / 1024 / 1024:.1f} MB" if size >= 1024 * 1024 else f"{size // 1024} KB",
+        "backup_dir": str(_backup_dir()),
+        "counts": {"parties": count(Party), "work_orders": count(WorkOrder), "receipts": count(Receipt)},
+    }
 
 
 @settings_bp.route("/update", methods=["POST"])
@@ -58,6 +95,13 @@ def update_settings():
         "whatsapp_auto_send_makbuz",
         "portal_enabled",
         "backup_mirror_dir",
+        "einvoice_auto_mode",
+        "whatsapp_payment_reminders",
+        "reminder_after_days",
+        "reminder_cooldown_days",
+        "overdue_alert_days",
+        "monthly_collection_target",
+        "notification_sound",
     }
 
     submitted_keys = [key for key in request.form.keys() if key in allowed_keys]
@@ -76,6 +120,24 @@ def update_settings():
                 flash("İkinci yedek klasörü bulunamadı. Mevcut bir klasörün tam yolunu girin.", "danger")
                 return redirect(url_for("settings.index"))
             value = str(mirror)
+
+        if key == "einvoice_auto_mode" and value not in AUTO_MODES:
+            continue
+        if key in ("whatsapp_payment_reminders", "notification_sound") and value not in ("true", "false"):
+            continue
+        if key in NUMBER_SETTINGS:
+            _default, low, high = NUMBER_SETTINGS[key]
+            if not value.isdigit() or not low <= int(value) <= high:
+                flash(f"Gün değeri {low}–{high} arasında olmalı; bu alan değiştirilmedi.", "warning")
+                continue
+        if key == "monthly_collection_target" and value:
+            from app.services.validation_service import parse_decimal
+
+            target = parse_decimal(value)
+            if target is None or target < 0:
+                flash("Geçerli bir aylık hedef girin; hedef değiştirilmedi.", "warning")
+                continue
+            value = str(target) if target else ""
 
         if key == "smtp_password":
             if not value:
@@ -103,6 +165,17 @@ def update_settings():
 
     flash("Ayarlar güncellendi.", "success")
     return redirect(url_for("settings.index"))
+
+
+@settings_bp.post("/email/test")
+@login_required
+@permissions_required("settings.manage")
+def send_test_email():
+    from app.services.email_service import send_test_email as deliver
+
+    success, message = deliver(request.form.get("test_email_to", ""))
+    flash(message, "success" if success else "danger")
+    return redirect(url_for("settings.index") + "#email-settings")
 
 
 @settings_bp.route("/exchange-rate/add", methods=["POST"])
@@ -195,18 +268,64 @@ def fetch_exchange_rate():
 @login_required
 @permissions_required("settings.manage")
 def restore_backup_route(filename):
-    from app.services.backup_service import get_backup_path, restore_backup
+    from app.services.backup_service import get_backup_path
 
     path = get_backup_path(filename)
     if not path:
         flash("Yedek dosyası bulunamadı.", "danger")
         return redirect(url_for("settings.index") + "#backup")
+    return _restore(path)
+
+
+def _restore(path):
+    from app.services.backup_service import restore_with_safety
+
     try:
-        restore_backup(path)
-        flash(f"Yedek başarıyla geri yüklendi: {filename}", "success")
+        safety, upgraded = restore_with_safety(path)
     except Exception as exc:
-        flash(f"Yedek geri yüklenemedi: {exc}", "danger")
+        flash(f"Yedek geri yüklenemedi; mevcut veritabanı değiştirilmedi: {exc}", "danger")
+        return redirect(url_for("settings.index") + "#backup")
+    message = (
+        f"Yedek geri yüklendi. Geri yüklemeden önceki hâl {safety.name} adıyla yedeklendi; "
+        "yanlış dosyaysa listeden onu geri yükleyin."
+    )
+    if upgraded:
+        message += " Yedek eski sürümdendi; veritabanı yapısı güncellendi."
+    flash(message, "success")
     return redirect(url_for("settings.index") + "#backup")
+
+
+@settings_bp.post("/backup/upload-restore")
+@login_required
+@permissions_required("settings.manage")
+def upload_restore():
+    """Bilgisayardan seçilen .db yedeğini (ikinci klasör, eski bilgisayar…) geri yükler."""
+    from app.services.backup_service import save_uploaded_backup
+
+    upload = request.files.get("backup_file")
+    if not upload or not upload.filename:
+        flash("Geri yüklemek için bir yedek dosyası seçin.", "warning")
+        return redirect(url_for("settings.index") + "#backup")
+    if not upload.filename.lower().endswith(".db"):
+        flash("Yalnız .db uzantılı yedek dosyaları geri yüklenebilir.", "danger")
+        return redirect(url_for("settings.index") + "#backup")
+    try:
+        saved = save_uploaded_backup(upload)
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("settings.index") + "#backup")
+    return _restore(saved)
+
+
+@settings_bp.get("/klasorler")
+@login_required
+@permissions_required("settings.manage")
+def browse_folders():
+    from flask import jsonify
+
+    from app.services.backup_service import browse_directories
+
+    return jsonify(browse_directories(request.args.get("yol")))
 
 
 @settings_bp.route("/change-password", methods=["POST"])
@@ -295,3 +414,72 @@ def toggle_user_active(user_id: int):
     durum = "aktifleştirildi" if user.is_active else "pasife alındı"
     flash(f"'{user.username}' hesabı {durum}.", "success")
     return redirect(url_for("settings.index") + "#users")
+
+
+@settings_bp.route("/kullanim")
+@login_required
+@permissions_required("settings.manage")
+def usage():
+    """Hangi ekranların ve eylemlerin ne kadar kullanıldığı; az kullanılanlar üstte."""
+    from app.services.usage_service import table_ready, usage_report
+
+    if not table_ready():
+        return render_template(
+            "settings/usage.html", needs_upgrade=True, rows=[], period="90", area="", areas=[], unused=0
+        )
+    period = request.args.get("donem", "90")
+    days = {"30": 30, "90": 90, "tumu": None}.get(period, 90)
+    rows = usage_report(days)
+    area = request.args.get("alan", "")
+    if area:
+        rows = [row for row in rows if row["area"] == area]
+    return render_template(
+        "settings/usage.html",
+        rows=rows,
+        period=period,
+        area=area,
+        areas=sorted({row["area"] for row in usage_report(days)}),
+        unused=sum(1 for row in rows if not row["count"]),
+    )
+
+
+@settings_bp.post("/kullanim/olay")
+@login_required
+def usage_event():
+    """app.js'ten gelen arayüz olayı (⌘K, kısayol, tema...); yalnız izinli adlar sayılır."""
+    from app.services.usage_service import UI_EVENTS, record
+
+    name = (request.get_json(silent=True) or {}).get("event", "")
+    if name not in UI_EVENTS:
+        return "", 400
+    record(name, "UI")
+    return "", 204
+
+
+@settings_bp.post("/sifirla")
+@login_required
+@permissions_required("settings.manage")
+def reset_database():
+    """Deneme verilerini temizler; önce doğrulanmış yedek alır, yedek alınamazsa hiçbir şey silmez."""
+    from app.services.reset_service import CONFIRM_PHRASE, phrase_ok, reset_operational_data
+
+    if not phrase_ok(request.form.get("confirm_phrase", "")):
+        flash(f'Onaylamak için "{CONFIRM_PHRASE}" yazın. Hiçbir veri silinmedi.', "warning")
+        return redirect(url_for("settings.index") + "#reset")
+    try:
+        backup, counts = reset_operational_data(
+            delete_doctors=request.form.get("delete_doctors") == "on",
+            reset_opening=request.form.get("reset_opening") == "on",
+            actor=current_user,
+        )
+    except Exception as exc:
+        db.session.rollback()
+        flash(f"Yedek alınamadığı için sıfırlama yapılmadı: {exc}", "danger")
+        return redirect(url_for("settings.index") + "#reset")
+    summary = ", ".join(f"{label}: {count}" for label, count in counts.items() if count)
+    flash(
+        f"Veritabanı sıfırlandı. Önce yedek alındı ({backup.name}); geri dönmek için Yedekleme bölümünü kullanın. "
+        f"Silinenler — {summary or 'kayıt yoktu'}.",
+        "success",
+    )
+    return redirect(url_for("settings.index") + "#backup")

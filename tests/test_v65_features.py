@@ -6,9 +6,9 @@ from datetime import date
 from decimal import Decimal
 
 from app.extensions import db
-from app.models.models import Makbuz, MakbuzSendLog, Party, PartyType, Receipt
+from app.models.models import Makbuz, MakbuzSendLog, Party, PartyType
 from app.services.formatting import format_number, format_tl
-from app.services.makbuz_account_service import party_balance, record_payment
+from app.services.makbuz_account_service import record_payment
 from app.services.party_service import PartyService
 from conftest import login
 
@@ -60,77 +60,6 @@ def test_jinja_helpers(app):
         _work(pid, date(2026, 9, 1), "1000")
         wo = db.session.get(Party, pid).work_orders[0]
         assert env.globals["wo_vat"](wo) == Decimal("100.00")
-
-
-def test_bulk_collect_and_delete_pending(app, client):
-    with app.app_context():
-        a = _doctor(name="Dr. Toplu Bir")
-        b = _doctor(name="Dr. Toplu İki", phone="+90 555 000 30 31", previous_balance=Decimal("250.00"))
-        c = _doctor(name="Dr. Toplu Üç", phone="+90 555 000 30 32")
-        _work(a, date(2026, 9, 5), "400")
-        _work(c, date(2026, 9, 5), "300")
-        _work(c, date(2026, 8, 5), "200")
-        record_payment(_makbuz(c, 2026, 8), payment_date=date(2026, 8, 20), amount=Decimal("50"), method="cash")
-        db.session.commit()
-        ma, mc_sep, mc_aug = _makbuz(a, 2026, 9).id, _makbuz(c, 2026, 9).id, _makbuz(c, 2026, 8).id
-        db.session.add(
-            MakbuzSendLog(batch_id="z", makbuz_id=mc_sep, party_id=c, doctor_name="Dr. Toplu Üç", year=2026, month=9)
-        )
-        db.session.commit()
-
-    login(client, "staff", "staff-pass")
-    html = client.get("/payments/").get_data(as_text=True)
-    assert 'id="bulk-pending-form"' in html and f'value="m:{ma}"' in html and f'value="o:{b}"' in html
-    assert "Özetleri sil" not in html  # yalnız yönetici
-
-    assert "en az bir satır" in client.post("/payments/pending/bulk", data={}, follow_redirects=True).get_data(
-        as_text=True
-    )
-    assert "Geçersiz işlem" in client.post(
-        "/payments/pending/bulk", data={"selected": [f"m:{ma}"], "action": "x"}, follow_redirects=True
-    ).get_data(as_text=True)
-    assert "yöntemi" in client.post(
-        "/payments/pending/bulk",
-        data={"selected": [f"m:{ma}"], "action": "collect", "payment_method": "gold"},
-        follow_redirects=True,
-    ).get_data(as_text=True)
-    assert "yetkiniz yok" in client.post(
-        "/payments/pending/bulk", data={"selected": [f"m:{ma}"], "action": "delete"}, follow_redirects=True
-    ).get_data(as_text=True)
-
-    done = client.post(
-        "/payments/pending/bulk",
-        data={
-            "selected": [f"m:{ma}", f"o:{b}", "m:abc"],
-            "action": "collect",
-            "payment_method": "transfer",
-            "paid_at": "2026-10-01",
-        },
-        follow_redirects=True,
-    ).get_data(as_text=True)
-    assert "2 fişle toplam ₺650,00 tahsil edildi" in done
-    with app.app_context():
-        assert party_balance(db.session.get(Party, a)) == Decimal("0.00")
-        assert party_balance(db.session.get(Party, b)) == Decimal("0.00")
-        assert db.session.execute(db.select(db.func.count(Receipt.id))).scalar() == 3
-
-    again = client.post(
-        "/payments/pending/bulk", data={"selected": [f"m:{ma}"], "action": "collect"}, follow_redirects=True
-    ).get_data(as_text=True)
-    assert "tutar kalmamış" in again
-
-    client.post("/logout")
-    login(client, "admin", "admin-pass")
-    deleted = client.post(
-        "/payments/pending/bulk",
-        data={"selected": [f"m:{mc_sep}", f"m:{mc_aug}", f"o:{b}"], "action": "delete"},
-        follow_redirects=True,
-    ).get_data(as_text=True)
-    assert "1 aylık hesap özeti silindi" in deleted
-    assert "Devreden borç satırları silinmez" in deleted and "Ödemesi olduğu için atlananlar" in deleted
-    with app.app_context():
-        assert db.session.get(Makbuz, mc_sep) is None and db.session.get(Makbuz, mc_aug) is not None
-        assert db.session.execute(db.select(MakbuzSendLog)).scalar_one().makbuz_id is None
 
 
 def test_doctor_filters_pagination_and_cards(app, client):

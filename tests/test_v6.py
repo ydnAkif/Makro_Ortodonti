@@ -257,7 +257,7 @@ def test_kdv_toggle_keeps_paid_periods_and_never_loses_collected_money(app):
         assert sept.vat_applied is False and sept.grand_total == Decimal("1000.00")
 
 
-def test_regenerating_a_paid_period_below_collected_amount_is_refused(app, client):
+def test_regenerating_a_paid_period_keeps_its_saved_vat_and_collection(app, client):
     with app.app_context():
         pid = _doctor(applies_kdv=True)
         _work(pid, date(2026, 8, 5), "1000")
@@ -265,10 +265,11 @@ def test_regenerating_a_paid_period_below_collected_amount_is_refused(app, clien
         db.session.commit()
 
     login(client, "admin", "admin-pass")
-    response = client.post(f"/makbuzlar/{pid}/generate", data={"year": 2026, "month": 8}, follow_redirects=True)
-    assert "düşürülemez" in response.get_data(as_text=True)
+    client.post(f"/makbuzlar/{pid}/generate", data={"year": 2026, "month": 8}, follow_redirects=True)
     with app.app_context():
-        assert _makbuz(pid, 2026, 8).grand_total == Decimal("1100.00")
+        aug = _makbuz(pid, 2026, 8)
+        assert aug.vat_applied is True and aug.grand_total == Decimal("1100.00")
+        assert aug.collected_amount == Decimal("1100.00")
 
 
 def test_staff_cannot_delete_monthly_statements(app, client):

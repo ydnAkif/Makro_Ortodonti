@@ -305,33 +305,30 @@ document.addEventListener('DOMContentLoaded', function() {
             var btnClass = el.getAttribute('data-confirm-btn-class');
             var iconClass = el.getAttribute('data-confirm-icon');
 
-            var lowerMsg = msg.toLowerCase();
-            var isDelete = lowerMsg.includes('sil') || lowerMsg.includes('kalıcı') || (el.classList && (el.classList.contains('btn-danger') || el.classList.contains('text-danger')));
-            var isSend = lowerMsg.includes('gönder') || lowerMsg.includes('whatsapp');
-
-            if (!title) {
-                if (isSend) title = 'WhatsApp Gönderim Onayı';
-                else if (isDelete) title = 'Silme Onayı';
-                else title = 'İşlem Onayı';
+            // Tür, metindeki kelimelerden değil işlemin kendisinden belirlenir: önce silme/geri alma
+            // (kırmızı düğme veya silme adresi), sonra WhatsApp, sonra diğer gönderimler.
+            var form = el.tagName === 'FORM' ? el : el.form;
+            var action = ((form && form.getAttribute('action')) || el.getAttribute('href') || '').toLowerCase();
+            var button = el.tagName === 'FORM' ? el.querySelector('[type="submit"], button:not([type])') : el;
+            var dangerButton = !!(button && button.className && /btn-(outline-)?danger|text-danger/.test(button.className));
+            var kind = el.getAttribute('data-confirm-kind');
+            if (!kind) {
+                if (dangerButton || /\/(delete|sil|void|unmark|iptal)(\/|$|\?)|\/delete-|\/sil\b|bulk.*delete/.test(action)) kind = 'delete';
+                else if (/email|e-posta/i.test(action + ' ' + msg)) kind = 'send';
+                else if (/whatsapp/i.test(msg) || /whatsapp|\/send/.test(action)) kind = 'whatsapp';
+                else if (/gönder/i.test(msg)) kind = 'send';
+                else kind = 'confirm';
             }
-
-            if (!btnText) {
-                if (isSend) btnText = 'Evet, Gönder';
-                else if (isDelete) btnText = 'Evet, Sil';
-                else btnText = 'Evet, Onayla';
-            }
-
-            if (!btnClass) {
-                if (isSend) btnClass = 'btn-success';
-                else if (isDelete) btnClass = 'btn-danger';
-                else btnClass = 'btn-primary';
-            }
-
-            if (!iconClass) {
-                if (isSend) iconClass = 'bi-whatsapp';
-                else if (isDelete) iconClass = 'bi-trash';
-                else iconClass = 'bi-check-circle';
-            }
+            var presets = {
+                'delete': ['Silme onayı', 'Evet, sil', 'btn-danger', 'bi-trash'],
+                'whatsapp': ['WhatsApp gönderim onayı', 'Evet, gönder', 'btn-success', 'bi-whatsapp'],
+                'send': ['Gönderim onayı', 'Evet, gönder', 'btn-primary', 'bi-send'],
+                'confirm': ['İşlem onayı', 'Evet, onayla', 'btn-primary', 'bi-check-circle']
+            }[kind] || ['İşlem onayı', 'Evet, onayla', 'btn-primary', 'bi-check-circle'];
+            title = title || presets[0];
+            btnText = btnText || presets[1];
+            btnClass = btnClass || presets[2];
+            iconClass = iconClass || presets[3];
 
             var titleEl = document.getElementById('confirmModalTitle');
             var messageEl = document.getElementById('confirmDeleteMessage');
@@ -874,7 +871,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
-// Bildirim panelinde okundu durumu; masaüstü ve mobil ziller birlikte güncellenir.
+// Bildirim panelinde okundu durumu; sayfadaki bütün ziller birlikte güncellenir.
 document.addEventListener('submit', async function (event) {
     var form = event.target.closest('[data-notification-read]');
     if (!form) return;
@@ -925,13 +922,6 @@ document.addEventListener('submit', async function (event) {
     } finally { button.disabled = false; }
 });
 
-// Mobilde ikincil grafikler açılabilir; masaüstü görünümü açık kalır.
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[data-mobile-collapse]').forEach(function (panel) {
-        panel.open = !window.matchMedia('(max-width: 575.98px)').matches;
-    });
-});
-
 // v7 gezinme tercihleri; daraltma yalnız masaüstü kabuğunu etkiler.
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-nav-group]').forEach(function (group) {
@@ -954,10 +944,13 @@ document.addEventListener('click', function (event) {
     if (toggle) { toggle.click(); }
 });
 
-// Bildirim sesi: okunmamış bildirim varsa yumuşak bir "ding" çal.
+// Bildirim sesi: yalnız okunmamış sayısı arttığında bir kez çalar (her sayfa açılışında değil).
 document.addEventListener('DOMContentLoaded', function () {
     var count = parseInt(document.body.dataset.notificationCount || '0', 10);
-    if (!count || !window.AudioContext) return;
+    var key = 'makro-notification-heard-' + (document.body.dataset.userId || '');
+    var heard = 0;
+    try { heard = parseInt(localStorage.getItem(key) || '0', 10) || 0; localStorage.setItem(key, String(count)); } catch (_) { return; }
+    if (count <= heard || !window.AudioContext || document.body.dataset.notificationSound === 'off') return;
     try {
         var ctx = new AudioContext();
         var play = function (freq, delay) {
@@ -1024,3 +1017,36 @@ document.addEventListener('DOMContentLoaded', function () {
     var results = document.getElementById('parties-results');
     if (results) new MutationObserver(initializeTables).observe(results, {childList: true});
 });
+
+// Kullanım sayacı: arayüz olayları (yalnız olay adı gönderilir, içerik gönderilmez).
+(function () {
+    function track(name) {
+        var token = document.querySelector('meta[name="csrf-token"]');
+        if (!token || !document.body.dataset.userId) return;
+        try {
+            fetch('/settings/kullanim/olay', {
+                method: 'POST', keepalive: true, credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': token.content},
+                body: JSON.stringify({event: name})
+            }).catch(function () {});
+        } catch (_) {}
+    }
+    document.addEventListener('shown.bs.modal', function (event) {
+        if (event.target.id === 'commandPaletteModal') track('ui:palette');
+        if (event.target.id === 'shortcutsModal') track('ui:shortcuts-help');
+    });
+    document.addEventListener('shown.bs.dropdown', function (event) {
+        if (event.target.closest('[data-notification-dock]')) track('ui:notifications');
+    });
+    document.addEventListener('click', function (event) {
+        if (event.target.closest('.theme-toggle')) track('ui:theme');
+    });
+    document.addEventListener('change', function (event) {
+        if (event.target.matches('[data-column-toggle]')) track('ui:columns');
+    });
+    document.addEventListener('keydown', function (event) {
+        var alt = event.altKey && ['KeyT', 'KeyK', 'KeyN', 'Enter'].indexOf(event.code) !== -1;
+        var save = (event.metaKey || event.ctrlKey) && event.key === 'Enter';
+        if (alt || save) track('ui:shortcut');
+    });
+})();

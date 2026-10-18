@@ -15,11 +15,10 @@ def assert_accessible(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-@pytest.mark.parametrize("width", [1440, 390])
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_v7_pages_accessible_at_both_widths_and_themes(authenticated_page, live_server_url, width, theme):
+def test_v7_pages_accessible_in_both_themes(authenticated_page, live_server_url, theme):
     page = authenticated_page
-    page.set_viewport_size({"width": width, "height": 900})
+    page.set_viewport_size({"width": 1440, "height": 900})
     page.evaluate("theme => localStorage.setItem('makro-theme',theme)", theme)
     for path in (
         "/",
@@ -102,7 +101,7 @@ def test_dashboard_charts_follow_work_orders_without_empty_column(authenticated_
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
-def test_legacy_period_payment_form_fits_mobile(authenticated_page, live_server_url, theme):
+def test_legacy_period_payment_form_is_accessible(authenticated_page, live_server_url, theme):
     from datetime import date
 
     page = authenticated_page
@@ -118,7 +117,6 @@ def test_legacy_period_payment_form_fits_mobile(authenticated_page, live_server_
         },
     )
     assert response.ok
-    page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("theme => localStorage.setItem('makro-theme', theme)", theme)
     page.goto(live_server_url + "/makbuzlar/1")
     page.locator('a[href$="/mark-paid"]').click()

@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Fatura taslağı {{ doc.invoice_no }} · {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="page-eyebrow">Faturalanacaklar / taslak</span>
+    <h1 class="page-title">Fatura taslağı {{ doc.invoice_no }}</h1>
+    <p class="page-lede"><a href="{{ url_for('parties.detail_party', party_id=summary.party_id) }}">{{ summary.party.display_name }}</a> · {{ doc.lines[0].description if doc.lines else '' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-outline-secondary" href="{{ url_for('einvoices.index', year=summary.year, month=summary.month) }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Faturalanacaklar</a>
+    <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Yazdır</button>
+    {% if has_permission(current_user, 'settings.manage') and document.status in ('prepared', 'stale') %}
+    <form method="POST" action="{{ url_for('einvoices.delete_draft_route', makbuz_id=summary.id) }}" data-confirm="{{ doc.invoice_no }} numaralı fatura taslağı silinsin mi? Hesap özeti ve tahsilatlar etkilenmez.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> Taslağı sil</button>
+    </form>
+    {% endif %}
+  </div>
+</header>
+
+<div class="alert alert-warning" role="status"><strong>Taslak — resmi fatura değildir.</strong> Bu belge yalnız uygulama içinde hazırlandı; e-Fatura entegratörüne veya GİB'e gönderilmedi. Entegratör bağlandığında bu bilgilerle resmi fatura kesilecek.</div>
+{% if not is_current %}<div class="alert alert-danger" role="status"><strong>Güncelleme gerekli.</strong> Taslak hazırlandıktan sonra dönem tutarı veya doktor/laboratuvar bilgileri değişti. Faturalanacaklar ekranından "Taslağı güncelle"ye basın.</div>{% endif %}
+
+<section class="panel">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <p class="stat-label">Düzenleyen</p>
+      <dl class="fact-list">
+        <div><dt>Ünvan</dt><dd>{{ doc.seller.title }}</dd></div>
+        <div><dt>Vergi no</dt><dd>{{ doc.seller.tax_id }}</dd></div>
+        <div><dt>Vergi dairesi</dt><dd>{{ doc.seller.tax_office }}</dd></div>
+        <div><dt>Adres</dt><dd>{{ doc.seller.address }}</dd></div>
+        <div><dt>E-posta</dt><dd>{{ doc.seller.email }}</dd></div>
+      </dl>
+    </div>
+    <div class="col-md-6">
+      <p class="stat-label">Alıcı</p>
+      <dl class="fact-list">
+        <div><dt>Ünvan</dt><dd>{{ doc.buyer.title }}</dd></div>
+        <div><dt>TCKN/VKN</dt><dd>{{ doc.buyer.tax_id }}</dd></div>
+        <div><dt>Vergi dairesi</dt><dd>{{ doc.buyer.tax_office }}</dd></div>
+        <div><dt>Adres</dt><dd>{{ doc.buyer.address }}</dd></div>
+        <div><dt>E-posta</dt><dd>{{ doc.buyer.email }}</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="panel mt-3">
+  <dl class="fact-list mb-3">
+    <div><dt>Taslak numarası</dt><dd>{{ doc.invoice_no }}</dd></div>
+    <div><dt>Düzenleme tarihi</dt><dd>{{ doc.issue_date[8:10] }}.{{ doc.issue_date[5:7] }}.{{ doc.issue_date[:4] }}</dd></div>
+    <div><dt>Belge türü</dt><dd>{{ {'EFATURA': 'e-Fatura', 'EARSIV': 'e-Arşiv'}.get(doc.invoice_type, 'Entegratör sorgusundan sonra belirlenecek (e-Fatura / e-Arşiv)') }}</dd></div>
+  </dl>
+  <table class="table data-table mb-0">
+    <thead><tr><th>Açıklama</th><th class="text-end">Matrah</th><th class="text-end">KDV oranı</th><th class="text-end">KDV</th></tr></thead>
+    <tbody>
+      {% for line in doc.lines %}
+      <tr><td>{{ line.description }}</td><td class="text-end num-cell">{{ line.net|tl }}</td><td class="text-end num-cell">%{{ line.vat_rate|num(0) }}</td><td class="text-end num-cell">{{ line.vat|tl }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <dl class="receipt-summary mt-3">
+    <div><dt>Matrah</dt><dd>{{ doc.subtotal|tl }}</dd></div>
+    <div><dt>KDV</dt><dd>{{ doc.vat_amount|tl }}</dd></div>
+    <div><dt>Ödenecek tutar</dt><dd><strong>{{ doc.payable|tl }}</strong></dd></div>
+  </dl>
+  <p class="text-muted small mt-3 mb-0">Devreden borç faturaya eklenmez; yalnız bu ayın işi ve KDV'si faturalanır.</p>
+  <details class="mt-2 small text-muted"><summary>Teknik kimlik (ETTN)</summary><p class="mb-1">ETTN, faturanın GİB'deki benzersiz kimliğidir. Belge entegratöre gönderilene kadar bir anlamı yoktur.</p><code>{{ doc.ettn }}</code></details>
+</section>
+{% endblock %}

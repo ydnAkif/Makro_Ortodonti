@@ -171,10 +171,9 @@ def test_pending_doctors_group_periods_without_double_counting_opening_debt(app,
         db.session.add_all([Makbuz(party_id=1, year=2026, month=m, subtotal=100, grand_total=100) for m in (8, 9)])
         db.session.commit()
     html = client.get("/payments/?search=1234567890").get_data(as_text=True)
-    primary = html.split('id="period-bulk-actions"')[0]
-    assert primary.count('data-pending-doctor="1"') == 1
-    assert primary.count('href="/payments/collect?party_id=1"') == 1
-    assert "₺400,00" in primary and "2 açık dönem ve açılış borcu" in primary
-    assert "08/2026" in primary and "09/2026" in primary
+    assert html.count('data-pending-doctor="1"') == 1
+    assert html.count('href="/payments/collect?party_id=1"') == 1
+    assert "₺400,00" in html and "Açılış borcu" in html and "Açılış (devreden) borcu" in html
+    assert "08/2026" in html and "09/2026" in html
     filtered = client.get("/payments/?search=missing-doctor").get_data(as_text=True)
     assert 'data-pending-doctor="1"' not in filtered

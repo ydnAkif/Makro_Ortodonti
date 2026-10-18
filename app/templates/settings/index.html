@@ -5,6 +5,7 @@
 <header class="page-head">
   <div><h1 class="page-title">Ayarlar</h1><p class="page-lede">Laboratuvar bilgileri, gönderim ve hesap ayarları</p></div>
   <div class="page-actions">
+    <a href="{{ url_for('settings.usage') }}" class="btn btn-outline-secondary"><i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>Kullanım sayacı</a>
     {% include 'components/header_actions.html' %}
   </div>
 </header>
@@ -68,6 +69,66 @@
         </div>
     </details>
 
+    <details class="disclosure-panel" id="alert-settings" data-settings-group="delivery">
+        <summary><span><i class="bi bi-alarm" aria-hidden="true"></i><strong>Hatırlatma ve uyarılar</strong><small>Ödeme hatırlatıcısı {{ 'açık' if settings.get('whatsapp_payment_reminders') == 'true' else 'kapalı' }} · gecikme sınırı {{ setting_days('overdue_alert_days') }} gün</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <form method="POST" action="{{ url_for('settings.update_settings') }}#alert-settings">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="payment-reminders">WhatsApp ödeme hatırlatıcısı</label>
+                        <select id="payment-reminders" class="form-select" name="whatsapp_payment_reminders">
+                            <option value="false" {% if settings.get('whatsapp_payment_reminders') != 'true' %}selected{% endif %}>Kapalı</option>
+                            <option value="true" {% if settings.get('whatsapp_payment_reminders') == 'true' %}selected{% endif %}>Açık · her gün 10:00</option>
+                        </select>
+                        <div class="form-text">Gönderilmiş ama ödenmemiş hesap özetleri için doktora kısa hatırlatma yollar.</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="reminder-after">Gönderimden kaç gün sonra</label>
+                        <input id="reminder-after" class="form-control" type="number" min="1" max="120" name="reminder_after_days" value="{{ setting_days('reminder_after_days') }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="reminder-cooldown">Tekrar için en az ara (gün)</label>
+                        <input id="reminder-cooldown" class="form-control" type="number" min="1" max="60" name="reminder_cooldown_days" value="{{ setting_days('reminder_cooldown_days') }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="overdue-days">Gecikmiş borç sınırı (gün)</label>
+                        <input id="overdue-days" class="form-control" type="number" min="15" max="365" name="overdue_alert_days" value="{{ setting_days('overdue_alert_days') }}">
+                        <div class="form-text">En eski açık ayı bu süreyi aşan doktorlar bildirimde, genel bakışta ve tahsilat ekranında uyarı olarak görünür.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="collection-target">Aylık tahsilat hedefi (₺)</label>
+                        <input id="collection-target" class="form-control" type="number" min="0" step="0.01" name="monthly_collection_target" value="{{ settings.get('monthly_collection_target', '') }}" placeholder="Boş bırakılırsa hedef gösterilmez">
+                        <div class="form-text">Genel bakış ve Nakit akışı ekranlarındaki hedef çubuğu.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="notification-sound">Bildirim sesi</label>
+                        <select id="notification-sound" class="form-select" name="notification_sound">
+                            <option value="true" {% if settings.get('notification_sound', 'true') != 'false' %}selected{% endif %}>Açık · yeni uyarı gelince bir kez çalar</option>
+                            <option value="false" {% if settings.get('notification_sound') == 'false' %}selected{% endif %}>Kapalı</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Kaydet</button>
+            </form>
+        </div>
+    </details>
+
+    <details class="disclosure-panel" id="einvoice-settings" data-settings-group="delivery">
+        <summary><span><i class="bi bi-file-earmark-check" aria-hidden="true"></i><strong>Fatura hazırlama</strong><small>{{ einvoice_modes[einvoice_mode] }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <form method="POST" action="{{ url_for('settings.update_settings') }}#einvoice-settings">
+                <fieldset>
+                    <legend class="form-label">KDV'li doktorların fatura taslakları ne zaman hazırlansın?</legend>
+                    {% for value, label in einvoice_modes.items() %}
+                    <div class="form-check"><input class="form-check-input" type="radio" name="einvoice_auto_mode" id="einvoice-mode-{{ value }}" value="{{ value }}"{% if einvoice_mode == value %} checked{% endif %}><label class="form-check-label" for="einvoice-mode-{{ value }}">{{ label }}</label></div>
+                    {% endfor %}
+                </fieldset>
+                <div class="form-text">Yalnız KDV uygulanan doktorlar; bilgileri eksik olanlar atlanır ve Faturalanacaklar'da görünür. e-Fatura entegratörü bağlanana kadar yalnız taslak hazırlanır, resmi fatura kesilmez. "Tahsilat alınınca" seçeneğinde ödemesi gecikenlerin faturası da gecikir.</div>
+                <button type="submit" class="btn btn-primary mt-3">Kaydet</button>
+            </form>
+        </div>
+    </details>
+
     <details class="disclosure-panel" id="email-settings" data-settings-group="delivery">
         <summary><span><i class="bi bi-envelope" aria-hidden="true"></i><strong>E-posta gönderimi</strong><small>{% if smtp_password_configured %}SMTP bağlantısı yapılandırılmış{% else %}SMTP bağlantısı eksik{% endif %}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
         <div class="disclosure-content">
@@ -79,6 +140,12 @@
                     <div class="col-md-6"><label class="form-label" for="setting-smtp_password">Şifre</label><input id="setting-smtp_password" type="password" class="form-control" autocomplete="new-password" name="smtp_password" placeholder="{% if smtp_password_configured %}Değiştirmiyorsanız boş bırakın{% else %}SMTP şifresi{% endif %}"></div>
                 </div>
                 <button type="submit" class="btn btn-primary mt-3">E-posta ayarlarını kaydet</button>
+            </form>
+            <p class="form-text mt-3 mb-2">Gmail için normal hesap şifresi çalışmaz: 2 Adımlı Doğrulama açıkken Google Hesabı → Güvenlik → <strong>Uygulama şifreleri</strong> bölümünden alınan 16 haneli şifreyi girin. Port 587 (veya SSL için 465).</p>
+            <form method="POST" action="{{ url_for('settings.send_test_email') }}" class="d-flex flex-wrap gap-2 align-items-end">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div><label class="form-label small mb-1" for="test-email-to">Deneme alıcısı</label><input id="test-email-to" type="email" class="form-control form-control-sm" name="test_email_to" placeholder="{{ settings.get('smtp_username') or 'ornek@example.com' }}"></div>
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-send me-1" aria-hidden="true"></i>Test e-postası gönder</button>
             </form>
         </div>
     </details>
@@ -121,10 +188,19 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label class="form-label" for="backup-mirror-dir">İkinci yedek klasörü</label>
                 <div class="input-group">
-                    <input id="backup-mirror-dir" class="form-control" name="backup_mirror_dir" value="{{ settings.get('backup_mirror_dir', '') }}" placeholder="~/Library/Mobile Documents/com~apple~CloudDocs/Makro Yedek" aria-describedby="backup-mirror-help">
+                    <input id="backup-mirror-dir" class="form-control" name="backup_mirror_dir" value="{{ settings.get('backup_mirror_dir', '') }}" placeholder="Klasör seçmek için Gözat'a basın" aria-describedby="backup-mirror-help">
+                    <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#folderPickerModal"><i class="bi bi-folder2-open" aria-hidden="true"></i> Gözat</button>
                     <button class="btn btn-outline-secondary" type="submit">Kaydet</button>
                 </div>
                 <p class="form-text" id="backup-mirror-help">Her yedek bu klasöre de kopyalanır (iCloud Drive veya harici disk). Disk bağlı değilse kopya atlanır; boş bırakılırsa kapalıdır.</p>
+            </form>
+            <form method="POST" action="{{ url_for('settings.upload_restore') }}" enctype="multipart/form-data" class="mt-3 mb-3" data-confirm-title="Dosyadan geri yükle" data-confirm-btn="Evet, geri yükle" data-confirm-btn-class="btn-danger" data-confirm-icon="bi-arrow-counterclockwise" data-confirm="Seçilen yedek dosyası geri yüklenecek. Önce mevcut veritabanının yedeği otomatik alınır. Devam edilsin mi?">
+                <label class="form-label" for="backup-file">Dosyadan geri yükle</label>
+                <div class="input-group">
+                    <input id="backup-file" class="form-control" type="file" name="backup_file" accept=".db" required aria-describedby="backup-file-help">
+                    <button class="btn btn-outline-danger" type="submit"><i class="bi bi-upload" aria-hidden="true"></i> Geri yükle</button>
+                </div>
+                <p class="form-text" id="backup-file-help">İkinci yedek klasöründeki ya da başka bir bilgisayardan getirilen .db yedeğini seçin. Dosya önce kontrol edilir; bu uygulamanın sağlam bir yedeği değilse hiçbir şey değişmez.</p>
             </form>
             {% if backups %}
             <div class="table-responsive settings-rate-table">
@@ -146,9 +222,9 @@
                                     <a href="{{ url_for('settings.download_backup', filename=b.filename) }}" class="btn btn-sm btn-outline-secondary" title="İndir" aria-label="Yedeği indir">
                                         <i class="bi bi-download" aria-hidden="true"></i>
                                     </a>
-                                    <form method="POST" action="{{ url_for('settings.restore_backup_route', filename=b.filename) }}" class="d-inline" data-confirm="Bu yedek ({{ b.label }}) geri yüklenecek ve mevcut veritabanının üzerine yazılacak. Devam edilsin mi?">
-                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Bu Yedeği Geri Yükle" aria-label="Yedeği geri yükle">
-                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                    <form method="POST" action="{{ url_for('settings.restore_backup_route', filename=b.filename) }}" class="d-inline" data-confirm-title="Yedeği geri yükle" data-confirm-btn="Evet, geri yükle" data-confirm-btn-class="btn-danger" data-confirm-icon="bi-arrow-counterclockwise" data-confirm="Bu yedek ({{ b.label }}) geri yüklenecek. Önce mevcut veritabanının yedeği otomatik alınır; yanlışlıkla olursa listeden ona dönebilirsiniz. Devam edilsin mi?">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="{{ b.label }} yedeğini geri yükle">
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Geri yükle
                                         </button>
                                     </form>
                                 </div>
@@ -161,6 +237,37 @@
             {% else %}
             <p class="text-muted small">Henüz yedek alınmamış.</p>
             {% endif %}
+        </div>
+    </details>
+
+    <details class="disclosure-panel" id="system-info" data-settings-group="backup">
+        <summary><span><i class="bi bi-info-circle" aria-hidden="true"></i><strong>Sistem</strong><small>{{ app_version }} · veritabanı {{ system.db_size }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <dl class="fact-list">
+                <div><dt>Uygulama sürümü</dt><dd>{{ app_version }}</dd></div>
+                <div><dt>Veritabanı sürümü</dt><dd>{{ system.schema or '—' }}{% if system.schema_behind %} <span class="badge badge-tint-warning">güncelleme gerekli: flask --app run:app db upgrade</span>{% endif %}</dd></div>
+                <div><dt>Veritabanı dosyası</dt><dd><code>{{ system.db_path }}</code> · {{ system.db_size }}</dd></div>
+                <div><dt>Yedek klasörü</dt><dd><code>{{ system.backup_dir }}</code></dd></div>
+                <div><dt>Doktor / iş emri / fiş</dt><dd>{{ system.counts.parties }} / {{ system.counts.work_orders }} / {{ system.counts.receipts }}</dd></div>
+            </dl>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('settings.usage') }}"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Kullanım sayacı</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('privacy.audit_index') }}"><i class="bi bi-shield-check" aria-hidden="true"></i> Denetim kayıtları</a>
+            </div>
+        </div>
+    </details>
+
+    <details class="disclosure-panel" id="reset" data-settings-group="backup">
+        <summary><span><i class="bi bi-exclamation-octagon" aria-hidden="true"></i><strong>Veritabanını sıfırla</strong><small>Canlıya geçmeden önce deneme verilerini temizler</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary>
+        <div class="disclosure-content">
+            <p class="mb-2">Silinir: iş emirleri, hesap özetleri, tahsilatlar ve fişler, WhatsApp gönderim kayıtları, fatura taslakları, bildirimler.</p>
+            <p class="text-muted small">Kalır: kullanıcılar, ayarlar, işlem kataloğu, döviz kurları, WhatsApp bağlantısı ve denetim kayıtları. Silmeden önce otomatik olarak doğrulanmış yedek alınır; yanlışlıkla yapılırsa Yedekleme bölümünden geri yüklenebilir.</p>
+            <form method="POST" action="{{ url_for('settings.reset_database') }}" data-confirm="Deneme verileri silinecek (önce yedek alınır). Emin misiniz?">
+                <div class="form-check"><input class="form-check-input" type="checkbox" name="reset_opening" id="reset-opening" checked><label class="form-check-label" for="reset-opening">Doktorların açılış (devreden) borçlarını sıfırla</label></div>
+                <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="delete_doctors" id="reset-doctors"><label class="form-check-label" for="reset-doctors">Doktorları da sil (Excel'den yeniden aktaracaksanız)</label></div>
+                <label class="form-label" for="reset-phrase">Onay için <strong>SIFIRLA</strong> yazın</label>
+                <div class="d-flex gap-2 align-items-start"><input id="reset-phrase" class="form-control" name="confirm_phrase" autocomplete="off" style="max-width: 220px;" required><button class="btn btn-danger" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Sıfırla</button></div>
+            </form>
         </div>
     </details>
 
@@ -257,4 +364,63 @@
 
 </div>
 </div>
+<div class="modal fade" id="folderPickerModal" tabindex="-1" aria-labelledby="folderPickerTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h2 class="modal-title fs-5" id="folderPickerTitle">İkinci yedek klasörünü seçin</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button></div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap gap-1 mb-2" data-folder-roots></div>
+        <p class="small mb-2"><i class="bi bi-folder2-open" aria-hidden="true"></i> <code data-folder-current></code></p>
+        <div class="list-group list-group-flush" data-folder-list></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Vazgeç</button><button type="button" class="btn btn-primary" data-folder-choose><i class="bi bi-check2" aria-hidden="true"></i> Bu klasörü seç</button></div>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var modal = document.getElementById('folderPickerModal');
+  if (!modal) return;
+  var input = document.getElementById('backup-mirror-dir');
+  var list = modal.querySelector('[data-folder-list]');
+  var roots = modal.querySelector('[data-folder-roots]');
+  var current = modal.querySelector('[data-folder-current]');
+  var chosen = '';
+  function item(label, path, icon) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'list-group-item list-group-item-action d-flex align-items-center gap-2';
+    button.innerHTML = '<i class="bi ' + icon + '" aria-hidden="true"></i><span></span>';
+    button.querySelector('span').textContent = label;
+    button.addEventListener('click', function () { load(path); });
+    return button;
+  }
+  function load(path) {
+    fetch('{{ url_for('settings.browse_folders') }}' + (path ? '?yol=' + encodeURIComponent(path) : ''), {credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        chosen = data.path;
+        current.textContent = data.path;
+        list.replaceChildren();
+        if (data.parent) list.appendChild(item('.. üst klasör', data.parent, 'bi-arrow-90deg-up'));
+        data.dirs.forEach(function (d) { list.appendChild(item(d.name, d.path, 'bi-folder')); });
+        if (!data.dirs.length) { var p = document.createElement('p'); p.className = 'text-muted small m-2'; p.textContent = 'Alt klasör yok.'; list.appendChild(p); }
+        roots.replaceChildren();
+        data.roots.forEach(function (root) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary'; b.textContent = root;
+          b.addEventListener('click', function () { load(root); });
+          roots.appendChild(b);
+        });
+      })
+      .catch(function () { current.textContent = 'Klasörler okunamadı.'; });
+  }
+  modal.addEventListener('show.bs.modal', function () { load(input.value.trim()); });
+  modal.querySelector('[data-folder-choose]').addEventListener('click', function () {
+    input.value = chosen;
+    bootstrap.Modal.getInstance(modal).hide();
+    input.focus();
+  });
+});
+</script>
 {% endblock %}

@@ -25,7 +25,7 @@ METHOD_LABELS = {
 
 
 def _get_payments_overview_data(search: str = "", year: int | None = None, active_tab: str = "pending") -> dict:
-    if active_tab not in {"pending", "paid", "summary"}:
+    if active_tab not in {"pending", "paid"}:
         active_tab = "pending"
 
     doctors_query = db.select(Party).where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
@@ -128,48 +128,6 @@ def _get_payments_overview_data(search: str = "", year: int | None = None, activ
     grand_outstanding = money(sum((r["outstanding"] for r in rows), Decimal("0.00")))
 
     visible_party_ids = {party.id for party in doctors}
-    from app.services.makbuz_account_service import account_statement
-
-    pending_makbuzlar = [
-        m for m in all_makbuzlar if m.affects_balance and m.outstanding_amount > 0 and m.party_id in visible_party_ids
-    ]
-    for m in pending_makbuzlar:
-        statement = account_statement(m)
-        m._effective_outstanding = statement.total_due
-        m._payment_total = (
-            money(
-                sum(
-                    (entry.amount for entry in m.payment_entries),
-                    Decimal("0.00"),
-                )
-            )
-            if m.payment_entries
-            else money(m.paid_amount or Decimal("0.00"))
-        )
-
-    pending_party_ids = {m.party_id for m in pending_makbuzlar}
-    for doctor in doctors:
-        if doctor.id not in pending_party_ids:
-            doc_makbuzlar = [m for m in all_makbuzlar if m.party_id == doctor.id]
-            if doc_makbuzlar:
-                latest_m = max(doc_makbuzlar, key=lambda m: (m.year, m.month))
-                statement = account_statement(latest_m)
-                if statement.total_due > 0:
-                    latest_m._effective_outstanding = statement.total_due
-                    latest_m._payment_total = (
-                        money(
-                            sum(
-                                (entry.amount for entry in latest_m.payment_entries),
-                                Decimal("0.00"),
-                            )
-                        )
-                        if latest_m.payment_entries
-                        else money(latest_m.paid_amount or Decimal("0.00"))
-                    )
-                    pending_makbuzlar.append(latest_m)
-                    pending_party_ids.add(doctor.id)
-
-    pending_makbuzlar.sort(key=lambda m: (m.year, m.month), reverse=True)
     payment_entries = sorted(
         (entry for m in all_makbuzlar if m.party_id in visible_party_ids for entry in m.payment_entries),
         key=lambda entry: (entry.payment_date, entry.id),
@@ -195,23 +153,53 @@ def _get_payments_overview_data(search: str = "", year: int | None = None, activ
         {m.year for m in db.session.execute(db.select(Makbuz)).scalars().all()} | {date.today().year}, reverse=True
     )
 
-    pending_doctors = [r for r in rows if r["outstanding"] > 0]
-    previous_balance_rows = [
-        {"party": doctor, "outstanding": doctor.previous_balance_outstanding}
-        for doctor in doctors
-        if doctor.previous_balance_outstanding > 0
-    ]
+    from app.constants import MONTH_NAMES
+    from app.services.cashflow_service import month_end
 
+    today = date.today()
+    last_receipts: dict[int, Receipt] = {}
+    for receipt in db.session.scalars(
+        db.select(Receipt)
+        .where(Receipt.party_id.in_(visible_party_ids), Receipt.voided_at.is_(None))
+        .order_by(Receipt.payment_date, Receipt.id)
+    ):
+        last_receipts[receipt.party_id] = receipt
+    pending_doctors = [r for r in rows if r["outstanding"] > 0]
+    from app.services.settings_service import get_int_setting
+
+    overdue_days = get_int_setting("overdue_alert_days")
+    overdue_doctors = 0
+    for r in pending_doctors:
+        r["last_receipt"] = last_receipts.get(r["party"].id)
+        if r["previous_balance"] > 0:
+            r["oldest_label"], r["oldest_days"] = "Açılış borcu", None
+        elif r["open_periods"]:
+            first = r["open_periods"][0]
+            r["oldest_label"] = f"{MONTH_NAMES[first.month]} {first.year}"
+            r["oldest_days"] = max((today - month_end(first.year, first.month)).days, 0)
+        else:
+            r["oldest_label"], r["oldest_days"] = "—", None
+        if (r["oldest_days"] or 0) > overdue_days:
+            overdue_doctors += 1
+    month_collected = money(
+        db.session.scalar(
+            db.select(db.func.coalesce(db.func.sum(Receipt.amount), 0)).where(
+                Receipt.voided_at.is_(None), Receipt.payment_date >= today.replace(day=1), Receipt.payment_date <= today
+            )
+        )
+        or 0
+    )
     return {
         "rows": rows,
         "pending_doctors": pending_doctors,
-        "pending_makbuzlar": pending_makbuzlar,
+        "overdue_doctors": overdue_doctors,
+        "month_collected": month_collected,
+        "month_receipt_count": sum(1 for r in receipts if not r.voided_at and r.payment_date >= today.replace(day=1)),
         "payment_entries": payment_entries,
         "party_payment_entries": party_payment_entries,
         "receipts": receipts,
         "receipt_allocations": {receipt.id: _receipt_allocations(receipt, detailed=False) for receipt in receipts},
         "today": date.today(),
-        "previous_balance_rows": previous_balance_rows,
         "method_labels": METHOD_LABELS,
         "grand_billed": grand_billed,
         "grand_paid": grand_paid,
@@ -303,6 +291,37 @@ def mark_paid(makbuz_id):
     )
 
 
+def _open_work(party: Party) -> list[dict]:
+    """Tahsilat ekranı: açık ayların iş emirleri ve tutarları, ödeme sırasıyla (en eski önce)."""
+    from app.constants import MONTH_NAMES
+    from app.services.makbuz_service import get_work_orders_for_period
+    from app.services.work_order_items import line_items
+
+    periods = db.session.scalars(
+        db.select(Makbuz).where(Makbuz.party_id == party.id).order_by(Makbuz.year, Makbuz.month)
+    )
+    result = []
+    for m in periods:
+        if m.outstanding_amount <= 0:
+            continue
+        orders = sorted(get_work_orders_for_period(party.id, m.year, m.month), key=lambda wo: (wo.work_date, wo.id))
+        result.append(
+            {
+                "label": f"{MONTH_NAMES[m.month]} {m.year}",
+                "makbuz": m,
+                "orders": [
+                    {
+                        "wo": wo,
+                        "work": ", ".join(item.name for item in line_items(wo) if not item.is_adjustment)
+                        or wo.apparatus_type,
+                    }
+                    for wo in orders
+                ],
+            }
+        )
+    return result
+
+
 def _collect_form(party: Party | None, status: int = 200):
     from uuid import uuid4
     from app.services.makbuz_account_service import balances_for, party_open_accounts
@@ -339,7 +358,9 @@ def _collect_form(party: Party | None, status: int = 200):
             )
         )
     balance = balances[party.id] if party else Decimal("0.00")
+    open_work = _open_work(party) if party and balance > 0 else []
     context = {
+        "open_work": open_work,
         "party": party,
         "dentists": [{k: d[k] for k in ("id", "name", "meta", "phone", "tax_id")} for d in dentists],
         "accounts": [{"label": a["label"], "outstanding": float(a["outstanding"])} for a in accounts],
@@ -420,97 +441,6 @@ def collect():
     else:
         flash(f"{receipt.receipt_no} numaralı fişle {format_tl(amount)} tahsil edildi. Hesap kapandı.", "success")
     return redirect(url_for("payments.receipt_detail", receipt_id=receipt.id, yeni=1))
-
-
-@payments_bp.route("/pending/bulk", methods=["POST"])
-@login_required
-@permissions_required("billing.edit")
-def bulk_pending():
-    """Ödeme bekleyenlerde toplu işlem: seçilenleri tahsil et ya da (yönetici) özetleri sil."""
-    from app.authz import has_permission
-    from app.models.models import MakbuzSendLog
-    from app.services.makbuz_account_service import record_opening_balance_payment, record_payment
-    from app.services.validation_service import parse_date
-
-    back = request.referrer or url_for("payments.list_payments", tab="pending")
-    selected = request.form.getlist("selected")
-    makbuz_ids = sorted({int(v[2:]) for v in selected if v.startswith("m:") and v[2:].isdigit()})
-    opening_ids = sorted({int(v[2:]) for v in selected if v.startswith("o:") and v[2:].isdigit()})
-    if not makbuz_ids and not opening_ids:
-        flash("Önce listeden en az bir satır seçin.", "danger")
-        return redirect(back)
-
-    action = request.form.get("action")
-    if action == "delete":
-        if not has_permission(current_user, "billing.delete_makbuz"):
-            flash("Hesap özeti silme yetkiniz yok.", "danger")
-            return redirect(back)
-        deleted, skipped = 0, []
-        for makbuz in db.session.execute(db.select(Makbuz).where(Makbuz.id.in_(makbuz_ids))).scalars().all():
-            if makbuz.payment_entries or makbuz.collected_amount > 0:
-                skipped.append(f"{makbuz.party.display_name if makbuz.party else '-'} {makbuz.month:02d}/{makbuz.year}")
-                continue
-            from app.models.models import EInvoiceDocument
-
-            if db.session.scalar(db.select(EInvoiceDocument.id).where(EInvoiceDocument.makbuz_id == makbuz.id)):
-                continue
-            db.session.execute(
-                db.update(MakbuzSendLog).where(MakbuzSendLog.makbuz_id == makbuz.id).values(makbuz_id=None)
-            )
-            db.session.delete(makbuz)
-            deleted += 1
-        db.session.commit()
-        message = f"{deleted} aylık hesap özeti silindi."
-        if opening_ids:
-            message += " Devreden borç satırları silinmez; atlandı."
-        if skipped:
-            message += f" Ödemesi olduğu için atlananlar: {', '.join(skipped)}."
-        flash(message, "warning")
-        return redirect(back)
-
-    if action != "collect":
-        flash("Geçersiz işlem.", "danger")
-        return redirect(back)
-    method = request.form.get("payment_method", "cash")
-    if method not in METHOD_LABELS:
-        flash("Geçerli bir ödeme yöntemi seçin.", "danger")
-        return redirect(back)
-    paid_at = parse_date(request.form.get("paid_at", "")) or date.today()
-
-    receipts, total = [], Decimal("0.00")
-    try:
-        for makbuz in db.session.execute(
-            db.select(Makbuz).where(Makbuz.id.in_(makbuz_ids)).order_by(Makbuz.year, Makbuz.month)
-        ).scalars():
-            amount = makbuz.outstanding_amount
-            if amount <= 0:
-                continue
-            receipt = record_payment(
-                makbuz, payment_date=paid_at, amount=amount, method=method, created_by_id=current_user.id
-            )
-            receipts.append(receipt)
-            total += amount
-        for party in db.session.execute(db.select(Party).where(Party.id.in_(opening_ids))).scalars():
-            amount = party.previous_balance_outstanding
-            if amount <= 0:
-                continue
-            receipts.append(
-                record_opening_balance_payment(
-                    party, payment_date=paid_at, amount=amount, method=method, created_by_id=current_user.id
-                )
-            )
-            total += amount
-        db.session.commit()
-    except (TypeError, ValueError) as exc:
-        db.session.rollback()
-        flash(str(exc), "danger")
-        return redirect(back)
-
-    if not receipts:
-        flash("Seçilen satırlarda tahsil edilecek tutar kalmamış.", "info")
-        return redirect(back)
-    flash(f"{len(receipts)} fişle toplam {format_tl(total)} tahsil edildi.", "success")
-    return redirect(url_for("payments.list_payments", tab="paid"))
 
 
 @payments_bp.route("/receipts/<int:receipt_id>/send", methods=["POST"])

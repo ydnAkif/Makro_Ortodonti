@@ -98,7 +98,7 @@ def list_parties():
         column = tr_order(Party.name)
     query = query.order_by(column.desc() if sort.startswith("-") else column.asc(), Party.id)
     pagination = db.paginate(
-        query, page=max(request.args.get("page", 1, type=int), 1), per_page=25, max_per_page=100, error_out=False
+        query, page=max(request.args.get("page", 1, type=int), 1), per_page=24, max_per_page=100, error_out=False
     )
     parties = pagination.items
 

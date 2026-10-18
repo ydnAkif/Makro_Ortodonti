@@ -6,7 +6,7 @@
     <div>
         <span class="page-eyebrow">Tahsilat</span>
         <h1 class="page-title">Tahsilat al</h1>
-        <p class="page-lede">{% if party %}{{ party.display_name }} · açık bakiye {{ balance|tl }}{% else %}Doktoru seçin veya bekleyen ödemelerden birini seçerek tahsilatı tamamlayın.{% endif %}</p>
+        <p class="page-lede">{% if party %}{{ party.display_name }} · açık bakiye {{ balance|tl }}{% else %}Doktoru bulun, ödemeyi girin. Ödeme önce en eski borca düşer: açılış borcu, sonra en eski ay.{% endif %}</p>
     </div>
     <div class="page-actions">
         {% if party %}
@@ -20,12 +20,12 @@
 {% if not party %}
 <div class="card mb-4 shadow-sm border-0 bg-surface">
     <div class="card-body p-3">
-        <label for="collect-party" class="form-label fw-bold mb-2"><i class="bi bi-person-search me-1 text-primary"></i>Doktor seçerek tahsilat al</label>
+        <label for="collect-party" class="form-label fw-bold mb-2"><i class="bi bi-person-search me-1 text-primary"></i>Doktor ara — seçince tahsilat formu açılır, yazdıkça aşağıdaki liste de süzülür</label>
         <div class="treatment-picker">
             <div class="treatment-picker__search">
                 <i class="bi bi-person" aria-hidden="true"></i>
                 <input type="text" class="form-control form-control-lg" id="collect-party"
-                       value="" placeholder="Doktor adı, telefon veya vergi no ile arayın..." autocomplete="off"
+                       value="" placeholder="Doktor adı, telefon veya vergi no" autocomplete="off"
                        role="combobox" aria-autocomplete="list" aria-controls="collect-party-dropdown" aria-expanded="false"
                        data-party-picker="collect-dentists" data-picker-target="collect-party-id"
                        data-picker-navigate="{{ url_for('payments.collect') }}?party_id={id}">
@@ -83,7 +83,7 @@
                     <div class="quick-amounts" aria-label="Hızlı tutar">
                         <button type="button" class="quick-amount" data-amount="{{ '%.2f'|format(balance) }}">Tüm bakiye · {{ balance|tl }}</button>
                         {% if accounts|length > 1 %}
-                        {# Tutar önce en yeni aya gider; bu yüzden yalnızca o ayın kalanı hızlı seçenektir. #}
+                        {# Tutar önce en eski borca gider; bu yüzden yalnızca ilk sıradaki hesabın kalanı hızlı seçenektir. #}
                         <button type="button" class="quick-amount" data-amount="{{ '%.2f'|format(accounts[0].outstanding) }}">Yalnız {{ accounts[0].label }} · {{ accounts[0].outstanding|tl }}</button>
                         {% endif %}
                     </div>
@@ -125,11 +125,37 @@
             <div class="is-positive"><dt>Bu tahsilat</dt><dd id="allocation-paid">—</dd></div>
             <div class="is-strong"><dt>Kalan bakiye</dt><dd id="allocation-left">—</dd></div>
         </dl>
-        <p class="text-muted small mb-0">Önce en yeni ay, sonra eskiden yeniye açık aylar, en son devreden borç kapanır. Tek fiş kesilir; geri alma her zaman fişin tamamı içindir.</p>
+        <p class="text-muted small mb-0">Önce devreden (açılış) borcu, sonra en eski aydan yeniye açık aylar kapanır. Tek fiş kesilir; geri alma her zaman fişin tamamı içindir.</p>
         <script type="application/json" id="collect-accounts">{{ accounts|tojson }}</script>
     </aside>
     {% endif %}
 </div>
+
+{% if open_work or (party and party.previous_balance_outstanding > 0) %}
+<div class="mt-4">
+    <div class="work-panel">
+        <div class="work-panel__header"><div><h2>Ödenecek işlemler</h2><p>{{ party.display_name }} için açık borcu oluşturan işler, ödeme sırasıyla.</p></div></div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 open-work-table">
+                <thead><tr><th>Tarih</th><th>Hasta</th><th>İşlem</th><th class="text-end">Tutar</th></tr></thead>
+                <tbody>
+                    {% if party.previous_balance_outstanding > 0 %}
+                    <tr class="open-work-period"><th colspan="3">Devreden (açılış) borcu</th><th class="text-end num-cell">{{ party.previous_balance_outstanding|tl }}</th></tr>
+                    {% endif %}
+                    {% for period in open_work %}{% set m = period.makbuz %}
+                    <tr class="open-work-period"><th colspan="3"><a href="{{ url_for('makbuzlar.detail_makbuz', party_id=m.party_id, year=m.year, month=m.month) }}">{{ period.label }}</a></th><th class="text-end num-cell">kalan {{ m.outstanding_amount|tl }}</th></tr>
+                    {% for row in period.orders %}
+                    <tr><td class="text-nowrap">{{ row.wo.work_date.strftime('%d.%m.%Y') }}</td><td>{{ row.wo.patient_name }}</td><td>{{ row.work }}</td><td class="text-end num-cell">{{ row.wo.total_price|tl }}</td></tr>
+                    {% endfor %}
+                    {% if m.vat_amount > 0 %}<tr class="text-muted"><td colspan="3">KDV %{{ m.vat_rate|num(0) }}</td><td class="text-end num-cell">{{ m.vat_amount|tl }}</td></tr>{% endif %}
+                    {% if m.collected_amount > 0 %}<tr class="text-muted"><td colspan="3">Daha önce ödenen</td><td class="text-end num-cell is-credit">-{{ m.collected_amount|tl }}</td></tr>{% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 {% if party_receipts %}
 <div class="mt-4">

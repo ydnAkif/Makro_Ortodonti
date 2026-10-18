@@ -11,7 +11,7 @@ varsayılan oranlar kullanılır ve ekranda bu belirtilir.
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -63,6 +63,8 @@ class Cashflow:
     expected_30: Decimal
     rates_from_history: bool
     debtors: list[Debtor]
+    # İlk 10 borçluyla sınırlı değil: bütün aktif doktorlar arasında Ayarlar'daki gün sınırını aşan dönem borcu olanlar.
+    overdue_party_ids: list[int] = field(default_factory=list)
 
 
 def month_end(year: int, month: int) -> date:
@@ -220,6 +222,9 @@ def build_cashflow(today: date | None = None) -> Cashflow:
         reverse=True,
     )[:10]
 
+    from app.services.settings_service import get_int_setting
+
+    overdue_days = get_int_setting("overdue_alert_days")
     return Cashflow(
         months=months,
         this_month=money(this_month),
@@ -233,4 +238,5 @@ def build_cashflow(today: date | None = None) -> Cashflow:
         expected_30=expected_30,
         rates_from_history=from_history,
         debtors=debtors,
+        overdue_party_ids=sorted(pid for pid, age in oldest.items() if age > overdue_days),
     )

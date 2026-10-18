@@ -236,3 +236,87 @@ def invalidate_preparation(summary: Makbuz) -> None:
     if row and row.status == "prepared" and not preparation_is_current(row, summary):
         row.status = "stale"
         summary.einvoice_status = "stale"
+
+
+AUTO_MODES = {
+    "manual": "Elle · her doktor için düğmeyle",
+    "monthly": "Ay sonunda toplu (önerilen) · ayın 1'inde önceki ay için",
+    "payment": "Tahsilat alınınca · ödemenin kapattığı aylar için",
+}
+
+
+def auto_mode() -> str:
+    mode = get_setting("einvoice_auto_mode", "manual")
+    return mode if mode in AUTO_MODES else "manual"
+
+
+def _needs_preparation(summary: Makbuz) -> bool:
+    row = db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.makbuz_id == summary.id))
+    return row is None or (row.status in ("prepared", "stale") and not preparation_is_current(row, summary))
+
+
+def prepare_many(summaries: list[Makbuz]) -> tuple[int, list[str]]:
+    """Uygun dönemlerin taslaklarını hazırlar; hazırlanamayanları nedeniyle döndürür.
+
+    Her dönem kendi kayıt noktasında (savepoint) hazırlanır: biri hata verirse
+    diğerleri ve çağıranın işlemi etkilenmez. Güncel taslağı olanlar atlanır.
+    """
+    prepared, skipped = 0, []
+    for summary in summaries:
+        party = summary.party
+        if not party or not party.applies_kdv or summary.subtotal <= 0 or not _needs_preparation(summary):
+            continue
+        try:
+            with db.session.begin_nested():
+                prepare_document(summary)
+            prepared += 1
+        except ValueError as exc:
+            skipped.append(f"{party.display_name}: {exc}")
+    return prepared, skipped
+
+
+def period_summaries(year: int, month: int) -> list[Makbuz]:
+    from app.models.models import PartyType
+
+    return list(
+        db.session.scalars(
+            db.select(Makbuz)
+            .join(Party)
+            .where(
+                Party.party_type == PartyType.DENTIST,
+                Party.applies_kdv.is_(True),
+                Makbuz.year == year,
+                Makbuz.month == month,
+                Makbuz.subtotal > 0,
+            )
+            .order_by(Party.name)
+        )
+    )
+
+
+def prepare_after_payment(summaries: list[Makbuz]) -> None:
+    """Ayar "tahsilat alınınca" ise ödemenin dokunduğu aylar için taslak hazırlar; ödemeyi asla engellemez."""
+    if auto_mode() != "payment":
+        return
+    prepare_many(summaries)
+
+
+def delete_draft(summary: Makbuz) -> str:
+    """Gönderilmemiş taslağı siler; son ayrılan numaraysa sayacı geri alır (boşluk kalmaz)."""
+    row = db.session.scalar(db.select(EInvoiceDocument).where(EInvoiceDocument.makbuz_id == summary.id))
+    if row is None:
+        raise ValueError("Bu dönem için silinecek fatura taslağı yok.")
+    if row.status not in ("prepared", "stale"):
+        raise ValueError("Entegratöre gönderilmiş belge silinemez.")
+    number = row.invoice_no
+    prefix, year, serial = number[:3], number[3:7], number[7:]
+    sequence = db.session.get(EInvoiceSequence, (prefix, int(year))) if year.isdigit() else None
+    if sequence is not None and serial.isdigit() and sequence.last_number == int(serial):
+        sequence.last_number -= 1
+    db.session.delete(row)
+    summary.einvoice_invoice_no = None
+    summary.einvoice_ettn = None
+    summary.einvoice_status = None
+    summary.einvoice_error = None
+    db.session.flush()
+    return number

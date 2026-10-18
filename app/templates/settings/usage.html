@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Kullanım sayacı - {{ clinic_name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <span class="page-eyebrow">Ayarlar</span>
+    <h1 class="page-title">Kullanım sayacı</h1>
+    <p class="page-lede">Hangi ekran ve eylemin ne kadar kullanıldığı. En az kullanılanlar üstte; kaldırma kararı için bir süre veri biriktirin.</p>
+  </div>
+  <div class="page-actions">
+    <a href="{{ url_for('settings.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Ayarlar</a>
+  </div>
+</header>
+
+{% if needs_upgrade %}
+<div class="alert alert-warning" role="status"><strong>Veritabanı güncellemesi gerekli.</strong> Sayaç tablosu henüz oluşturulmadı; bu yüzden kullanım kaydedilemiyor. Uygulamayı kapatıp sırayla <code>flask --app run:app db-tools backup</code> ve <code>flask --app run:app db upgrade</code> komutlarını çalıştırın, sonra uygulamayı yeniden açın.</div>
+{% else %}
+<form method="GET" class="toolbar-panel d-flex flex-wrap gap-2 align-items-end mb-3">
+  <div>
+    <label class="form-label small mb-1" for="usage-period">Dönem</label>
+    <select class="form-select form-select-sm" id="usage-period" name="donem" onchange="this.form.submit()">
+      {% for value, label in [('30', 'Son 30 gün'), ('90', 'Son 90 gün'), ('tumu', 'Tümü')] %}
+      <option value="{{ value }}"{% if period == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="form-label small mb-1" for="usage-area">Bölüm</label>
+    <select class="form-select form-select-sm" id="usage-area" name="alan" onchange="this.form.submit()">
+      <option value="">Tümü</option>
+      {% for name in areas %}<option value="{{ name }}"{% if area == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+  <noscript><button type="submit" class="btn btn-sm btn-primary">Uygula</button></noscript>
+  <p class="text-muted small mb-0 ms-auto">{{ rows|length }} ekran/eylem · {{ unused }} tanesi bu dönemde hiç kullanılmadı</p>
+</form>
+
+<div class="work-panel">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr><th>Bölüm</th><th>Ekran / eylem</th><th>Tür</th><th class="text-end">Kullanım</th><th>Son kullanım</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr{% if not row.count %} class="text-muted"{% endif %}>
+          <td>{{ row.area }}</td>
+          <td><span class="font-monospace small">{{ row.rule or row.endpoint }}</span><div class="small text-muted">{{ row.endpoint }}</div></td>
+          <td>{{ {'GET': 'Sayfa', 'POST': 'İşlem', 'UI': 'Arayüz'}.get(row.method, row.method) }}</td>
+          <td class="text-end num-cell">{{ row.count|num(0) }}</td>
+          <td class="text-nowrap small">{{ row.last_used.strftime('%d.%m.%Y') if row.last_used else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

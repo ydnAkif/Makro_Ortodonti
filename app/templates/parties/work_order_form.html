@@ -9,10 +9,9 @@
     <div>
         <span class="page-eyebrow">{% if work_order %}İş emri düzenle{% else %}Yeni iş emri{% endif %}</span>
         <h1 class="page-title">{% if work_order %}{{ work_order.patient_name }}{% elif party %}{{ party.display_name }}{% else %}İş emri ekle{% endif %}</h1>
-        <p class="page-lede">{% if work_order %}{{ party.display_name }} · {{ work_order.work_date.strftime('%d.%m.%Y') }}{% else %}Tarih, hasta ve işlemleri girin; fiyat katalogdan gelir. <kbd>⌘ Enter</kbd> kaydeder, <kbd>⇧⌘ Enter</kbd> kaydedip yenisini açar.{% endif %}</p>
+        <p class="page-lede">{% if work_order %}{{ party.display_name }} · {{ work_order.work_date.strftime('%d.%m.%Y') }}{% else %}Tarih, hasta ve işlemleri girin; fiyat katalogdan gelir. <kbd>⌘ Enter</kbd> kaydeder, <kbd>⇧⌘ Enter</kbd> kaydedip yenisini açar.{% endif %}{% if eur_to_try %} · Kur 1 € = {{ eur_to_try|num(4) }} ₺{% endif %}</p>
     </div>
 </header>
-{% from 'components/stats.html' import stat %}<div class="stat-strip form-context">{{ stat('Fiyat kaynağı', 'İşlem kataloğu', icon='journal-text') }}{{ stat('EUR / TRY', eur_to_try|num(4), note='Katalog fiyatlaması', icon='currency-exchange', tone='accent') }}</div>
 
 
 <div class="row">
@@ -114,14 +113,6 @@
                     </div>
 
                     <div class="row g-3 mt-2">
-                        <div class="col-12">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" id="is_remake" name="is_remake" {% if (f and f.get('is_remake')) or (not f and work_order and work_order.is_remake) %}checked{% endif %}>
-                                <label class="form-check-label fw-medium" for="is_remake">
-                                    <i class="bi bi-tools text-warning me-1" aria-hidden="true"></i>Tamir / Garanti (Ücretsiz Yeniden Yapım)
-                                </label>
-                            </div>
-                        </div>
                         <div class="col-12">
                             <label for="notes" class="form-label">Notlar</label>
                             <textarea class="form-control" id="notes" name="notes" rows="2">{{ f.get('notes', work_order.notes if work_order else '') or '' }}</textarea>

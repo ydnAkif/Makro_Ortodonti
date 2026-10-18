@@ -21,9 +21,9 @@
   {% if pending_send_count or overdue_count %}
   <div class="agenda-grid">
     {% if pending_send_count %}<a class="agenda-card is-warn" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-send" aria-hidden="true"></i><strong>{{ pending_send_count }}</strong><span>Gönderilmemiş özet</span><small>{{ months_tr[prev_period[1]] }} kapanışını aç →</small></a>{% endif %}
-    {% if overdue_count %}<a class="agenda-card is-warn" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>{{ overdue_count }}</strong><span>60 günü aşan borç</span><small>Tahsilatı planla →</small></a>{% endif %}
+    {% if overdue_count %}<a class="agenda-card is-warn" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>{{ overdue_count }}</strong><span>{{ setting_days('overdue_alert_days') }} günü aşan borç</span><small>Tahsilatı planla →</small></a>{% endif %}
   </div>
-  {% elif not missing_count %}<p class="agenda-clear"><i class="bi bi-check2-circle" aria-hidden="true"></i>Gönderilmemiş özet, 60 günü aşan borç veya eksik doktor bilgisi yok.</p>{% endif %}
+  {% elif not missing_count %}<p class="agenda-clear"><i class="bi bi-check2-circle" aria-hidden="true"></i>Gönderilmemiş özet, {{ setting_days('overdue_alert_days') }} günü aşan borç veya eksik doktor bilgisi yok.</p>{% endif %}
   <div class="system-health" aria-label="Doktor bilgisi, bağlantı ve yedek durumu">
     {% if missing_count %}<a class="system-health__item" href="{{ url_for('parties.list_parties', eksik=1) }}"><i class="bi bi-person-exclamation" aria-hidden="true"></i>{{ missing_count }} eksik doktor bilgisi · Tamamla →</a>{% endif %}
     <a {% if whatsapp_state != 'connected' %}id="wa-connect-banner"{% endif %} href="{{ url_for('whatsapp.index') }}" class="system-health__item{% if whatsapp_state != 'connected' %} is-warn{% endif %}"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp {{ 'bağlı' if whatsapp_state == 'connected' else ('bağlanıyor' if whatsapp_state == 'connecting' else 'bağlı değil') }}</a>
@@ -76,7 +76,7 @@
     </section>
 </div>
 {% set series_max = (work_series|map(attribute='value')|max) or 1 %}
-<details class="insight-disclosure" data-mobile-collapse open>
+<details class="insight-disclosure" open>
 <summary><span><i class="bi bi-bar-chart" aria-hidden="true"></i>Grafikler ve yoğunluk</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
 <div class="insight-grid">
   <section class="work-panel mb-0" aria-labelledby="trend-title">

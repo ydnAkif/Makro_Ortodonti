@@ -284,3 +284,102 @@ def scheduled_backup(app) -> None:
             logger.info("Otomatik yedekleme tamamlandı: %s", dest.name)
         except Exception:
             logger.exception("Otomatik yedekleme başarısız")
+
+
+def is_app_database(path: Path) -> bool:
+    """Sağlam bir SQLite dosyası ve bu uygulamanın veritabanı mı (doktor ve sürüm tabloları)?"""
+    import sqlite3
+
+    if not verify_backup(path):
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+    return {"parties", "settings", "users"} <= tables
+
+
+def _upgrade_schema() -> bool:
+    """Geri yüklenen eski yedeğin yapısını güncel sürüme getirir; değişiklik olduysa True."""
+    from flask import current_app
+    from flask_migrate import upgrade
+    from sqlalchemy import inspect, text
+
+    from app.extensions import db
+
+    def version() -> str | None:
+        with db.engine.connect() as connection:
+            if not inspect(connection).has_table("alembic_version"):
+                return None
+            return connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
+
+    before = version()
+    upgrade(directory=str(Path(current_app.root_path).parent / "migrations"))
+    return version() != before
+
+
+def restore_with_safety(source: Path) -> tuple[Path, bool]:
+    """Önce mevcut veritabanının doğrulanmış yedeğini alır, sonra geri yükler ve yapıyı günceller.
+
+    Güvenlik yedeği alınamazsa hiçbir şey değiştirilmez. Dönen yol bu güvenlik yedeğidir;
+    yanlış dosya seçildiyse aynı listeden geri dönülebilir.
+    """
+    if not is_app_database(source):
+        raise ValueError("Seçilen dosya bu uygulamanın sağlam bir veritabanı yedeği değil.")
+    safety = create_backup()
+    restore_backup(source)
+    upgraded = _upgrade_schema()
+    return safety, upgraded
+
+
+def save_uploaded_backup(stream) -> Path:
+    """Tarayıcıdan seçilen .db dosyasını yedek klasörüne yazar; geçersizse siler ve hata verir."""
+    name = f"makroortodonti_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.db"
+    target = _backup_dir() / name
+    stream.save(str(target))
+    if not is_app_database(target):
+        target.unlink(missing_ok=True)
+        raise ValueError("Seçilen dosya bu uygulamanın sağlam bir veritabanı yedeği değil.")
+    return target
+
+
+def browse_directories(raw: str | None) -> dict:
+    """İkinci yedek klasörü seçimi için yalnız klasörleri listeler (dosya içeriği okunmaz)."""
+    import os
+    import string
+
+    home = Path.home()
+    try:
+        current = Path(raw).expanduser().resolve() if raw else home
+        if not current.is_dir():
+            current = home
+    except (OSError, RuntimeError, ValueError):
+        current = home
+    try:
+        children = sorted(
+            (p for p in current.iterdir() if p.is_dir() and not p.name.startswith((".", "$"))),
+            key=lambda p: p.name.casefold(),
+        )
+    except OSError:
+        children = []
+    roots = [str(home)]
+    if os.name == "nt":
+        roots += [f"{letter}:\\" for letter in string.ascii_uppercase if Path(f"{letter}:\\").exists()]
+    else:
+        volumes = Path("/Volumes")
+        if volumes.is_dir():
+            roots += [str(p) for p in sorted(volumes.iterdir()) if p.is_dir()]
+        icloud = home / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
+        if icloud.is_dir():
+            roots.insert(1, str(icloud))
+    parent = current.parent if current.parent != current else None
+    return {
+        "path": str(current),
+        "parent": str(parent) if parent else None,
+        "dirs": [{"name": p.name, "path": str(p)} for p in children[:300]],
+        "roots": roots,
+    }

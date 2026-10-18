@@ -229,7 +229,7 @@ def index():
         )
         or 0
     )
-    overdue_count = sum(1 for debtor in cashflow.debtors if (debtor.oldest_days or 0) > 60)
+    overdue_count = len(cashflow.overdue_party_ids)
     recent_receipts = (
         db.session.execute(
             db.select(Receipt)

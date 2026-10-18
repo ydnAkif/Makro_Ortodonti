@@ -13,12 +13,11 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
     <link href="{{ url_for('static', filename='css/v6.css') }}?v={{ asset_version }}" rel="stylesheet" />
   </head>
-  <body{% if current_user.is_authenticated %} data-user-id="{{ current_user.id }}" data-notification-count="{{ notification_count }}"{% endif %}>
+  <body{% if current_user.is_authenticated %} data-user-id="{{ current_user.id }}" data-notification-count="{{ notification_count }}"{% if not notification_sound %} data-notification-sound="off"{% endif %}{% endif %}>
     <a class="skip-link" href="#main-content">Ana içeriğe geç</a>
-    {% include 'components/navbar.html' %}
 
     {% if current_user.is_authenticated and current_user.role != 'dentist' %}
-      <aside class="desktop-sidebar offcanvas-lg offcanvas-start" id="mobileSidebar" tabindex="-1" aria-label="Ana menü">
+      <aside class="desktop-sidebar" id="appSidebar" aria-label="Ana menü">
         {% include 'components/sidebar.html' %}
       </aside>
     {% endif %}
@@ -72,17 +71,6 @@
           %}
         </main>
 
-    {% if current_user.is_authenticated and current_user.role != 'dentist' %}
-    <nav class="mobile-bottom-nav" aria-label="Hızlı erişim">
-      <a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}" {% if request.endpoint == 'dashboard.index' %}aria-current="page"{% endif %}><i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Genel bakış</span></a>
-      <a href="{{ url_for('parties.list_parties') }}" class="{% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}active{% endif %}" {% if 'parties' in request.endpoint|default('') and 'work_order' not in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-person-vcard" aria-hidden="true"></i><span>Doktorlar</span></a>
-      <a href="{{ url_for('work_orders.list_work_orders') }}" class="{% if 'work_order' in request.endpoint|default('') %}active{% endif %}" {% if 'work_order' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>İş emirleri</span></a>
-      <a href="{{ url_for('makbuzlar.list_makbuzlar') }}" class="{% if 'makbuzlar' in request.endpoint|default('') %}active{% endif %}" {% if 'makbuzlar' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-file-text" aria-hidden="true"></i><span>Hesap özeti</span></a>
-      <a href="{{ url_for('payments.list_payments') }}" class="{% if 'payment' in request.endpoint|default('') %}active{% endif %}" {% if 'payment' in request.endpoint|default('') %}aria-current="page"{% endif %}><i class="bi bi-wallet2" aria-hidden="true"></i><span>Tahsilatlar</span></a>
-
-    </nav>
-
-    {% endif %}
 
     <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/app.js') }}?v={{ asset_version }}"></script>

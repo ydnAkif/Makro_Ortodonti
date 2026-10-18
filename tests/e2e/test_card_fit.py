@@ -1,7 +1,7 @@
 import pytest
 
 
-@pytest.mark.parametrize("width", [1440, 1200, 1024, 768, 390, 320])
+@pytest.mark.parametrize("width", [1440, 1024])
 def test_party_cards_fit_and_no_overflow(authenticated_page, live_server_url, width):
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 900})

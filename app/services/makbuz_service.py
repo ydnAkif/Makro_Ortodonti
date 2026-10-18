@@ -62,6 +62,10 @@ def generate_makbuz(party_id: int, year: int, month: int, vat_applied: bool, vat
     )
 
     subtotal = money(sum((wo.total_price for wo in work_orders), Decimal("0.00")))
+    if existing and (existing.payment_entries or existing.collected_amount > 0):
+        # Tahsilatlı dönemin kayıtlı KDV tercihi geçerlidir; doktorun sonradan değişen ayarı uygulanmaz.
+        vat_applied = bool(existing.vat_applied)
+        vat_rate = existing.vat_rate if existing.vat_rate is not None else vat_rate
     rate = (
         (existing.vat_rate if existing and existing.vat_applied == vat_applied else vat_rate)
         if vat_applied

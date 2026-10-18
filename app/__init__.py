@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "7.5.0"
+__version__ = "8.0.0"
 
 
 logger = logging.getLogger(__name__)
@@ -107,6 +107,9 @@ def create_app(config_class=Config) -> Flask:
     from .authz import has_permission
 
     app.jinja_env.globals["has_permission"] = has_permission
+    from .services.settings_service import get_int_setting
+
+    app.jinja_env.globals["setting_days"] = get_int_setting
 
     from .services.work_order_items import line_items
 
@@ -227,6 +230,7 @@ def create_app(config_class=Config) -> Flask:
 
         clinic_name = _get_cached_setting("clinic_name", "Makro Ortodonti")
         portal_enabled = _get_cached_setting("portal_enabled", "false") == "true"
+        notification_sound = _get_cached_setting("notification_sound", "true") != "false"
 
         now_mono = time.monotonic()
         if not app.testing and _rate_health_cache["val"] is not None and (now_mono - _rate_health_cache["ts"]) < 60:
@@ -275,6 +279,7 @@ def create_app(config_class=Config) -> Flask:
             "asset_version": f"{__version__}.{stamp}",
             "clinic_name": clinic_name,
             "portal_enabled": portal_enabled,
+            "notification_sound": notification_sound,
             "rate_health": rate_health,
             "page_url": _page_url,
             "sort_url": _sort_url,
@@ -315,6 +320,10 @@ def create_app(config_class=Config) -> Flask:
         result = db.session.execute(db.delete(LoginAttempt).where(LoginAttempt.created_at < cutoff))
         db.session.commit()
         print(f"Purged {result.rowcount or 0} login attempt rows older than 7 days")
+
+    from .services.usage_service import init_usage_tracking
+
+    init_usage_tracking(app)
 
     from .services.scheduler_service import init_scheduler
 

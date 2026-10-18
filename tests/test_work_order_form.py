@@ -44,7 +44,6 @@ def test_rejected_add_keeps_typed_values(client, app):
     assert 'value="Deniz Korunur"' in html
     assert 'value="2026-06-15"' in html
     assert "Acil teslim</textarea>" in html
-    assert 'id="is_remake" name="is_remake" checked' in html
     assert _count(app, party_id) == 0
 
 

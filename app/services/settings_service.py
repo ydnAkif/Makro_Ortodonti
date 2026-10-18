@@ -14,6 +14,22 @@ def get_setting(key: str, default: str = "") -> str:
     return value or default
 
 
+# Ayarlar > Hatırlatma ve uyarılar: (varsayılan, en az, en çok) gün.
+NUMBER_SETTINGS = {
+    "overdue_alert_days": (60, 15, 365),
+    "reminder_after_days": (15, 1, 120),
+    "reminder_cooldown_days": (7, 1, 60),
+}
+
+
+def get_int_setting(key: str) -> int:
+    default, low, high = NUMBER_SETTINGS[key]
+    try:
+        return min(max(int(get_setting(key, str(default))), low), high)
+    except ValueError:
+        return default
+
+
 def get_clinic_identity() -> dict[str, str]:
     """The three clinic-identity fields used on makbuz/report/work-order PDFs and pages."""
     return {

@@ -150,12 +150,12 @@ def record_payment(
     reference: str | None = None,
     notes: str | None = None,
     created_by_id: int | None = None,
+    oldest_first: bool = False,
 ) -> Receipt:
-    """Bir tahsilatı fişe bağlayarak kaydet.
+    """Bir tahsilatı fişe bağlayarak kaydet; bütün parçalar aynı fişe bağlanır.
 
-    Tutar önce seçilen dönemin açık bakiyesine, artan kısım eskiden yeniye
-    açık dönemlere, en son açılış borcuna dağıtılır. Bütün parçalar aynı
-    fişe bağlanır.
+    oldest_first=True (doktor bazlı tahsilat): açılış borcu → en eski ay → ... → bu dönem.
+    Aksi halde (dönem bazlı eski akış): seçilen dönem → eskiden yeniye aylar → açılış borcu.
     """
     amount = money(amount)
     if amount <= 0:
@@ -184,33 +184,19 @@ def record_payment(
         raise ValueError("Bakiye başka bir işlemde değişti; tahsilatı yeniden kontrol edin.")
 
     remaining = amount
-    targets = [makbuz] + [period.makbuz for period in statement.previous_periods]
-    for target in targets:
+    older = [period.makbuz for period in statement.previous_periods]
+    # Doktor bazlı tahsilat: önce açılış borcu, sonra en eski aydan yeniye (FIFO).
+    # Belirli bir dönem için girilen eski akış: önce o dönem, sonra eski aylar, en son açılış borcu.
+    order: list[Makbuz | None] = [None, *older, makbuz] if oldest_first else [makbuz, *older, None]
+    for target in order:
         if remaining <= 0:
             break
-        share = min(remaining, target.outstanding_amount)
-        if share <= 0:
-            continue
-        db.session.add(
-            MakbuzPayment(
-                makbuz=target,
-                receipt=receipt,
-                payment_date=payment_date,
-                amount=share,
-                method=method,
-                reference=reference,
-                notes=notes
-                if target is makbuz
-                else f"{receipt.receipt_no} · {makbuz.year}-{makbuz.month:02d} tahsilatından aktarım",
-            )
-        )
-        db.session.flush()
-        sync_makbuz_collection(target)
-        remaining -= share
-
-    if remaining > 0 and makbuz.party:
-        share = min(remaining, makbuz.party.previous_balance_outstanding)
-        if share > 0:
+        if target is None:
+            if not makbuz.party:
+                continue
+            share = min(remaining, makbuz.party.previous_balance_outstanding)
+            if share <= 0:
+                continue
             party_payment = PartyPayment(
                 party_id=makbuz.party.id,
                 receipt=receipt,
@@ -224,9 +210,32 @@ def record_payment(
             makbuz.party.previous_balance_payments.append(party_payment)
             db.session.flush()
             remaining -= share
+            continue
+        share = min(remaining, target.outstanding_amount)
+        if share <= 0:
+            continue
+        db.session.add(
+            MakbuzPayment(
+                makbuz=target,
+                receipt=receipt,
+                payment_date=payment_date,
+                amount=share,
+                method=method,
+                reference=reference,
+                notes=notes
+                if target is makbuz or oldest_first
+                else f"{receipt.receipt_no} · {makbuz.year}-{makbuz.month:02d} tahsilatından aktarım",
+            )
+        )
+        db.session.flush()
+        sync_makbuz_collection(target)
+        remaining -= share
 
     if remaining > 0:  # pragma: no cover - limit kontrolü bunu engeller
         raise ValueError("Ödeme dağıtılamadı.")
+    from app.services.einvoice_service import prepare_after_payment
+
+    prepare_after_payment([entry.makbuz for entry in receipt.makbuz_entries])
     return receipt
 
 
@@ -289,21 +298,21 @@ def _payment_anchor(party: Party) -> Makbuz | None:
 def party_open_accounts(party: Party) -> list[dict]:
     """Tahsilatın dağıtılacağı açık hesaplar, record_party_payment ile aynı sırada.
 
-    En yeni dönem, ardından eskiden yeniye diğer açık dönemler, en son açılış borcu.
+    Önce açılış (devreden) borcu, sonra en eski aydan en yeniye açık dönemler.
     """
     accounts: list[dict] = []
+    opening = money(party.previous_balance_outstanding)
+    if opening > 0:
+        accounts.append({"label": "Devreden (açılış) borcu", "outstanding": opening})
     anchor = _payment_anchor(party)
     if anchor is not None:
+        accounts += [
+            {"label": period.period_label, "outstanding": period.outstanding} for period in open_periods_before(anchor)
+        ]
         if anchor.outstanding_amount > 0:
             accounts.append(
                 {"label": f"{MONTH_NAMES[anchor.month]} {anchor.year}", "outstanding": anchor.outstanding_amount}
             )
-        accounts += [
-            {"label": period.period_label, "outstanding": period.outstanding} for period in open_periods_before(anchor)
-        ]
-    opening = money(party.previous_balance_outstanding)
-    if opening > 0:
-        accounts.append({"label": "Devreden (açılış) borcu", "outstanding": opening})
     return accounts
 
 
@@ -331,7 +340,7 @@ def record_party_payment(
     created_by_id: int | None = None,
     request_key: str | None = None,
 ) -> Receipt:
-    """Doktorun toplam bakiyesine tahsilat: dönem seçmeden, tek fişle dağıtır."""
+    """Doktorun toplam bakiyesine tahsilat: dönem seçmeden, tek fişle, en eski borçtan başlayarak dağıtır."""
     if request_key:
         if len(request_key) > 64:
             raise ValueError("Tahsilat işlem anahtarı geçersiz.")
@@ -361,7 +370,11 @@ def record_party_payment(
         notes=notes,
         created_by_id=created_by_id,
     )
-    receipt = record_opening_balance_payment(party, **kwargs) if anchor is None else record_payment(anchor, **kwargs)  # type: ignore[arg-type]
+    receipt = (
+        record_opening_balance_payment(party, **kwargs)  # type: ignore[arg-type]
+        if anchor is None
+        else record_payment(anchor, oldest_first=True, **kwargs)  # type: ignore[arg-type]
+    )
     receipt.request_key = request_key
     db.session.flush()
     return receipt

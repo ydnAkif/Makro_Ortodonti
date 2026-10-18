@@ -30,7 +30,7 @@ jobs:
           cache: "pip"
       - run: pip install -r requirements-dev.txt
       - name: Run unit and integration tests with coverage gate
-        run: pytest -m "not e2e" --cov=app --cov-report=term-missing --cov-fail-under=90
+        run: pytest -n auto -m "not e2e" --cov=app --cov-report=term-missing --cov-fail-under=90
 
   e2e:
     runs-on: ubuntu-latest

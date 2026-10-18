@@ -631,3 +631,13 @@ class EInvoiceDocument(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="prepared")
     payload_json: Mapped[str] = mapped_column(Text, nullable=False)
     source_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class FeatureUsage(Base):
+    """Günlük ekran/eylem kullanım sayısı; kişisel veri tutmaz."""
+
+    __tablename__ = "feature_usage"
+    endpoint: Mapped[str] = mapped_column(String(120), primary_key=True)
+    method: Mapped[str] = mapped_column(String(8), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

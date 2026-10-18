@@ -49,7 +49,7 @@
     {% for item in notifications %}
     <article class="notification-row{% if item.id not in read_ids %} is-unread{% endif %}">
         <div>
-            <span class="page-eyebrow">{{ {'whatsapp':'WhatsApp', 'overdue':'Gecikmiş borç', 'backup':'Yedekleme', 'rate':'Döviz kuru'}.get(item.kind, 'Uyarı') }}</span>
+            <span class="page-eyebrow">{{ {'whatsapp':'WhatsApp', 'overdue':'Gecikmiş borç', 'backup':'Yedekleme', 'rate':'Döviz kuru', 'makbuz':'Hesap özeti'}.get(item.kind, 'Uyarı') }}</span>
             <h2 class="h6"><a href="{{ item.target_url }}">{{ item.title }}</a></h2>
             <small>{{ item.created_at.strftime('%d.%m.%Y %H:%M') }}</small>
         </div>
