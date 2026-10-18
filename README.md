@@ -2,11 +2,11 @@
 
 Ortodonti laboratuvarı için doktor, iş emri, aylık hesap özeti ve tahsilat takibi. Flask, SQLAlchemy ve SQLite kullanır. Tutarlar TL olarak saklanır; işlem kataloğu EUR, USD ve TL fiyatlarını destekler.
 
-V6 yeni bir görsel dil ("Kontur": duru saf beyaz ve nötr serin gri zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/V6.md).
+V6 yeni bir görsel dil ("Kontur": duru saf beyaz ve nötr serin gri zemin, tek mor-indigo vurgu, sistem yazı tipi, tam koyu tema) ile tahsilat fişi, doktor cari ekstresi, nakit akışı tahmini ve kaçan arka plan işlerini telafi etmeyi getirir. [V6 notları](docs/arsiv/V6.md).
 
-V6.2 günlük akışı hızlandırır: tek ekranda tahsilat (dağılım önizlemeli), ay kapanışı, güne göre gruplanmış iş emri defteri, geçiş için Excel aktarımı ve hareketli geri bildirimler. [V6.2 notları](docs/V6.2.md).
+V6.2 günlük akışı hızlandırır: tek ekranda tahsilat (dağılım önizlemeli), ay kapanışı, güne göre gruplanmış iş emri defteri, geçiş için Excel aktarımı ve hareketli geri bildirimler. [V6.2 notları](docs/arsiv/V6.2.md).
 
-V6.5 Türkçe tutar biçimi, renkli gösterge şeritleri, toplu tahsilat ve sayfa geçişlerini getirir. [V6.5 notları](docs/V6.5.md). V7 teslimi: [docs/V7.md](docs/V7.md).
+V6.5 Türkçe tutar biçimi, renkli gösterge şeritleri, toplu tahsilat ve sayfa geçişlerini getirir. [V6.5 notları](docs/arsiv/V6.5.md). V7 teslimi: [docs/V7.md](docs/V7.md).
 
 V6.1 doktora giden belgeleri sadeleştirir: hesap özeti PDF'i ve ekranında aparey ve ekstra işlemler ayrı sütunlarda değil, tek listede kalem kalem ve TL tutarıyla yazar. Hesap özeti ekranı yeni tasarıma taşındı, açılır listelerdeki görünüm hatası ve rapor PDF'lerindeki taşmalar düzeltildi, kullanılmayan kod kaldırıldı.
 

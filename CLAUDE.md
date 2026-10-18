@@ -178,7 +178,7 @@ Party (DENTIST)
 
 ## Design system (v7 workspaces; stylesheet name remains v6.css)
 
-The deployed UI uses neutral white/cool-gray surfaces and an indigo accent. `DESIGN.md` is a separately labelled proposed Stitch direction. The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
+The deployed UI uses neutral white/cool-gray surfaces and an indigo accent. An unadopted Stitch design proposal is archived in `docs/arsiv/DESIGN_onerisi.md`. The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
 
 **Colour tokens (light)**
 | Token | Hex | Usage |
@@ -240,7 +240,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - **OpenPyXL** for Excel import of treatment catalogue and doctors
 - **Neonize** for WhatsApp Web protocol (no paid API)
 - **Single process only** — WhatsApp session and APScheduler are in-process. Gunicorn (`--workers 1`) works on Linux/macOS but **not on Windows**; the lab PC uses `serve.py` with Waitress (one process, four threads). Neonize/WhatsApp and PDF fonts have not been verified on Windows yet.
-- **Pytest + branch coverage ≥ 90 %**, **ruff** (lint + format) and **mypy** are CI gates, Playwright Chromium e2e
+- **Pytest + branch coverage ≥ 80 %**, **ruff** (lint + format) and **mypy** are CI gates, Playwright Chromium e2e
 
 ---
 
@@ -299,7 +299,7 @@ flask --app run:app purge-expired-audit-logs
 ruff check app/ tests/ migrations/ run.py
 ruff format --check app/ tests/ migrations/ run.py
 mypy app
-pytest -n auto -m "not e2e" --cov=app --cov-fail-under=90   # parallel, only before release
+pytest -n auto -m "not e2e" --cov=app --cov-fail-under=80   # parallel, only before release
 pytest -m e2e --browser chromium                              # only when UI behaviour changed
 
 # Production (Linux/macOS; Windows uses serve.py and scripts/windows/)

@@ -19,7 +19,7 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] Doktor/dönem raporu PDF'lerinde taşan özet, yanlış rapor tarihi ve eksik "resmi fatura değildir" uyarısı düzeltildi.
 - [x] Ulaşılamayan kod kaldırıldı: 10 JSON uç noktası + PDF kuyruğu, eski /patients yönlendirmeleri, toplu özet oluştur/sil, ayar sıfırlama ve tüm veriyi silme rotaları, kullanılmayan yardımcılar, `users.api_token_hash` sütunu (migration 20261018_02).
 
-## V6.2 (18 Ekim 2026) · ayrıntı: docs/V6.2.md
+## V6.2 (18 Ekim 2026) · ayrıntı: docs/arsiv/V6.2.md
 
 - [x] Cari ekstrede ay ortasında biten aralıkta KDV'nin görünmemesi (doktor alacaklı görünüyordu) düzeltildi.
 - [x] İş emri formu: hata sonrası veri korunur, "Kaydet ve yenisini ekle", formda doktor seçimi, silmede 30 sn geri al.
@@ -29,7 +29,7 @@ Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 - [x] Doktora dönük metinlerde "Ödeme/Ödenen".
 - [x] Hareket ve kutlamalar; varlık önbelleği dosya zamanıyla sürümleniyor.
 
-## V6.5 (18 Ekim 2026) · ayrıntı: docs/V6.5.md
+## V6.5 (18 Ekim 2026) · ayrıntı: docs/arsiv/V6.5.md
 
 - [x] Türkçe tutar biçimi her yerde (`₺1.234,56`).
 - [x] İkonlu, bağlantılı, eğilim rozetli ve renkli gösterge şeridi tüm sayfalarda; bildirim yığını, sekmeler, numaralı sayfalama.

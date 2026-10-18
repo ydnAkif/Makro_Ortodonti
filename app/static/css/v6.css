@@ -21,7 +21,7 @@
     7. Yüzeyler ............ .panel, .work-panel, .toolbar-panel, .form-panel,
                              .disclosure-panel, .fact-list, .text-link
     8. Göstergeler ......... .stat-strip, .stat-cell, .stat-* (tonlar dahil)
-    9. Tablolar ............ .table, .data-table*, .table-options, .bulk-bar,
+    9. Tablolar ............ .table, .data-table*, .table-options,
                              satır durumları (tr.is-*)
    10. Rozetler ve durum ... .badge*, Bootstrap renk yardımcıları (.text-*,
                              .bg-*, .border), .connection-*, .age-chip
@@ -45,7 +45,7 @@
                              .typeahead-*, .catalog-*, .save-row, .price-diff
    20. Ayarlar ve diğer ekranlar
                              .settings-*, .mirror-form, .wa-*, .portal-*,
-                             .document-identifier, .import-menu
+                             .import-menu
    21. Menüler ve katmanlar  .dropdown-*, .modal*, komut paleti, .pagination,
                              .tooltip, .tip-*
    22. Giriş ekranı ........ .login-*
@@ -1761,10 +1761,6 @@ a.record-name:hover {
     color: var(--accent);
 }
 
-.col-w-checkbox {
-    width: 40px;
-}
-
 .is-credit {
     color: var(--pos);
 }
@@ -1799,41 +1795,6 @@ a.record-name:hover {
 .data-table-bulk { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface-sunken); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-md) var(--radius-md); font-size: .75rem; }
 .data-table-bulk.has-selection { background: var(--surface); border-color: var(--accent); box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05); animation: fade-in .16s var(--ease); }
 .data-table-bulk [data-bulk-count] { margin-right: auto; }
-
-/* Toplu işlem çubuğu (eski tablolar). */
-.bulk-bar {
-    position: sticky;
-    bottom: 12px;
-    z-index: 5;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(8px);
-    box-shadow: var(--shadow-md);
-    animation: rise-in 0.3s var(--ease) backwards;
-}
-
-.bulk-bar__count {
-    margin-right: auto;
-    color: var(--muted);
-    font-size: 0.84rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bulk-bar__count strong {
-    color: var(--ink);
-}
-
-.bulk-bar .form-control,
-.bulk-bar .form-select {
-    width: auto;
-}
 
 /* Satır durumları: seçili, işaretli (ay kapanışı), kaydedilmemiş/kaydedildi (katalog). */
 tr.is-selected > td {
@@ -3330,7 +3291,6 @@ a.agenda-card.is-warn:hover { border-top-color: var(--neg); }
 }
 
 .party-avatar,
-.avatar-circle,
 .doctor-portrait {
     display: inline-grid;
     place-items: center;
@@ -4855,9 +4815,6 @@ tr.is-dirty .save-row:not(:disabled):hover {
 .portal-statement .account-facts dd { font-size: 1.15rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
 @media (max-width: 991.98px) { .wa-workspace, .portal-grid { grid-template-columns: 1fr; } .wa-connection-column { position: static; } }
 
-.document-identifier { margin-top: 6px; font-size: .73rem; }
-.document-identifier > summary { color: var(--muted); cursor: pointer; }
-.document-identifier > code { display: block; max-width: 18rem; overflow-wrap: anywhere; color: var(--ink-2); padding-top: 6px; }
 
 /* --------------------------------------------------------------------------
    21. Menüler, modallar, komut paleti, sayfalama, ipuçları

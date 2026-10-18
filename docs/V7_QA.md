@@ -18,7 +18,7 @@ Başlangıç ölçümü: 580 birim/entegrasyon testi, %90,19 kapsam ve 15 Chromi
 ## Görsel ve erişilebilirlik
 
 - **36 ekran/durum × 2 genişlik × 2 tema = 144 birleşim.** 1440 px masaüstü ve 390 px telefon, açık ve koyu tema.
-- Her görünümde HTTP 200, axe `wcag2a`/`wcag2aa`, sayfa yatay taşması ve JavaScript hataları kontrol edildi. **0 axe ihlali, 0 sayfa taşması, 0 JavaScript hatası.** [Makine tarafından okunabilir sonuçlar](v7-ui-checks.json).
+- Her görünümde HTTP 200, axe `wcag2a`/`wcag2aa`, sayfa yatay taşması ve JavaScript hataları kontrol edildi. **0 axe ihlali, 0 sayfa taşması, 0 JavaScript hatası.** [Makine tarafından okunabilir sonuçlar](arsiv/v7-ui-checks.json).
 - Doktor sekmeleri (beşi), tablolar, ay kapanışı, tahsilat, nakit akışı, rapor alt sekmeleri, WhatsApp/mesaj araçları, ayar alt bölümleri, katalog, doktor/katalog/iş emri/eski dönem/devreden ödeme formları, iki aktarım, bildirimler, e-Fatura hazırlığı ve gerçek **hayali doktor oturumundaki** portal kontrol edildi.
 - Koyu masaüstü ve telefon görünümleri toplu temas sayfalarından incelendi; genel bakış, doktor alanı, portal ve dönem ödeme formu ayrıca tam boy açıldı. Takvim/pasif sayfalama kontrastı, para birimi etiketi ve eski ödeme formunun mobil taşması düzeltildi.
 - Genel bakışta iş emri kartı ile grafikler arasındaki büyük boşluk kaldırıldı; güncel hayali veriyle mesafe yaklaşık **43 px**. Son fişler ayrı üç sütunlu sıradır. Geometri regresyon testi grafiklerin karttan en fazla 80 px sonra başladığını doğrular.
