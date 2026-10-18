@@ -1047,42 +1047,105 @@ def delete_party(party_id):
     return redirect(url_for("parties.list_parties"))
 
 
+_RETURN_FIELDS = ("return_to", "return_view", "return_date", "return_year", "return_month", "return_search")
+
+
+def _active_dentist_choices() -> list[dict]:
+    parties = (
+        db.session.execute(
+            db.select(Party)
+            .where(Party.party_type == PartyType.DENTIST, Party.is_active.is_(True))
+            .order_by(tr_order(Party.name))
+        )
+        .scalars()
+        .all()
+    )
+    return [{"id": p.id, "name": p.display_name} for p in parties]
+
+
+def _render_work_order_form(party, work_order=None, form_data=None, status=200):
+    """Render the work order form; ``form_data`` refills it after a rejected submit."""
+    if work_order:
+        today = work_order.work_date.isoformat()
+    else:
+        today = parse_date(request.args.get("work_date", "")) or date.today()
+        today = today.isoformat()
+    return (
+        render_template(
+            "parties/work_order_form.html",
+            party=party,
+            work_order=work_order,
+            form_data=form_data or {},
+            dentists=[] if work_order else _active_dentist_choices(),
+            today=today,
+            ana_islemler_treatments=_get_treatments_by_category(TreatmentCategory.ANA_ISLEMLER),
+            ekstra_islemler_treatments=_get_treatments_by_category(TreatmentCategory.EKSTRA_ISLEMLER),
+            eur_to_try=_get_current_rate(),
+            usd_to_try=get_latest_usd_rate() or 0,
+        ),
+        status,
+    )
+
+
+def _create_work_order_from_form(party):
+    """Create a work order from the submitted form; keep the input on errors."""
+    try:
+        wo = PartyService.create_work_order(party.id, request.form)
+    except (ValueError, PermissionError) as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+        return _render_work_order_form(party, form_data=request.form, status=422)
+
+    if request.form.get("after_save") == "new":
+        flash(f"{wo.patient_name} iş emri eklendi. Sıradaki işi girebilirsiniz.", "success")
+        return_args = {key: request.form[key] for key in _RETURN_FIELDS if request.form.get(key)}
+        return redirect(
+            url_for(
+                "parties.new_work_order",
+                party_id=party.id,
+                work_date=wo.work_date.isoformat(),
+                **return_args,
+            )
+        )
+    flash("İş emri başarıyla eklendi.", "success")
+    return redirect(
+        url_for(
+            "parties.detail_party",
+            party_id=party.id,
+            year=wo.work_date.year,
+            month=wo.work_date.month,
+        )
+    )
+
+
+@parties_bp.route("/work-orders/new", methods=["GET", "POST"])
+@login_required
+@permissions_required("clinical.edit")
+def new_work_order():
+    """Work order form with the doctor chosen inside the form."""
+    source = request.form if request.method == "POST" else request.args
+    party_id = source.get("party_id", type=int)
+    party = db.session.get(Party, party_id) if party_id else None
+    if party is not None and (party.party_type != PartyType.DENTIST or not party.is_active):
+        party = None
+
+    if request.method == "POST":
+        if party is None:
+            flash("İş emri için bir doktor seçin.", "danger")
+            return _render_work_order_form(None, form_data=request.form, status=422)
+        return _create_work_order_from_form(party)
+
+    return _render_work_order_form(party)
+
+
 @parties_bp.route("/<int:party_id>/work-orders/add", methods=["GET", "POST"])
 @login_required
 @permissions_required("clinical.edit")
 def add_work_order(party_id):
     party = PartyService.get_party_or_404(party_id)
-
     if request.method == "POST":
-        try:
-            wo = PartyService.create_work_order(party_id, request.form)
-            flash("İş emri başarıyla eklendi.", "success")
-            return redirect(
-                url_for(
-                    "parties.detail_party",
-                    party_id=party.id,
-                    year=wo.work_date.year,
-                    month=wo.work_date.month,
-                )
-            )
-        except ValueError as exc:
-            flash(str(exc), "danger")
-            return redirect(url_for("parties.add_work_order", party_id=party.id))
-        except PermissionError as exc:
-            flash(str(exc), "danger")
-            return redirect(url_for("parties.detail_party", party_id=party.id))
-
-    today = date.today().isoformat()
-    return render_template(
-        "parties/work_order_form.html",
-        party=party,
-        work_order=None,
-        today=today,
-        ana_islemler_treatments=_get_treatments_by_category(TreatmentCategory.ANA_ISLEMLER),
-        ekstra_islemler_treatments=_get_treatments_by_category(TreatmentCategory.EKSTRA_ISLEMLER),
-        eur_to_try=_get_current_rate(),
-        usd_to_try=get_latest_usd_rate() or 0,
-    )
+        return _create_work_order_from_form(party)
+    return _render_work_order_form(party)
 
 
 @parties_bp.route("/<int:party_id>/work-orders/<int:wo_id>/edit", methods=["GET", "POST"])
@@ -1129,22 +1192,15 @@ def edit_work_order(party_id, wo_id):
                 )
             return redirect(url_for("parties.detail_party", party_id=party.id))
         except ValueError as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
-            return redirect(url_for("parties.edit_work_order", party_id=party.id, wo_id=wo.id))
+            wo = PartyService.get_work_order_or_404(party_id, wo_id)
+            return _render_work_order_form(party, work_order=wo, form_data=request.form, status=422)
         except PermissionError as exc:
             flash(str(exc), "danger")
             return redirect(url_for("parties.detail_party", party_id=party.id))
 
-    return render_template(
-        "parties/work_order_form.html",
-        party=party,
-        work_order=wo,
-        today=wo.work_date.isoformat(),
-        ana_islemler_treatments=_get_treatments_by_category(TreatmentCategory.ANA_ISLEMLER),
-        ekstra_islemler_treatments=_get_treatments_by_category(TreatmentCategory.EKSTRA_ISLEMLER),
-        eur_to_try=_get_current_rate(),
-        usd_to_try=get_latest_usd_rate() or 0,
-    )
+    return _render_work_order_form(party, work_order=wo)
 
 
 @parties_bp.route("/<int:party_id>/work-orders/<int:wo_id>/delete", methods=["POST"])

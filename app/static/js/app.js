@@ -412,7 +412,11 @@ document.addEventListener('DOMContentLoaded', function() {
             if (palette) { event.preventDefault(); bootstrap.Modal.getOrCreateInstance(palette).toggle(); }
         } else if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && editing) {
             var form = event.target.closest('form');
-            if (form && !form.hasAttribute('data-confirm') && !form.querySelector('[data-confirm]')) { event.preventDefault(); form.requestSubmit(); }
+            if (form && !form.hasAttribute('data-confirm') && !form.querySelector('[data-confirm]')) {
+                event.preventDefault();
+                var saveNew = event.shiftKey ? form.querySelector('[data-submit-new]') : null;
+                if (saveNew) { form.requestSubmit(saveNew); } else { form.requestSubmit(); }
+            }
         } else if (!editing && !document.querySelector('.modal.show')) {
             if (event.key === '/') {
                 var search = document.querySelector('#doctor-search, #doctor-workorder-query, #workorder-search, #catalog-search, input[name="search"]');

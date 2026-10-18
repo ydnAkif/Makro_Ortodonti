@@ -64,7 +64,7 @@ def test_edit_work_order_route(client, app):
         data={"work_date": "gecersiz-tarih"},
         follow_redirects=False,
     )
-    assert response.status_code == 302
+    assert response.status_code == 422
 
     response = client.post(
         f"/parties/{party_id}/work-orders/{wo_id}/edit",

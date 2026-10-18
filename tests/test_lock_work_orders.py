@@ -157,7 +157,7 @@ def test_cannot_add_work_order_with_negative_price(client, app):
         },
         follow_redirects=True,
     )
-    assert response.status_code == 200
+    assert response.status_code == 422
     assert "negatif olamaz".encode() in response.data
 
     with app.app_context():
