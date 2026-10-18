@@ -1,0 +1,1458 @@
+{
+  "date": "2026-10-18",
+  "source": "Only fictional /tmp demo data; Waitress on loopback; Chromium",
+  "viewports": [
+    1440,
+    390
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "combinations": 144,
+  "axe_violations": 0,
+  "horizontal_page_overflows": 0,
+  "javascript_errors": 0,
+  "results": [
+    {
+      "page": "dashboard",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctors",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-orders",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-ledger",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-payments",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-info",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "orders",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "statements",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "close",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "collect",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "payments",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "cashflow",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-delivery",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-users",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-backup",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-doctors",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-aging",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-vat",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp-messages",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-form",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-form",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "order-form",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "opening-form",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "info-import",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "migration-import",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "notifications",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "einvoices",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "portal",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "dashboard",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctors",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-orders",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-ledger",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-payments",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-info",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "orders",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "statements",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "close",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "collect",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "payments",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "cashflow",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-delivery",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-users",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-backup",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-doctors",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-aging",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-vat",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp-messages",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-form",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-form",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "order-form",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "opening-form",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "info-import",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "migration-import",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "notifications",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "einvoices",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "portal",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "dashboard",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctors",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-orders",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-ledger",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-payments",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-info",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "orders",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "statements",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "close",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "collect",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "payments",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "cashflow",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-delivery",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-users",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-backup",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-doctors",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-aging",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-vat",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp-messages",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-form",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-form",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "order-form",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "opening-form",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "info-import",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "migration-import",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "notifications",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "einvoices",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "portal",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "dashboard",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctors",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-orders",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-ledger",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-payments",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-info",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "orders",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "statements",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "close",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "collect",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "payments",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "cashflow",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-delivery",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-users",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "settings-backup",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-doctors",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-aging",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "reports-vat",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "whatsapp-messages",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-form",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-form",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "order-form",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "opening-form",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "info-import",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "migration-import",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "notifications",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "einvoices",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "portal",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "period-form",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-import",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-import",
+      "width": 1440,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "period-form",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-import",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-import",
+      "width": 1440,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "period-form",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-import",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-import",
+      "width": 390,
+      "theme": "light",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "period-form",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "doctor-import",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    },
+    {
+      "page": "catalog-import",
+      "width": 390,
+      "theme": "dark",
+      "status": 200,
+      "overflow": false,
+      "overflowing": [],
+      "violations": [],
+      "errors": []
+    }
+  ]
+}

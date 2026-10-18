@@ -2,7 +2,9 @@
 {% block title %}Ayarlar - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<header class="workspace-header"><div><h1>Ayarlar</h1><p>Laboratuvar bilgileri, gönderim ve hesap ayarları</p></div></header>
+<header class="page-head"><div><h1 class="page-title">Ayarlar</h1><p class="page-lede">Laboratuvar bilgileri, gönderim ve hesap ayarları</p></div></header>
+{% from 'components/stats.html' import stat %}<div class="stat-strip">{{ stat('Kayıtlı yedek', backups|length, note='Son 30 doğrulanmış kopya saklanır', icon='shield-check') }}{{ stat('Kullanıcı', users|length, note='Rol ve erişim yönetimi', icon='people') }}{{ stat('Doktor portalı', 'Açık' if settings.get('portal_enabled') == 'true' else 'Kapalı', icon='person-lock', tone='accent') }}</div>
+
 
 <div class="settings-layout" data-settings>
 <nav class="settings-nav" aria-label="Ayar bölümleri">

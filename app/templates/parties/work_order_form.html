@@ -12,11 +12,13 @@
         <p class="page-lede">{% if work_order %}{{ party.display_name }} · {{ work_order.work_date.strftime('%d.%m.%Y') }}{% else %}Tarih, hasta ve işlemleri girin; fiyat katalogdan gelir. <kbd>⌘ Enter</kbd> kaydeder, <kbd>⇧⌘ Enter</kbd> kaydedip yenisini açar.{% endif %}</p>
     </div>
 </header>
+{% from 'components/stats.html' import stat %}<div class="stat-strip form-context">{{ stat('Fiyat kaynağı', 'İşlem kataloğu', icon='journal-text') }}{{ stat('EUR / TRY', eur_to_try|num(4), note='Katalog fiyatlaması', icon='currency-exchange', tone='accent') }}</div>
+
 
 <div class="row">
     <div class="col-xl-10">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
+        <div class="work-panel">
+            <div class="panel-body">
                 <form method="POST" action="{{ url_for('work_orders.edit_work_order', party_id=party.id, wo_id=work_order.id) if work_order else url_for('work_orders.new_work_order') }}">
                     {% if ret.get('return_to') %}
                     <input type="hidden" name="return_to" value="{{ ret.get('return_to') }}">

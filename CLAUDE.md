@@ -1,4 +1,4 @@
-# Makro Ortodonti — Codebase Guide
+# Makro Ortodonti — Codebase Guide (v7.0.0)
 
 ## What this application is
 
@@ -45,7 +45,7 @@ run.py           Application entry point
 | `app/constants.py` | `MONTHS`, `MONTH_NAMES`, `VAT_RATE`, `MAKBUZ_STATUS_LABELS`, `TREATMENT_CATALOG` (single source for the treatment catalogue) |
 | `app/authz.py` | Central permission matrix (`admin = *`; `staff` limited) |
 | `app/services/makbuz_service.py` | Generates/syncs a monthly `Makbuz` from work orders |
-| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment` / `record_opening_balance_payment` (each creates one numbered `Receipt`), doctor-level `record_party_payment` + `party_open_accounts` / `allocate` (preview in the same order), `void_receipt`, `party_balance` |
+| `app/services/makbuz_account_service.py` | Statement maths: carried-over balance, KDV, `record_payment` / `record_opening_balance_payment` (each creates one numbered `Receipt`), doctor-level `record_party_payment` + `party_open_accounts` / `allocate` (preview in the same order), `void_receipt`, reference `party_balance` and grouped single-query `balances_for(party_ids)` |
 | `app/services/ledger_service.py` | Doctor cari ekstre: dated debit/credit lines (work orders, monthly KDV, receipts) with running balance; closing balance equals `party_balance`. The monthly KDV line is dated on that month's **last work order date** (not month end), otherwise a range ending mid-month shows the payment without the KDV |
 | `app/services/month_close_service.py` | Ay kapanışı: missing statements, pre-send checks (no phone, > 2× 3-month average, ₺0 with work, KDV doctor without KDV), drafts, last failed send per statement |
 | `app/services/migration_import_service.py` | Go-live Excel import: header-alias column detection per sheet, `build_plan` (dry run, duplicate key = doctor+date+patient+total) → `apply_plan` (one `generate_makbuz` per doctor-month); `template_workbook` |
@@ -62,7 +62,7 @@ run.py           Application entry point
 | `app/services/search_service.py` | `tr_fold` / `tr_sort_key` Turkish-aware search & sorting |
 | `app/static/css/v6.css` | **Design system** — the only stylesheet; all tokens live in its `:root` / `[data-bs-theme="dark"]` |
 
-Routes: `parties.py` (dentist CRUD, work orders incl. `/parties/work-orders/new` with in-form doctor picker, save-and-new, 30 s undo delete `/parties/work-orders/undo-delete`, live search, cari ekstre `/parties/<id>/ledger` + PDF + WhatsApp send, go-live import `/parties/gecis-aktarimi`), `makbuzlar.py` (generate/send/delete statements, month close `/makbuzlar/kapanis`), `payments.py` (doctor-level `/payments/collect`, per-period collections, opening-balance collections, receipts `/payments/receipts/<id>` + PDF + WhatsApp send + void, admin-only deletes), `whatsapp.py`, `reports.py` (incl. KDV doctors + PDF, cash flow `/reports/cashflow`), `treatments.py` (catalogue + Excel import), `settings.py` (clinic info, SMTP, backups, reset), `privacy.py` (KVKK audit/export/anonymise), `api.py` (only `/api/v1/search` for the ⌘K palette; session-only), `health.py`. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
+Routes: `parties.py` (doctor CRUD, workspace tabs, notes, selected export), `work_orders.py` (work orders, copy, undo and exports), `party_imports.py` (doctor import, go-live import and doctor-info preview/confirmation), `ledger.py` (cari ekstre + PDF/WhatsApp), `makbuzlar.py` (statements/month close), `payments.py` (collections/receipts/void), `notifications.py` (persistent centre/read state), `einvoices.py` (provider-free preparations), `whatsapp.py`, `reports.py`, `treatments.py`, `settings.py`, `privacy.py`, `api.py`, `health.py`, `portal.py`. Public URLs under `/parties` remain unchanged. Removed in v6.1 as unreachable: the other `/api/v1/*` endpoints and PDF job queue, `/patients/*` redirects, bulk statement generate/delete, settings reset/purge.
 
 ---
 
@@ -125,9 +125,9 @@ Party (DENTIST)
 | Sunday 03:00 | Purge old `LoginAttempt` rows |
 | 1st of month 03:30 | Purge `AuditLog` older than `AUDIT_RETENTION_DAYS` |
 
-`SCHEDULER_ENABLED=false` disables all jobs — use it whenever the app runs against a demo/copy database, otherwise catch-up backups of that database land in the real `data/backups/` and push real backups out of the 30-file window. On macOS the launchd agent (`bash scripts/install_backup_schedule.sh`) guarantees a nightly backup while the app is closed; **the Windows equivalent (Task Scheduler job for `db-tools backup` + start the app at login) is still to be built** — the lab PC needs it before go-live.
+`SCHEDULER_ENABLED=false` disables all jobs — use it whenever the app runs against a demo/copy database, otherwise catch-up backups of that database land in the real `data/backups/` and push real backups out of the 30-file window. On macOS the launchd agent (`bash scripts/install_backup_schedule.sh`) guarantees a nightly backup while the app is closed; **the Windows equivalent is in `scripts/windows/`**: Waitress startup at login and an independent 02:00 backup task. Follow `docs/WINDOWS.md`; target-machine acceptance is still required.
 
-## Design system (v6 "Kontur")
+## Design system (v7 workspaces; stylesheet name remains v6.css)
 
 The only stylesheet is `app/static/css/v6.css` (Bootstrap 5 stays for grid, modals, dropdowns). Every colour is a token; components never use raw colours. Dark mode redefines the same tokens under `[data-bs-theme="dark"]`; with no stored preference the theme follows the OS.
 
@@ -148,7 +148,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 
 **Type & layout**
 - System font stack (`-apple-system` / SF Pro on macOS); no web fonts are downloaded. All money uses tabular numerals.
-- Fixed left sidebar `--sidebar-width: 252px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
+- Fixed left sidebar `--sidebar-width: 244px` holding brand, ⌘K search, navigation, user menu and theme toggle; no desktop top bar. Phones get `.mobile-topbar` + `.mobile-bottom-nav`.
 - Radii `--radius-xs/sm/md/lg` = 5/8/11/16 px; shadows `--shadow-xs/sm/md`.
 
 **Component patterns**
@@ -168,6 +168,19 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - `[data-party-picker]` (app.js) — reusable Turkish-folded doctor combobox fed by a `<script type="application/json">`
 - Motion (end of v6.css + `window.MakroMotion` in app.js): entrance `rise-in`/`fade-in` on `main > *`, cards, rows; count-up on `.stat-strip strong`; `[data-celebrate="payment|connected"]` confetti; success alerts auto-close (6 s), flash category `undo` renders a "Geri al" form; POST submit buttons get `.is-busy` and block double submit. All of it is off under `prefers-reduced-motion` (e2e runs with `reduced_motion="reduce"`). Static assets are versioned `?v={{ asset_version }}` (version + file mtime) — keep it so changes are not hidden by the browser cache
 
+## V7 workspace contracts
+
+- Read `docs/V7.md`, `docs/V7_QA.md` and `docs/WINDOWS.md` for shipped behaviour and untested go-live checks.
+- Domain blueprints: `parties.py` owns doctor CRUD/workspace/notes; `work_orders.py`, `party_imports.py`, `ledger.py` own extracted routes. Endpoint namespaces changed; all public URL paths stay the same. Templates/API use the new namespaces.
+- Doctor tabs are `?sekme=ozet|isler|ekstre|odemeler|bilgiler`; old year/month/search links default to the work tab. A sticky account card shows global balance and latest receipt. Do not put a second unscoped collection link beside it.
+- `components/data_table.html` is the shared doctor/order/statement table: allowlisted server sorting with `?sirala=`, browser column preferences, row selection and a bulk bar. At 390 px rows become labelled cards. Order table is default; `?gorunum=defter` retains the daily book.
+- Dashboard columns must not stack two right-side panels and leave an empty left column. Charts follow the orders/receivables row; recent receipts are a separate compact grid. An e2e geometry check protects this.
+- `Notification` + `NotificationRead` persist operational alerts and per-user reads. `refresh_notifications()` runs with scheduler catch-up or explicit POST refresh; no notification state goes into Settings.
+- `Party.quick_note` (280 chars) and `reminder_date` are cleared on anonymisation. Doctor-info Excel uses header aliases, preview + explicit confirmation and a digest to reject stale previews. No actual doctor data belongs in fixtures or screenshots.
+- Prepared e-invoices use only current-month subtotal + KDV. `EInvoiceDocument` is an unsent JSON preparation; it is not an official invoice, XML validation or integrator. Taxpayer registration must be queried, never guessed from identifier length.
+- Fresh-database adoption uses current metadata in the original migration. New migrations must tolerate already-present current columns/tables as well as upgrading old production schemas. Test both fresh installation and a backup-copy round trip.
+- Demo/test startup must isolate `DATABASE_URL`, `BACKUP_DIR` and `WHATSAPP_SESSION_DIR`, with `SCHEDULER_ENABLED=false` and `WHATSAPP_AUTO_CONNECT=false`. The factory creates only the configured SQLite parent directory.
+
 ## Technology stack
 
 - **Python 3.13 / 3.14** (CI runs 3.13)
@@ -177,7 +190,7 @@ PDFs mirror the palette in `app/services/base_pdf.py` (the `AQUA*` attribute nam
 - **fpdf2** for Turkish PDF output
 - **OpenPyXL** for Excel import of treatment catalogue and doctors
 - **Neonize** for WhatsApp Web protocol (no paid API)
-- **Single process only** — WhatsApp session and APScheduler are in-process. Gunicorn (`--workers 1`) works on Linux/macOS but **not on Windows**; the lab PC needs a Windows-capable WSGI server (e.g. Waitress, one process) — not yet added. Neonize/WhatsApp and PDF fonts have not been verified on Windows yet.
+- **Single process only** — WhatsApp session and APScheduler are in-process. Gunicorn (`--workers 1`) works on Linux/macOS but **not on Windows**; the lab PC uses `serve.py` with Waitress (one process, four threads). Neonize/WhatsApp and PDF fonts have not been verified on Windows yet.
 - **Pytest + branch coverage ≥ 90 %**, **ruff** (lint + format) and **mypy** are CI gates, Playwright Chromium e2e
 
 ---
@@ -205,7 +218,7 @@ Admin-only: deleting parties and monthly statements (`billing.delete_makbuz`), v
 **e-Fatura decisions so far (2026-10-17):**
 - Official invoices only for doctors with `Party.applies_kdv`; others keep receiving the informational statement.
 - Integrator not chosen yet; it **must work from a dynamic IP** (API key/token auth, no static-IP whitelist). Turkcell e-Şirket was recommended (public REST + OpenAPI, self-service test key); Paraşüt is the alternative if the accountant already uses it.
-- Architecture: a provider-neutral core (UBL-TR document, numbering, ETTN/status storage, e-Fatura vs e-Arşiv decision via mükellef query, which doctors/months to invoice) plus one thin adapter per integrator. **Never ship an adapter that has not issued a real invoice in that integrator's test environment** (v5 removed an unverified Luca adapter for this reason). Reuse the `makbuzlar.luca_*` columns as neutral `einvoice_*` fields via migration.
+- Architecture: a provider-neutral core (UBL-TR document, numbering, ETTN/status storage, e-Fatura vs e-Arşiv decision via mükellef query, which doctors/months to invoice) plus one thin adapter per integrator. **Never ship an adapter that has not issued a real invoice in that integrator's test environment** (v5 removed an unverified Luca adapter for this reason). Migration `20261018_04` renames the `makbuzlar.luca_*` fields to `einvoice_*`, preserving values. `einvoice_service.py` contains a UBL-TR preparation model, atomic annual numbering and the `EInvoiceProvider` protocol; no real adapter or signed/schema-validated XML exists.
 - Open with the owner's accountant: monthly batch invoicing vs the 7-day invoicing rule, and the correct KDV rate (app uses 10 %).
 
 **Non-goals:**

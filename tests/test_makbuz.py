@@ -176,7 +176,7 @@ def test_party_detail_reflects_persisted_receipt_vat_and_formats_phone(client, a
     assert "₺1.100,00" in html
     assert "₺1.420,00" in html
 
-    year_html = client.get(f"/parties/{party_id}?view=year&year=2026").get_data(as_text=True)
+    year_html = client.get(f"/parties/{party_id}?sekme=bilgiler&view=year&year=2026").get_data(as_text=True)
     # Aylık satır ile yıl toplamı aynı KDV dahil tutarı göstermeli.
     assert year_html.count("₺1.100,00") >= 2
 

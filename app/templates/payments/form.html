@@ -2,41 +2,30 @@
 {% block title %}Ödeme Kaydet - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('payments.list_payments') }}">Tahsilatlar</a></li>
-            <li class="breadcrumb-item active">Ödeme Kaydet</li>
-        </ol>
-    </nav>
-</div>
-
+{% from 'components/stats.html' import stat %}
+<header class="page-head"><div><span class="page-eyebrow">Ay sonu</span><h1 class="page-title">Dönem ödemesi</h1><p class="page-lede">{{ makbuz.party.display_name }} · {{ makbuz.month }}/{{ makbuz.year }}</p></div></header>
+<div class="stat-strip form-context">{{ stat('Hesap / kayıt', effective_outstanding|tl, icon='wallet2', tone='accent') }}</div>
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0"><i class="bi bi-cash-coin"></i> Ödeme Kaydet</h5>
-                <small class="text-muted">{{ makbuz.party.name if makbuz.party else '-' }} · {{ makbuz.month }}/{{ makbuz.year }}</small>
-            </div>
-            <div class="card-body">
-                <div class="alert alert-info mb-3">
-                    <i class="bi bi-info-circle"></i>
-                    Dönem özeti tutarı: <strong>{{ (makbuz.grand_total)|tl }}</strong>
-                    · Bu dönem kalan: <strong>{{ (makbuz.outstanding_amount)|tl }}</strong>
-                    · Toplam açık bakiye: <strong>{{ (effective_outstanding)|tl }}</strong>
-                    {% if statement and statement.previous_balance > 0 %}<br><small>Önceki açık dönem devri: {{ (statement.previous_balance)|tl }}</small>{% endif %}
-                    {% if makbuz.party and makbuz.party.previous_balance_outstanding > 0 %}<br><small>Devreden borç: {{ (makbuz.party.previous_balance_outstanding)|tl }}</small>{% endif %}
-                    {% if makbuz.vat_applied %}<br><small>(Matrah {{ (makbuz.subtotal)|tl }} + KDV %{{ '{:.2f}'.format(makbuz.vat_rate) }})</small>{% endif %}
-                </div>
+        <div class="work-panel form-panel">
+            <div class="form-panel__body">
+                <section class="period-payment-summary mb-3" aria-label="Dönem ödeme dökümü"><dl>
+                    <div><dt>Dönem özeti tutarı</dt><dd>{{ makbuz.grand_total|tl }}</dd></div>
+                    <div><dt>Bu dönem kalan</dt><dd>{{ makbuz.outstanding_amount|tl }}</dd></div>
+                    <div><dt>Toplam açık bakiye</dt><dd>{{ effective_outstanding|tl }}</dd></div>
+                    {% if statement and statement.previous_balance > 0 %}<div><dt>Önceki açık dönem devri</dt><dd>{{ statement.previous_balance|tl }}</dd></div>{% endif %}
+                    {% if makbuz.party and makbuz.party.previous_balance_outstanding > 0 %}<div><dt>Devreden borç</dt><dd>{{ makbuz.party.previous_balance_outstanding|tl }}</dd></div>{% endif %}
+                    {% if makbuz.vat_applied %}<div><dt>Matrah / KDV</dt><dd>{{ makbuz.subtotal|tl }} / %{{ makbuz.vat_rate|num(0) }}</dd></div>{% endif %}
+                </dl></section>
                 <form method="POST" action="{{ url_for('payments.mark_paid', makbuz_id=makbuz.id) }}">
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
-                            <label class="form-label">Ödeme Tarihi <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control" name="paid_at" value="{{ today.isoformat() }}" required>
+                            <label for="field-paid-at" class="form-label">Ödeme Tarihi <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="field-paid-at" name="paid_at" value="{{ today.isoformat() }}" required>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Tutar (₺) <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" min="0.01" max="{{ '{:.2f}'.format(effective_outstanding) }}" class="form-control" name="paid_amount" autofocus data-select-on-focus value="{{ '{:.2f}'.format(makbuz.outstanding_amount) }}" required>
+                            <label for="field-paid-amount" class="form-label">Tutar (₺) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" max="{{ '{:.2f}'.format(effective_outstanding) }}" class="form-control" id="field-paid-amount" name="paid_amount" autofocus data-select-on-focus value="{{ '{:.2f}'.format(makbuz.outstanding_amount) }}" required>
                             <div class="form-text">
                                 {% if effective_outstanding > makbuz.outstanding_amount %}
                                 Dönem kalanı ({{ (makbuz.outstanding_amount)|tl }}) veya devreden dahil toplam açık bakiye ({{ (effective_outstanding)|tl }}) kadar ödeme girebilirsiniz.
@@ -46,8 +35,8 @@
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Ödeme Yöntemi <span class="text-danger">*</span></label>
-                            <select class="form-select" name="payment_method" required>
+                            <label for="field-payment-method" class="form-label">Ödeme Yöntemi <span class="text-danger">*</span></label>
+                            <select class="form-select" id="field-payment-method" name="payment_method" required>
                                 {% for key, label in method_labels.items() %}
                                 <option value="{{ key }}" {% if key == 'cash' %}selected{% endif %}>{{ label }}</option>
                                 {% endfor %}
@@ -56,12 +45,12 @@
                     </div>
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <label class="form-label">Referans No</label>
-                            <input type="text" class="form-control" name="payment_reference" placeholder="Çek no, işlem no vb.">
+                            <label for="field-payment-reference" class="form-label">Referans No</label>
+                            <input type="text" class="form-control" id="field-payment-reference" name="payment_reference" placeholder="Çek no, işlem no vb.">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Tahsilat Notu</label>
-                            <input type="text" class="form-control" name="notes" placeholder="Örn. Kalanı gelecek hafta ödenecek">
+                            <label for="field-notes" class="form-label">Tahsilat Notu</label>
+                            <input type="text" class="form-control" id="field-notes" name="notes" placeholder="Örn. Kalanı gelecek hafta ödenecek">
                         </div>
                     </div>
                     <hr>
@@ -79,15 +68,15 @@
                 <hr class="my-4">
                 <h6>Tahsilat geçmişi</h6>
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table table-sm align-middle mb-0 period-payment-history">
                         <thead><tr><th>Tarih</th><th>Yöntem</th><th>Referans / Not</th><th class="text-end">Tutar</th></tr></thead>
                         <tbody>
                             {% for entry in makbuz.payment_entries %}
                             <tr>
-                                <td>{{ entry.payment_date.strftime('%d.%m.%Y') }}</td>
-                                <td>{{ method_labels.get(entry.method, entry.method) }}</td>
-                                <td>{{ entry.reference or entry.notes or '-' }}</td>
-                                <td class="text-end fw-bold">{{ (entry.amount)|tl }}</td>
+                                <td data-label="Tarih">{{ entry.payment_date.strftime('%d.%m.%Y') }}</td>
+                                <td data-label="Yöntem">{{ method_labels.get(entry.method, entry.method) }}</td>
+                                <td data-label="Referans / Not">{{ entry.reference or entry.notes or '-' }}</td>
+                                <td data-label="Tutar" class="text-end fw-bold">{{ entry.amount|tl }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

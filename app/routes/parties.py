@@ -8,7 +8,7 @@ from decimal import Decimal
 from app.extensions import db
 from app.services.validation_service import month_arg, year_arg, parse_date
 from app.services.http_utils import content_disposition
-from app.models.models import Party, PartyType, WorkOrder, Makbuz, money
+from app.models.models import Party, PartyType, WorkOrder, Makbuz, MakbuzPayment, money
 from app.authz import permissions_required
 from app.services.party_service import PartyService
 from app.services.search_service import tr_contains, tr_order, tr_fold
@@ -55,7 +55,9 @@ def list_parties():
                 _blank(Party.phone),
                 db.and_(
                     Party.applies_kdv.is_(True),
-                    db.or_(_blank(Party.email), _blank(Party.tax_id), _blank(Party.tax_office)),
+                    db.or_(
+                        _blank(Party.email), _blank(Party.tax_id), _blank(Party.tax_office), _blank(Party.billing_title)
+                    ),
                 ),
             )
         )
@@ -71,7 +73,30 @@ def list_parties():
             )
         )
 
-    query = query.order_by(tr_order(Party.name))
+    month_scope = (Makbuz.party_id == Party.id, Makbuz.year == today.year, Makbuz.month == today.month)
+    month_total = db.select(Makbuz.grand_total).where(*month_scope).correlate(Party).scalar_subquery()
+    month_paid = (
+        db.select(db.func.sum(MakbuzPayment.amount)).join(Makbuz).where(*month_scope).correlate(Party).scalar_subquery()
+    )
+    legacy_paid = db.select(Makbuz.paid_amount).where(*month_scope).correlate(Party).scalar_subquery()
+    sort = request.args.get("sirala", "ad")
+    key = sort.lstrip("-")
+    column = {
+        "ad": tr_order(Party.name),
+        "telefon": Party.phone,
+        "kayit": Party.created_at,
+        "aylik": db.func.coalesce(month_total, 0),
+        "odenen": db.func.coalesce(month_paid, legacy_paid, 0),
+    }.get(key)
+    if key == "bakiye":
+        from sqlalchemy import case
+
+        candidate_ids = list(db.session.scalars(query.with_only_columns(Party.id)))
+        balances = balances_for(candidate_ids)
+        column = case(balances, value=Party.id, else_=0) if balances else Party.id
+    if column is None:
+        column = tr_order(Party.name)
+    query = query.order_by(column.desc() if sort.startswith("-") else column.asc(), Party.id)
     pagination = db.paginate(
         query, page=max(request.args.get("page", 1, type=int), 1), per_page=25, max_per_page=100, error_out=False
     )
@@ -539,9 +564,37 @@ def detail_party(party_id):
         else None
     )
 
+    default_tab = "isler" if any(key in request.args for key in ("view", "year", "month", "search")) else "ozet"
+    active_tab = request.args.get("sekme", default_tab)
+    if active_tab not in {"ozet", "isler", "ekstre", "odemeler", "bilgiler"}:
+        active_tab = "ozet"
+    from app.models.models import Receipt
+
+    receipts = list(
+        db.session.scalars(
+            db.select(Receipt)
+            .where(Receipt.party_id == party.id)
+            .order_by(Receipt.payment_date.desc(), Receipt.id.desc())
+        )
+    )
+    ledger = None
+    preset = "year"
+    if active_tab == "ekstre":
+        from app.routes.ledger import _ledger_from_request
+
+        ledger, preset = _ledger_from_request(party)
+    from app.services.ledger_service import PRESETS
+
     timeline = _party_timeline(party)
     return render_template(
         "parties/detail.html",
+        active_tab=active_tab,
+        receipts=receipts,
+        last_receipt=receipts[0] if receipts else None,
+        ledger=ledger,
+        preset=preset,
+        presets=PRESETS,
+        current_balance=account_outstanding,
         timeline=timeline,
         party=party,
         portal_user=portal_user,
@@ -792,3 +845,47 @@ def quick_note(party_id):
         db.session.commit()
         flash("Hızlı not kaydedildi.", "success")
     return redirect(url_for("parties.detail_party", party_id=party.id))
+
+
+@parties_bp.post("/selected.xlsx")
+@login_required
+@permissions_required("clinical.view")
+def export_selected_parties():
+    import io
+    from openpyxl import Workbook
+    from app.services.validation_service import neutralize_formula_prefix
+
+    ids = {int(value) for value in request.form.getlist("selected") if value.isdigit()}
+    if not ids or len(ids) > 250:
+        flash("1–250 doktor seçin.", "danger")
+        return redirect(url_for("parties.list_parties"))
+    doctors = list(
+        db.session.scalars(
+            db.select(Party)
+            .where(Party.id.in_(ids), Party.party_type == PartyType.DENTIST)
+            .order_by(tr_order(Party.name))
+        )
+    )
+    balances = balances_for([p.id for p in doctors])
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Doktorlar"
+    sheet.append(["Doktor", "Telefon", "E-posta", "Açık bakiye (TL)"])
+    for doctor in doctors:
+        sheet.append(
+            [
+                neutralize_formula_prefix(doctor.name),
+                neutralize_formula_prefix(doctor.phone or ""),
+                neutralize_formula_prefix(doctor.email or ""),
+                str(balances[doctor.id]),
+            ]
+        )
+    sheet.append(["Bilgilendirme amaçlıdır; resmi fatura değildir."])
+    out = io.BytesIO()
+    workbook.save(out)
+    workbook.close()
+    return Response(
+        out.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": content_disposition("secili_doktorlar.xlsx", download=True)},
+    )

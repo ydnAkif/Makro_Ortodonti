@@ -1,6 +1,6 @@
-# Yapılacaklar · V6.5
+# Yapılacaklar · V7.0
 
-Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
+Son güncelleme: 18 Ekim 2026. [V7 notları ve ekranlar](docs/V7.md).
 
 ## V6'da tamamlandı
 
@@ -34,14 +34,26 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Türkçe tutar biçimi her yerde (`₺1.234,56`).
 - [x] İkonlu, bağlantılı, eğilim rozetli ve renkli gösterge şeridi tüm sayfalarda; bildirim yığını, sekmeler, numaralı sayfalama.
 - [x] Toplu tahsilat / toplu özet silme, borçlu filtresi, katalogda satır içi kaydet, ⌘K komutları, doktor zaman çizelgesi, genel bakış grafikleri.
-- [ ] v7: `docs/V7_PROMPT.md` (Windows kurulumu, yeni bilgi mimarisi, bildirim merkezi, N+1 düzeltmesi, e-Fatura çekirdeği).
+
+## V7 (18 Ekim 2026) · ayrıntı: docs/V7.md
+
+- [x] Waitress `serve.py`, PowerShell kurulum/başlangıç/Görev Zamanlayıcı/yedek betikleri; Windows rehberi.
+- [x] İki seviyeli daraltılabilir menü; doktor sekmeleri ve yapışkan hesap kartı; yapılacak kartları ve dönem seçimi.
+- [x] Ortak sıralanabilir, sütun tercihli, seçilebilir tablolar; mobil kart satırları; genel bakıştaki büyük boşluğun giderilmesi.
+- [x] WhatsApp, Ayarlar, Raporlar, portal ve formlarda ortak tasarım; açık/koyu ve 390/1440 px görsel kontroller.
+- [x] Doktor bilgisi Excel önizleme/onay aktarımı; bildirim merkezi; hızlı not/hatırlatma; iş emri kopyalama; son açılanlar ve Alt+Enter.
+- [x] Tek sorguda toplu bakiyeler, route dosyalarının ayrılması ve eski stil kurallarının temizliği.
+- [x] Sağlayıcısız UBL-TR hazırlık modeli, numara/ETTN/durum ve Faturalanacaklar; nötr alan migration'ı.
+- [x] Gerçek yedeğin kopyasında 237 bakiye ve sağlayıcı alanı korunumu; sıfırdan kurulum testi.
+- [ ] Windows hedef cihaz kabulü (betikler, görevler, Neonize/WhatsApp, DejaVu PDF) — **Windows'ta denenmedi**.
 
 ## Canlıya geçiş · 1 Ocak 2027 (Windows)
 
 - [x] **Excel aktarımı:** Doktorlar → Geçiş aktarımı (başlık adına göre sütun tanıma, önizleme, mükerrer koruması, şablon). Sahibin gerçek dosyası gelince önizlemede denenmeli; tanınmayan başlık varsa `HEADER_ALIASES`'a eklenir. Aktarımdan önce `db-tools backup`.
-- [ ] **Doktor bilgileri:** e-posta, TCKN/VKN, vergi dairesi ve fatura ünvanını Excel ile toplu güncelleme. ("Eksik bilgi" listesi v6.2'de eklendi.)
+- [x] **Doktor bilgileri aktarımı:** başlık tanıma, önizleme ve onayla e-posta, TCKN/VKN, vergi dairesi ve fatura ünvanı güncelleme. Gerçek dosya sahibi tarafından denenmeli.
 - [ ] **Geçiş temizliği:** gerçek veritabanındaki deneme iş emri ve özetin yedek alınarak temizlenmesi.
-- [ ] **Windows kurulumu:** Windows'ta çalışan tek işlemli sunucu (ör. Waitress), oturum açılınca otomatik başlama, Görev Zamanlayıcı ile gece yedeği; WhatsApp (Neonize) ve PDF Türkçe yazı tiplerinin Windows'ta denenmesi.
+- [x] **Windows kurulum araçları:** Waitress, oturum açılışı ve gece yedeği betikleri hazır.
+- [ ] **Windows kabulü:** sahibin bilgisayarında kurulum, oturum/uyku/yedek, WhatsApp ve Türkçe PDF denemesi; [rehber](docs/WINDOWS.md).
 - [ ] **Aylık gönderim:** otomatik WhatsApp gönderimini açıp Şubat 2027'nin ilk günlerinde ilk gerçek gönderimi izlemek.
 
 ## e-Fatura
@@ -49,7 +61,8 @@ Son güncelleme: 17 Ekim 2026. [V6 notları ve ekranlar](docs/V6.md).
 - [x] Kapsam: resmi fatura yalnızca KDV uygulanan doktorlara.
 - [ ] Entegratör seçimi (sahip): **dinamik IP ile çalışmalı** (IP kısıtlaması olmadan API anahtarı/token). Öneri Turkcell e-Şirket; alternatif Paraşüt.
 - [ ] Mali müşavire sorulacak: aylık toplu faturanın 7 gün kuralıyla uyumu, doğru KDV oranı (uygulama %10 kullanıyor).
-- [ ] Entegratörden bağımsız çekirdek: UBL-TR belge, numara/ETTN/durum kaydı, mükellef sorgusuyla e-Fatura / e-Arşiv ayrımı.
+- [x] Entegratörden bağımsız hazırlık çekirdeği: UBL-TR alan modeli, numara/ETTN/durum, protokol ve sahte sağlayıcı testleri.
+- [ ] Seçilen sağlayıcıyla mükellef sorgusu, imzalı XML ve güncel GİB XSD/Schematron doğrulaması; test faturası olmadan adaptör yazılmaz.
 - [ ] Seçilen entegratör için bağlantı katmanı; test ortamında gerçek fatura kesilip doğrulanmadan canlıya alınmaz.
 
 ## Diğer

@@ -120,6 +120,7 @@ class Party(Base, TimestampMixin):
                     ("e-posta", self.email),
                     ("TCKN/VKN", self.tax_id),
                     ("vergi dairesi", self.tax_office),
+                    ("fatura ünvanı", self.billing_title),
                 )
                 if not (value or "").strip()
             ]

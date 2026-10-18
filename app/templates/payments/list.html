@@ -3,7 +3,7 @@
 
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header"><div><h1>Tahsilatlar</h1><p>Bekleyen ödemeleri kaydedin ve doktor bakiyelerini izleyin.</p></div>{% if has_permission(current_user, 'billing.edit') %}<div class="workspace-actions"><a href="{{ url_for('payments.collect') }}" class="btn btn-success btn-sm" data-shortcut-new><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a></div>{% endif %}</header>
+<header class="page-head"><div><h1 class="page-title">Tahsilatlar</h1><p class="page-lede">Bekleyen ödemeleri kaydedin ve doktor bakiyelerini izleyin.</p></div>{% if has_permission(current_user, 'billing.edit') %}<div class="page-actions"><a href="{{ url_for('payments.collect') }}" class="btn btn-success btn-sm" data-shortcut-new><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a></div>{% endif %}</header>
 <div class="stat-strip" aria-label="Tahsilat özeti">
   {{ stat('Aylık özet toplamı', grand_billed|tl, note='Seçili dönem', icon='file-earmark-text', href=url_for('makbuzlar.list_makbuzlar')) }}
   {{ stat('Tahsil edilen', grand_paid|tl, note='%' ~ ('%.0f'|format((grand_paid * 100 / grand_billed) if grand_billed else 0)) ~ ' tahsil oranı', icon='wallet2', tone='positive') }}
@@ -39,7 +39,7 @@
             <div class="work-panel__header">
                 <div><h2>Ödeme bekleyenler</h2><p>Ödemeyi aldığınızda kaydı tamamlayın.</p></div>
             </div>
-            <div class="card-body {% if pending_makbuzlar or previous_balance_rows %}p-0{% endif %}">
+            <div class="panel-body {% if pending_makbuzlar or previous_balance_rows %}p-0{% endif %}">
                 {% if pending_makbuzlar or previous_balance_rows %}
                 <form method="POST" action="{{ url_for('payments.bulk_pending') }}" id="bulk-pending-form" data-no-busy>
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -207,16 +207,16 @@
 
     <!-- Doctor Summary Tab Pane -->
     <div class="tab-pane fade {% if active_tab == 'summary' %}show active{% endif %}" id="history-pane" role="tabpanel">
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
+        <div class="work-panel mb-4">
+            <div class="panel-body">
                 <form method="GET" action="{{ url_for('payments.list_payments') }}" class="row g-3">
                     <div class="col-md-4">
-                        <label class="form-label">Doktor Ara</label>
-                        <input type="text" class="form-control" name="search" value="{{ search }}" placeholder="Doktor adı...">
+                        <label for="field-search" class="form-label">Doktor Ara</label>
+                        <input type="text" class="form-control" id="field-search" name="search" value="{{ search }}" placeholder="Doktor adı...">
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Yıl</label>
-                        <select name="year" class="form-select">
+                        <label for="field-year" class="form-label">Yıl</label>
+                        <select id="field-year" name="year" class="form-select">
                             <option value="">Tüm Yıllar</option>
                             {% for y in years %}
                             <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
@@ -235,8 +235,8 @@
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-0">
+        <div class="work-panel">
+            <div class="panel-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">

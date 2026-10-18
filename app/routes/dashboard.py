@@ -1,6 +1,6 @@
-from flask import Blueprint, render_template, redirect, url_for
+from flask import Blueprint, render_template, redirect, url_for, request
 from flask_login import login_required, current_user
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app.extensions import db
 from app.models.models import Party, PartyType, ExchangeRate, WorkOrder, Makbuz, User, money
@@ -25,12 +25,24 @@ def index():
     today = date.today()
     current_month = today.month
     current_year = today.year
+    period = request.args.get("donem", "bu-ay")
+    if period not in {"bu-ay", "gecen-ay", "yil"}:
+        period = "bu-ay"
+    end = date(today.year + (today.month == 12), today.month % 12 + 1, 1)
+    start = today.replace(day=1)
+    if period == "gecen-ay":
+        end = start
+        start = (start - timedelta(days=1)).replace(day=1)
+    elif period == "yil":
+        start = date(today.year, 1, 1)
+        end = date(today.year + 1, 1, 1)
+    period_title = {"bu-ay": "Bu ay", "gecen-ay": "Geçen ay", "yil": "Bu yıl"}[period]
 
     monthly_work_orders = (
         db.session.execute(
             db.select(db.func.count(WorkOrder.id)).where(
-                extract("year", WorkOrder.work_date) == current_year,
-                extract("month", WorkOrder.work_date) == current_month,
+                WorkOrder.work_date >= start,
+                WorkOrder.work_date < end,
             )
         ).scalar()
         or 0
@@ -39,8 +51,8 @@ def index():
     monthly_total_try = (
         db.session.execute(
             db.select(db.func.coalesce(db.func.sum(WorkOrder.total_price), 0)).where(
-                extract("year", WorkOrder.work_date) == current_year,
-                extract("month", WorkOrder.work_date) == current_month,
+                WorkOrder.work_date >= start,
+                WorkOrder.work_date < end,
             )
         ).scalar()
         or 0
@@ -198,6 +210,10 @@ def index():
     from app.models.models import Receipt
 
     cashflow = build_cashflow(today)
+    from app.services.cashflow_service import _collections_by_month
+
+    period_collected = money(sum(_collections_by_month(start, end - timedelta(days=1)).values(), Decimal("0.00")))
+    missing_count = sum(bool(doctor.missing_fields) for doctor in active_doctors)
     prev_year, prev_month = (current_year - 1, 12) if current_month == 1 else (current_year, current_month - 1)
     pending_send_count = (
         db.session.scalar(
@@ -231,6 +247,10 @@ def index():
                 .order_by(Party.reminder_date, Party.id)
             )
         ),
+        period=period,
+        period_title=period_title,
+        period_collected=period_collected,
+        missing_count=missing_count,
         cf=cashflow,
         greeting=greeting,
         pending_send_count=pending_send_count,

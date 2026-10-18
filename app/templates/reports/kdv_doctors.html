@@ -3,12 +3,12 @@
 
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header">
+<header class="page-head">
   <div>
-    <h1>Aylık KDV Doktorları</h1>
-    <p>Yalnızca doktor kartında KDV uygulanan olarak işaretlenen hekimler.</p>
+    <h1 class="page-title">Aylık KDV Doktorları</h1>
+    <p class="page-lede">Yalnızca doktor kartında KDV uygulanan olarak işaretlenen hekimler.</p>
   </div>
-  <div class="workspace-actions">
+  <div class="page-actions">
     <a href="{{ url_for('reports.kdv_doctors_pdf', year=year, month=month) }}" class="btn btn-primary" target="_blank" rel="noopener">
       <i class="bi bi-file-earmark-pdf me-1"></i>PDF indir
     </a>

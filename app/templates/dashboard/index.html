@@ -7,7 +7,7 @@
   <div>
     <span class="page-eyebrow">{{ today.day }} {{ months_tr[today.month] }} {{ today.year }}</span>
     <h1 class="page-title">{{ greeting }}, {{ current_user.full_name.split(' ')[0] }}</h1>
-    <p class="page-lede">{{ total_dentists }} aktif doktor · bu ay {{ monthly_work_orders }} iş emri</p>
+    <p class="page-lede">{{ total_dentists }} aktif doktor · {{ period_title|lower }} {{ monthly_work_orders }} iş emri</p>
   </div>
   <div class="page-actions">
     <a href="{{ url_for('payments.list_payments') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-wallet2" aria-hidden="true"></i>Tahsilatlar</a>
@@ -15,31 +15,24 @@
   </div>
 </header>
 
-<div class="today-strip" aria-label="Bugün dikkat isteyenler">
-  {% if pending_send_count %}
-  <a class="today-chip is-warn" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-calendar-check" aria-hidden="true"></i>{{ months_tr[prev_period[1]] }} kapanışı: {{ pending_send_count }} özet gönderilmedi</a>
-  {% endif %}
-  {% if overdue_count %}
-  <a class="today-chip is-warn" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i>{{ overdue_count }} doktorun 60 günü aşan borcu var</a>
-  {% endif %}
-  {% if whatsapp_state == 'connected' %}
-  <span class="today-chip is-ok"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp bağlı</span>
-  {% else %}
-  <a class="today-chip is-warn" id="wa-connect-banner" href="{{ url_for('whatsapp.index') }}"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp bağlı değil · Bağlan</a>
-  {% endif %}
-  <span class="today-chip{% if last_backup %} is-ok{% else %} is-warn{% endif %}"><i class="bi bi-shield-check" aria-hidden="true"></i>{% if last_backup %}Son yedek {{ last_backup.strftime('%d.%m %H:%M') }}{% else %}Henüz yedek yok{% endif %}</span>
-  {% if current_rate %}<span class="today-chip"><i class="bi bi-currency-exchange" aria-hidden="true"></i>Kur · EUR ₺{{ (current_rate.eur_to_try)|num(4) }}{% if current_usd_rate %} · USD ₺{{ (current_usd_rate)|num(4) }}{% endif %}</span>{% endif %}
-</div>
-
+<section class="daily-agenda" aria-labelledby="daily-title"><div class="section-heading"><div><span class="page-eyebrow">Günün odağı</span><h2 id="daily-title">Bugün yapılacaklar</h2></div><a class="text-link" href="{{ url_for('notifications.index') }}">Bildirim merkezi <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div>
+<div class="agenda-grid">
+<a class="agenda-card{% if pending_send_count %} is-warn{% endif %}" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-send" aria-hidden="true"></i><strong>{{ pending_send_count }}</strong><span>Gönderilmemiş özet</span><small>{{ months_tr[prev_period[1]] }} kapanışını aç →</small></a>
+<a class="agenda-card{% if overdue_count %} is-warn{% endif %}" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>{{ overdue_count }}</strong><span>60 günü aşan borç</span><small>Tahsilatı planla →</small></a>
+<a class="agenda-card{% if missing_count %} is-warn{% endif %}" href="{{ url_for('parties.list_parties', eksik=1) }}"><i class="bi bi-person-exclamation" aria-hidden="true"></i><strong>{{ missing_count }}</strong><span>Eksik doktor bilgisi</span><small>Bilgileri tamamla →</small></a>
+<div class="agenda-card{% if not last_backup %} is-warn{% endif %}"><i class="bi bi-shield-check" aria-hidden="true"></i><strong>{{ last_backup.strftime('%d.%m') if last_backup else '—' }}</strong><span>Son doğrulanmış yedek</span>{% if has_permission(current_user, 'settings.manage') %}<form method="POST" action="{{ url_for('settings.create_backup') }}"><button class="text-link" type="submit">Şimdi yedek al →</button></form>{% else %}<small>Yönetici yedek alabilir</small>{% endif %}</div>
+<a class="agenda-card{% if whatsapp_state != 'connected' %} is-warn{% endif %}" {% if whatsapp_state != 'connected' %}id="wa-connect-banner"{% endif %} aria-label="WhatsApp {{ 'bağlı' if whatsapp_state == 'connected' else 'bağlı değil' }}" href="{{ url_for('whatsapp.index') }}"><i class="bi bi-whatsapp" aria-hidden="true"></i><strong>{{ 'Bağlı' if whatsapp_state == 'connected' else 'Bağlı değil' }}</strong><span>WhatsApp oturumu</span><small>{{ 'Gönderim ekranını aç' if whatsapp_state == 'connected' else 'Bağlantıyı kur' }} →</small></a>
+</div></section>
 {% if reminders %}
 <section class="work-panel" aria-labelledby="reminders-title"><div class="work-panel__header"><div><h2 id="reminders-title">Bugün hatırlatılacaklar</h2><p>Bugün ve önceki günlerden bekleyen kısa notlar</p></div></div>
 {% for doctor in reminders %}<div class="notification-row"><div><a class="record-name" href="{{ url_for('parties.detail_party', party_id=doctor.id) }}">{{ doctor.display_name }}</a><p class="mb-0">{{ doctor.quick_note }}</p><small>{{ doctor.reminder_date.strftime('%d.%m.%Y') }}</small></div><form method="POST" action="{{ url_for('parties.quick_note', party_id=doctor.id) }}"><input type="hidden" name="quick_note" value="{{ doctor.quick_note or '' }}"><button class="btn btn-sm btn-outline-secondary">Hatırlatmayı tamamla</button></form></div>{% endfor %}</section>
 {% endif %}
+<div class="section-heading financial-heading"><h2>Hesapların görünümü</h2><nav class="segmented" aria-label="Genel bakış dönemi">{% for key, label in [('bu-ay','Bu ay'),('gecen-ay','Geçen ay'),('yil','Yıl')] %}<a href="{{ url_for('dashboard.index', donem=key) }}"{% if period == key %} class="active" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></div>
 {% set prev_work = work_series[-2].value if work_series|length > 1 else 0 %}
 {% set prev_cf = cf.months[-2].collected if cf.months|length > 1 else 0 %}
 <div class="stat-strip" aria-label="Bu ayın özeti">
-  {{ stat('Bu ay iş tutarı', monthly_total_try|tl, note=monthly_work_orders ~ ' iş emri · KDV hariç', icon='clipboard2-pulse', href=url_for('work_orders.list_work_orders', view='month'), trend=pct_change(monthly_total_try, prev_work)) }}
-  {{ stat('Bu ay tahsil edilen', cf.this_month|tl, note=('Hedef ' ~ (cf.target|tl) ~ ' · %' ~ cf.target_progress) if cf.target else ('Geçen yıl bu ay ' ~ (cf.same_month_last_year|tl)), icon='wallet2', tone='positive', href=url_for('payments.list_payments', tab='paid'), trend=pct_change(cf.this_month, prev_cf)) }}
+  {{ stat(period_title ~ ' iş tutarı', monthly_total_try|tl, note=monthly_work_orders ~ ' iş emri · KDV hariç', icon='clipboard2-pulse', href=url_for('work_orders.list_work_orders', view='month'), trend=pct_change(monthly_total_try, prev_work) if period == 'bu-ay' else none) }}
+  {{ stat(period_title ~ ' tahsil edilen', period_collected|tl, note=('Hedef ' ~ (cf.target|tl) ~ ' · %' ~ cf.target_progress) if cf.target else ('Geçen yıl bu ay ' ~ (cf.same_month_last_year|tl)), icon='wallet2', tone='positive', href=url_for('payments.list_payments', tab='paid'), trend=pct_change(cf.this_month, prev_cf) if period == 'bu-ay' else none) }}
   {{ stat('Toplam açık bakiye', total_alacak_try|tl, note=doctor_balances|length ~ ' doktor · tüm dönemler', icon='hourglass-split', tone='balance', href=url_for('reports.cashflow') ~ '#debtors') }}
   {{ stat('30 günde beklenen', cf.expected_30|tl, note='Nakit akışı tahmini', icon='graph-up-arrow', tone='accent', href=url_for('reports.cashflow')) }}
 </div>
@@ -63,8 +56,7 @@
     </tbody></table></div>
   </section>
 
-  <div class="d-grid gap-3">
-    <section class="work-panel mb-0" aria-labelledby="receivables-title">
+  <section class="work-panel mb-0" aria-labelledby="receivables-title">
       <div class="work-panel__header"><div><h2 id="receivables-title">Tahsilat bekleyenler</h2><p>En yüksek açık bakiyeler</p></div><a class="text-link" href="{{ url_for('reports.cashflow') }}#debtors">Tümü <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
       <div class="receivable-list">
       {% for row in doctor_balances[:6] %}
@@ -74,18 +66,6 @@
       {% endfor %}
       </div>
     </section>
-
-    <section class="work-panel mb-0" aria-labelledby="receipts-title">
-      <div class="work-panel__header"><div><h2 id="receipts-title">Son tahsilat fişleri</h2><p>Kasaya giren son ödemeler</p></div><a class="text-link" href="{{ url_for('payments.list_payments', tab='paid') }}">Tümü <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
-      <div class="receivable-list">
-      {% for receipt in recent_receipts %}
-        <div class="receivable-row"><div class="min-w-0"><a class="record-name" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.party.name }}</a><small class="record-meta"><span class="receipt-no">{{ receipt.receipt_no }}</span> · {{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></div><span class="receivable-amount is-credit" style="color: var(--pos)">+{{ receipt.amount|tl }}</span></div>
-      {% else %}
-        <div class="empty-state-card"><i class="bi bi-receipt" aria-hidden="true"></i><h5>Henüz tahsilat yok</h5><p>Kaydedilen ödemeler burada fiş numarasıyla görünür.</p></div>
-      {% endfor %}
-      </div>
-    </section>
-  </div>
 </div>
 {% set series_max = (work_series|map(attribute='value')|max) or 1 %}
 <div class="insight-grid">
@@ -112,4 +92,14 @@
     </div>
   </section>
 </div>
+<section class="work-panel compact-receipts" aria-labelledby="receipts-title">
+      <div class="work-panel__header"><div><h2 id="receipts-title">Son tahsilat fişleri</h2><p>Kasaya giren son ödemeler</p></div><a class="text-link" href="{{ url_for('payments.list_payments', tab='paid') }}">Tümü <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+      <div class="receipt-summary-grid">
+      {% for receipt in recent_receipts %}
+        <div class="receivable-row"><div class="min-w-0"><a class="record-name" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">{{ receipt.party.name }}</a><small class="record-meta"><span class="receipt-no">{{ receipt.receipt_no }}</span> · {{ receipt.payment_date.strftime('%d.%m.%Y') }}</small></div><span class="receivable-amount is-credit" style="color: var(--pos)">+{{ receipt.amount|tl }}</span></div>
+      {% else %}
+        <div class="empty-state-card"><i class="bi bi-receipt" aria-hidden="true"></i><h5>Henüz tahsilat yok</h5><p>Kaydedilen ödemeler burada fiş numarasıyla görünür.</p></div>
+      {% endfor %}
+      </div>
+    </section>
 {% endblock %}

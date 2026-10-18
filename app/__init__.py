@@ -11,7 +11,7 @@ from .extensions import db, login_manager, csrf, migrate
 from . import user_loader  # noqa: F401 - registers user_loader
 
 
-__version__ = "6.5.0"
+__version__ = "7.0.0"
 
 
 logger = logging.getLogger(__name__)
@@ -52,6 +52,14 @@ def _page_url(page: int) -> str:
     args: dict[str, Any] = dict(request.args.to_dict(flat=True))
     args.pop("partial", None)
     args["page"] = page
+    return url_for(cast(str, request.endpoint), **(request.view_args or {}), **args)
+
+
+def _sort_url(key: str) -> str:
+    args: dict[str, Any] = request.args.to_dict(flat=True)
+    args.pop("partial", None)
+    args.pop("page", None)
+    args["sirala"] = "-" + key if request.args.get("sirala") == key else key
     return url_for(cast(str, request.endpoint), **(request.view_args or {}), **args)
 
 
@@ -271,6 +279,7 @@ def create_app(config_class=Config) -> Flask:
             "portal_enabled": portal_enabled,
             "rate_health": rate_health,
             "page_url": _page_url,
+            "sort_url": _sort_url,
             "whatsapp_state": whatsapp_state,
             "party_type_labels": {
                 "dentist": "Diş Hekimleri",

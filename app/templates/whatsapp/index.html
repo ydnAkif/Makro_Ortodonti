@@ -1,20 +1,23 @@
 {% extends "base.html" %} {% block title %}WhatsApp - {{ clinic_name }}{%
 endblock %} {% block content %}
-<header class="workspace-header">
+<header class="page-head">
   <div>
-    <h1>WhatsApp</h1>
-    <p>Bağlantıyı kontrol edin ve aylık hesap özetlerini gönderin.</p>
+    <h1 class="page-title">WhatsApp</h1>
+    <p class="page-lede">Bağlantıyı kontrol edin ve aylık hesap özetlerini gönderin.</p>
   </div>
 </header>
+{% from 'components/stats.html' import stat %}
+<div class="stat-strip">{{ stat('WhatsApp oturumu', 'Bağlı' if status.connected else 'Bağlı değil', icon='whatsapp', tone='positive' if status.connected else 'warn') }}{{ stat('Dönem hesabı', candidates|length, icon='file-text') }}{{ stat('Özeti eksik doktor', missing_makbuz_count, icon='exclamation-circle', tone='warn', href=url_for('makbuzlar.month_close', year=year, month=month)) }}{{ stat('Otomatik gönderim', 'Açık' if auto_send_on else 'Kapalı', icon='calendar-check', tone='accent') }}</div>
 
-<div class="row g-3">
+
+<div class="wa-workspace">
   <!-- Connection Status -->
-  <div class="col-lg-4">
+  <div class="wa-connection-column">
     <div class="work-panel h-100">
       <div class="work-panel__header">
         <div><h2>Bağlantı</h2><p>WhatsApp Web oturumu</p></div>
       </div>
-      <div class="card-body">
+      <div class="panel-body">
         {% if status.connected %}
         {% set just_connected = request.args.get('baglandi') == '1' %}
         <div class="connection-state mb-3"{% if just_connected %} data-celebrate="connected"{% endif %}>
@@ -60,11 +63,11 @@ endblock %} {% block content %}
         </div>
         <form method="POST" action="{{ url_for('whatsapp.connect') }}">
           <div class="mb-3">
-            <label class="form-label">Telefon Numarası (pair code için)</label>
+            <label for="field-phone-number" class="form-label">Telefon Numarası (pair code için)</label>
             <input
               type="tel"
               class="form-control"
-              name="phone_number"
+              id="field-phone-number" name="phone_number"
               placeholder="+90 5XX XXX XX XX"
             />
             <small class="text-muted"
@@ -81,7 +84,7 @@ endblock %} {% block content %}
   </div>
 
   <!-- Makbuz Sending -->
-  <div class="col-lg-8">
+  <div class="wa-sending-column">
     <div class="work-panel h-100">
       <div
         class="work-panel__header"
@@ -105,7 +108,7 @@ endblock %} {% block content %}
           </button>
         </form>
       </div>
-      <div class="card-body">
+      <div class="panel-body">
         {% if not status.connected %}
         <div class="notice-strip notice-strip--warning mb-3">
           <i class="bi bi-exclamation-triangle"></i>
@@ -426,11 +429,11 @@ endblock %} {% block content %}
 <div class="row g-3">
   <!-- Send Message -->
   <div class="col-lg-6">
-    <div class="card border-0 shadow-sm h-100" id="message-compose">
-      <div class="card-header bg-white">
+    <div class="work-panel h-100" id="message-compose">
+      <div class="panel-header bg-white">
         <h5 class="mb-0"><i class="bi bi-chat-left-text"></i> Mesaj Gönder</h5>
       </div>
-      <div class="card-body">
+      <div class="panel-body">
         <form method="POST" action="{{ url_for('whatsapp.send_message') }}">
           <div class="mb-3">
             <label class="form-label">Alıcı</label>
@@ -449,9 +452,9 @@ endblock %} {% block content %}
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label">Mesaj</label>
+            <label for="field-message" class="form-label">Mesaj</label>
             <textarea
-              name="message"
+              id="field-message" name="message"
               class="form-control"
               rows="4"
               required
@@ -469,13 +472,13 @@ endblock %} {% block content %}
 
   <!-- Bulk Send -->
   <div class="col-lg-6">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white">
+    <div class="work-panel h-100">
+      <div class="panel-header bg-white">
         <h5 class="mb-0">
           <i class="bi bi-megaphone"></i> Toplu Mesaj Gönderimi
         </h5>
       </div>
-      <div class="card-body">
+      <div class="panel-body">
         <form method="POST" action="{{ url_for('whatsapp.send_bulk') }}">
           <div class="mb-3">
             <label class="form-label">Kişiler</label>

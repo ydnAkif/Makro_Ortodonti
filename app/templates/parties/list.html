@@ -2,9 +2,9 @@
 {% block title %}Doktorlar - {{ clinic_name }}{% endblock %}
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header">
-  <div><h1>Doktorlar</h1><p>Doktor kayıtları ve hesap bilgileri</p></div>
-  <div class="workspace-actions">
+<header class="page-head">
+  <div><h1 class="page-title">Doktorlar</h1><p class="page-lede">Doktor kayıtları ve hesap bilgileri</p></div>
+  <div class="page-actions">
     <a href="{{ url_for('party_imports.import_parties') }}" class="btn btn-outline-secondary btn-sm">İçe aktar</a>
     {% if has_permission(current_user, 'settings.manage') %}<a href="{{ url_for('party_imports.doctor_info_import') }}" class="btn btn-outline-secondary btn-sm">Bilgileri toplu güncelle</a><a href="{{ url_for('party_imports.migration_import') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Geçiş aktarımı</a>{% endif %}
     <a href="{{ url_for('parties.add_party') }}" data-shortcut-new class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Doktor ekle</a>

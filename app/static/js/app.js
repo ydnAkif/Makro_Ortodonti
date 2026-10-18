@@ -480,7 +480,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 event.preventDefault();
                 var step = event.key === 'ArrowDown' ? 1 : -1;
                 links[index < 0 ? (step > 0 ? 0 : links.length - 1) : (index + step + links.length) % links.length].focus();
-            } else if (event.key === 'Enter' && document.activeElement === cmdInput) {
+            } else if (event.key === 'Enter' && !event.altKey && document.activeElement === cmdInput) {
                 event.preventDefault(); links[0].click();
             }
         });
@@ -489,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (commandRequest) commandRequest.abort();
             var number = ++requestNumber;
             var query = cmdInput.value.trim();
-            if (!query) { cmdResults.innerHTML = defaultDestinations; return; }
+            if (!query) { cmdResults.innerHTML = defaultDestinations; cmdResults.dispatchEvent(new Event('makro:defaults')); return; }
             debounceTimer = setTimeout(function() {
                 commandRequest = new AbortController();
                 cmdResults.textContent = 'Aranıyor…';
@@ -857,12 +857,14 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
     renderRecent();
+    var resultsRoot = document.getElementById('cmdPaletteResults');
+    if (resultsRoot) resultsRoot.addEventListener('makro:defaults', function () { container = document.getElementById('cmdRecent'); renderRecent(); });
     var modal = document.getElementById('commandPaletteModal');
     if (modal) modal.addEventListener('shown.bs.modal', function () { container = document.getElementById('cmdRecent'); renderRecent(); });
     if (/^\/parties\/(\d+|work-orders)/.test(location.pathname)) {
         var heading = document.querySelector('h1');
         var current = {url: location.pathname + location.search, label: heading ? heading.textContent.trim() : 'İş emirleri'};
-        recent = [current].concat(recent.filter(function (item) { return item.url !== current.url; })).slice(0, 6);
+        recent = [current].concat(recent.filter(function (item) { return item.url.split("?")[0] !== current.url.split("?")[0]; })).slice(0, 6);
         try { sessionStorage.setItem(key, JSON.stringify(recent)); } catch (_) {}
     }
     document.addEventListener('keydown', function (event) {
@@ -870,4 +872,78 @@ document.addEventListener('DOMContentLoaded', function () {
         var action = modal && modal.classList.contains('show') ? modal.querySelector('a[href*="/payments/collect?party_id="]') : document.querySelector('[data-quick-collect]');
         if (action) { event.preventDefault(); action.click(); }
     });
+});
+
+// v7 gezinme tercihleri; daraltma yalnız masaüstü kabuğunu etkiler.
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-nav-group]').forEach(function (group) {
+        var key = 'makro-nav-' + group.dataset.navGroup;
+        try { if (localStorage.getItem(key) !== null) group.open = localStorage.getItem(key) === 'true'; } catch (_) {}
+        group.querySelector('summary').addEventListener('click', function (event) {
+            event.preventDefault();
+            group.open = !group.open;
+            try { localStorage.setItem(key, String(group.open)); } catch (_) {}
+        });
+    });
+    var collapse = document.querySelector('[data-sidebar-collapse]');
+    function applyCollapsed(value) {
+        document.documentElement.classList.toggle('sidebar-is-collapsed', value);
+        if (collapse) {
+            collapse.setAttribute('aria-expanded', String(!value));
+            collapse.setAttribute('aria-label', value ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt');
+        }
+    }
+    try { applyCollapsed(localStorage.getItem('makro-sidebar-collapsed') === 'true'); } catch (_) {}
+    if (collapse) collapse.addEventListener('click', function () {
+        var value = !document.documentElement.classList.contains('sidebar-is-collapsed');
+        applyCollapsed(value);
+        try { localStorage.setItem('makro-sidebar-collapsed', String(value)); } catch (_) {}
+    });
+});
+
+// Ortak tablolar: sütun tercihleri, erişilebilir satır seçimi ve toplu çubuk.
+document.addEventListener('DOMContentLoaded', function () {
+    function initializeTables() {
+        document.querySelectorAll('[data-table]:not([data-table-ready])').forEach(function (root) {
+            root.dataset.tableReady = 'true';
+            var key = 'makro-columns-' + root.dataset.table;
+            var hidden = [];
+            try { hidden = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {}
+            if (!Array.isArray(hidden)) hidden = [];
+            root.querySelectorAll('[data-column-toggle]').forEach(function (toggle) {
+                function apply() {
+                    root.querySelectorAll('[data-column]').forEach(function (cell) { if (cell.dataset.column === toggle.dataset.columnToggle) cell.hidden = !toggle.checked; });
+                }
+                toggle.checked = toggle.disabled || !hidden.includes(toggle.dataset.columnToggle);
+                apply();
+                toggle.addEventListener('change', function () {
+                    apply();
+                    var disabled = Array.from(root.querySelectorAll('[data-column-toggle]:not(:checked)')).map(function (item) { return item.dataset.columnToggle; });
+                    try { localStorage.setItem(key, JSON.stringify(disabled)); } catch (_) {}
+                });
+            });
+            var all = root.querySelector('[data-select-all]');
+            var boxes = Array.from(root.querySelectorAll('[data-row-select]:not(:disabled)'));
+            var bar = root.querySelector('[data-bulk-bar]');
+            var submit = root.querySelector('[data-bulk-submit]');
+            var form = submit && document.getElementById(submit.getAttribute('form'));
+            if (form && form.dataset.bulkLabel) submit.textContent = form.dataset.bulkLabel;
+            function update() {
+                var selected = boxes.filter(function (box) { box.closest('tr').classList.toggle('is-selected', box.checked); return box.checked; });
+                root.querySelector('[data-bulk-count]').textContent = selected.length + ' satır seçildi';
+                // Çubuk ilk seçimde canlanır; düğme her durumda boş gönderimi engeller.
+                bar.classList.toggle('has-selection', selected.length > 0);
+                submit.disabled = !selected.length;
+                all.checked = boxes.length > 0 && selected.length === boxes.length;
+                all.indeterminate = selected.length > 0 && selected.length < boxes.length;
+            }
+            all.addEventListener('change', function () { boxes.forEach(function (box) { box.checked = all.checked; }); update(); });
+            boxes.forEach(function (box) { box.addEventListener('change', update); });
+            root.querySelector('[data-clear-selection]').addEventListener('click', function () { boxes.forEach(function (box) { box.checked = false; }); update(); });
+            update();
+        });
+    }
+    initializeTables();
+    var results = document.getElementById('parties-results');
+    if (results) new MutationObserver(initializeTables).observe(results, {childList: true});
 });

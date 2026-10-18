@@ -58,34 +58,19 @@
   </div>
 
 {% endif %}
-<section class="work-panel" id="partiesTableView" aria-label="Doktor tablosu">
-  <div class="table-responsive">
-    <table class="table align-middle mb-0 doctor-table">
-      <thead><tr>
-        <th>Doktor</th><th class="text-end">Bu ay toplam</th><th class="text-end">Bu ay tahsilat</th><th class="text-end">Açık bakiye</th><th class="text-end">İşlemler</th>
-      </tr></thead>
-      <tbody>
-        {% for p in parties %}
-        {% set finance = kasa_by_party.get(p.id) %}
-        <tr>
-          <td><a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="record-name">{{ p.display_name }}</a>
-            {% if not p.is_active %}<span class="badge bg-secondary ms-1">Pasif</span>{% endif %}
-            <small class="record-meta">{% if p.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=p.id, _anchor='message-compose') }}" title="WhatsApp mesajı gönder">{{ p.phone|phone_display }}</a>{% else %}Telefon kayıtlı değil{% endif %}{% if p.applies_kdv %} · KDV uygulanır{% endif %}</small>
-          </td>
-          <td class="text-end num-cell">{{ (finance.work_total if finance else 0)|tl }}</td>
-          <td class="text-end num-cell">{{ (finance.payment_total if finance else 0)|tl }}</td>
-          <td class="text-end num-cell fw-semibold">{{ (finance.balance if finance else 0)|tl }}</td>
-          <td class="text-end"><div class="row-actions">
-            {% if p.is_active %}<a href="{{ url_for('work_orders.add_work_order', party_id=p.id) }}" class="btn btn-outline-secondary btn-sm">İş emri ekle</a>
-            {% else %}<form method="POST" action="{{ url_for('parties.activate_party', party_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline-secondary btn-sm">Aktifleştir</button></form>{% endif %}
-            <a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="btn btn-sm btn-outline-secondary" aria-label="{{ p.display_name }} detayları">Detay</a>
-          </div></td>
-        </tr>
-        {% else %}<tr><td colspan="5" class="empty-state">{% if search %}Aramanıza uygun doktor bulunamadı.{% else %}Bu listede doktor kaydı yok.{% endif %}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
+<div id="partiesTableView">
+{% from 'components/data_table.html' import data_table with context %}
+<form id="doctors-bulk" method="POST" action="{{ url_for('parties.export_selected_parties') }}" data-bulk-label="Seçili bilgileri indir"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+{% set columns = [{'key':'doctor','label':'Doktor','sort':'ad','required':true}, {'key':'work','label':'Bu ay toplam','sort':'aylik','align':'end'}, {'key':'paid','label':'Bu ay tahsilat','sort':'odenen','align':'end'}, {'key':'balance','label':'Açık bakiye','sort':'bakiye','align':'end'}, {'key':'actions','label':'İşlemler'}] %}
+{% call(p, column) data_table('doctors', columns, parties, 'Doktor tablosu', 'doctors-bulk') %}
+{% set finance = kasa_by_party.get(p.id) %}
+{% if column == 'doctor' %}<a href="{{ url_for('parties.detail_party', party_id=p.id) }}" class="record-name">{{ p.display_name }}</a><small class="record-meta">{{ p.phone|phone_display if p.phone else 'Telefon kayıtlı değil' }}{% if p.applies_kdv %} · KDV{% endif %}</small>
+{% elif column == 'work' %}{{ (finance.work_total if finance else 0)|tl }}
+{% elif column == 'paid' %}{{ (finance.payment_total if finance else 0)|tl }}
+{% elif column == 'balance' %}<strong>{{ (finance.balance if finance else 0)|tl }}</strong>
+{% elif column == 'actions' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('parties.detail_party', party_id=p.id) }}">Detay</a>{% endif %}
+{% endcall %}
+</div>
 <p class="list-note">Bu ay toplam tutarına KDV dahildir. Açık bakiye, devreden borçlar dahil tüm dönemleri kapsar.</p>
 </div>
 {% include "components/pagination.html" %}

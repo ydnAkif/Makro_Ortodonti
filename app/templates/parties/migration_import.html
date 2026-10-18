@@ -12,6 +12,8 @@
         <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('party_imports.migration_template') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Örnek şablon</a>
     </div>
 </header>
+{% from 'components/stats.html' import stat %}<div class="stat-strip form-context">{{ stat('Aktarım akışı', 'Önizle → Onayla', note='Onaydan önce veri yazılmaz', icon='shield-check', tone='accent') }}</div>
+
 
 {% if not plan %}
 <div class="collect-grid">

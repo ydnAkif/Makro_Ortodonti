@@ -300,6 +300,22 @@ def resolve_makbuzlar_query(request_args: dict) -> dict:
     elif status_filter == "unprepared":
         doctors = [d for d in doctors if d["makbuz"] is None]
 
+    sort = str(request_args.get("sirala", "doktor"))
+    key = sort.lstrip("-")
+    from app.services.search_service import tr_collation_key
+
+    numeric_keys = {
+        "is": "count",
+        "tutar": "grand_total",
+        "devreden": "carried_over_balance",
+        "odenen": "collected_amount",
+        "bakiye": "total_due",
+    }
+    if key in numeric_keys:
+        doctors.sort(key=lambda row: (row[numeric_keys[key]], row["party_id"]), reverse=sort.startswith("-"))
+    else:
+        doctors.sort(key=lambda row: tr_collation_key(row["party"].display_name), reverse=sort.startswith("-"))
+
     grand_total_apparatus = sum((d["total_apparatus"] for d in doctors), Decimal("0.00"))
     grand_total_extra = sum((d["total_extra"] for d in doctors), Decimal("0.00"))
     grand_total_price = sum((d["grand_total"] for d in doctors), Decimal("0.00"))

@@ -2,25 +2,13 @@
 {% block title %}{% if treatment %}Düzenle{% else %}Yeni İşlem{% endif %} - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('treatments.list_treatments') }}">İşlemler</a></li>
-            <li class="breadcrumb-item active">{% if treatment %}{{ treatment.name }}{% else %}Yeni İşlem{% endif %}</li>
-        </ol>
-    </nav>
-</div>
-
+{% from 'components/stats.html' import stat %}
+<header class="page-head"><div><span class="page-eyebrow">Katalog</span><h1 class="page-title">{{ 'İşlemi düzenle' if treatment else 'Yeni katalog işlemi' }}</h1><p class="page-lede">Fiyat ve para birimini belirleyin; iş emirleri katalogdan fiyatlanır.</p></div></header>
+<div class="stat-strip form-context">{{ stat('Hesap / kayıt', treatment.currency if treatment else 'TL', icon='journal-text', tone='accent') }}</div>
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">
-                    <i class="bi bi-heart-pulse"></i>
-                    {% if treatment %}İşlem Düzenle{% else %}Yeni İşlem Ekle{% endif %}
-                </h5>
-            </div>
-            <div class="card-body">
+        <div class="work-panel form-panel">
+            <div class="form-panel__body">
                 <form method="POST" action="{{ url_for('treatments.edit_treatment', treatment_id=treatment.id) if treatment else url_for('treatments.add_treatment') }}">
                     <div class="row g-3">
                         <div class="col-md-8">
@@ -30,7 +18,7 @@
                         <div class="col-md-4">
                             <label for="price_eur" class="form-label">Fiyat <span class="text-danger">*</span></label>
                             <div class="input-group">
-                                <select class="form-select form-select-sm" id="currency" name="currency" style="max-width:70px" onchange="updatePriceLabel()">
+                                <select class="form-select form-select-sm" id="currency" name="currency" aria-label="Para birimi" style="max-width:70px" onchange="updatePriceLabel()">
                                     <option value="TL" {% if treatment and treatment.currency == 'TL' %}selected{% endif %}>₺ TL</option>
                                     <option value="EUR" {% if treatment and treatment.currency == 'EUR' %}selected{% endif %}>€ EUR</option>
                                     <option value="USD" {% if treatment and treatment.currency == 'USD' %}selected{% endif %}>$ USD</option>

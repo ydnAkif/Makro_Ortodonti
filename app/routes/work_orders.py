@@ -111,9 +111,16 @@ def _resolve_work_order_query(request_args):
             )
         )
 
-    all_work_orders = (
-        db.session.execute(query.order_by(WorkOrder.work_date.desc(), WorkOrder.id.desc())).scalars().all()
-    )
+    sort = request_args.get("sirala", "-tarih")
+    columns = {
+        "tarih": WorkOrder.work_date,
+        "doktor": tr_order(Party.name),
+        "hasta": tr_order(WorkOrder.patient_name),
+        "tutar": WorkOrder.total_price,
+    }
+    column = columns.get(str(sort).lstrip("-"), WorkOrder.work_date)
+    query = query.order_by(column.desc() if str(sort).startswith("-") else column.asc(), WorkOrder.id.desc())
+    all_work_orders = list(db.session.scalars(query))
     total_count = len(all_work_orders)
     total_pages = max(1, (total_count + per_page - 1) // per_page)
     page = min(page, total_pages)
@@ -557,7 +564,50 @@ def copy_work_order(party_id, wo_id):
         flash("Pasif doktora yeni iş emri eklenemez.", "danger")
         return redirect(url_for("parties.detail_party", party_id=party_id))
     form_data = {
-        key: getattr(source, key) or "" for key in ("apparatus_type", "extra_addons", "apparatus_price", "extra_price")
+        key: getattr(source, key) if getattr(source, key) is not None else ""
+        for key in ("apparatus_type", "extra_addons", "apparatus_price", "extra_price")
     }
-    form_data.update(patient_name="", work_date=date.today().isoformat())
+    form_data.update(patient_name="", work_date=date.today().isoformat(), is_remake=source.is_remake)
     return _render_work_order_form(party, form_data=form_data)
+
+
+@work_orders_bp.post("/work-orders/selected.xlsx")
+@login_required
+@permissions_required("clinical.view")
+def export_selected_work_orders():
+    import io
+    from openpyxl import Workbook
+    from app.services.validation_service import neutralize_formula_prefix
+
+    ids = {int(value) for value in request.form.getlist("selected") if value.isdigit()}
+    if not ids or len(ids) > 250:
+        flash("1–250 iş emri seçin.", "danger")
+        return redirect(url_for("work_orders.list_work_orders"))
+    rows = list(
+        db.session.scalars(
+            db.select(WorkOrder).where(WorkOrder.id.in_(ids)).order_by(WorkOrder.work_date, WorkOrder.id)
+        )
+    )
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "İş emirleri"
+    sheet.append(["Tarih", "Doktor", "Hasta", "İşlemler", "Tutar (TL)"])
+    for wo in rows:
+        sheet.append(
+            [
+                wo.work_date.isoformat(),
+                neutralize_formula_prefix(wo.party.name),
+                neutralize_formula_prefix(wo.patient_name),
+                neutralize_formula_prefix(", ".join(line.name for line in line_items(wo))),
+                str(wo.total_price),
+            ]
+        )
+    sheet.append(["Bilgilendirme amaçlıdır; resmi fatura değildir."])
+    out = io.BytesIO()
+    workbook.save(out)
+    workbook.close()
+    return Response(
+        out.getvalue(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": content_disposition("secili_is_emirleri.xlsx", download=True)},
+    )

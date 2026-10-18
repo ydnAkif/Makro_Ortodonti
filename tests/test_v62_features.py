@@ -448,7 +448,7 @@ def test_missing_fields_badge_and_filter(app, client):
         _doctor(name="Dr. Eksiksiz Kurgu")
         kdv = _doctor(name="Dr. Faturalı Kurgu", phone="+90 555 000 20 26", applies_kdv=True)
         _doctor(name="Dr. Telefonsuz Eksik", phone=None)
-        assert db.session.get(Party, kdv).missing_fields == ["e-posta", "TCKN/VKN", "vergi dairesi"]
+        assert db.session.get(Party, kdv).missing_fields == ["e-posta", "TCKN/VKN", "vergi dairesi", "fatura ünvanı"]
     login(client, "admin", "admin-pass")
     filtered = client.get("/parties/?eksik=1").get_data(as_text=True)
     assert "Dr. Faturalı Kurgu" in filtered and "Dr. Telefonsuz Eksik" in filtered
@@ -540,7 +540,7 @@ def test_work_order_book_groups_by_day_with_vat_totals(app, client):
         db.session.add(wo)
         db.session.commit()
     login(client, "admin", "admin-pass")
-    html = client.get("/parties/work-orders?view=month&year=2026&month=9").get_data(as_text=True)
+    html = client.get("/parties/work-orders?view=month&year=2026&month=9&gorunum=defter").get_data(as_text=True)
     assert html.count('class="wo-day"') == 2
     assert "₺1.700,00" in html  # KDV hariç
     assert "₺120,00" in html  # KDV

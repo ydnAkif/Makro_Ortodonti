@@ -2,9 +2,9 @@
 {% block title %}İşlemler - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<header class="workspace-header">
-    <div><h1>İşlem kataloğu</h1><p>İşlem adları, kategoriler ve fiyatlar.</p></div>
-    <div class="workspace-actions">
+<header class="page-head">
+    <div><h1 class="page-title">İşlem kataloğu</h1><p class="page-lede">İşlem adları, kategoriler ve fiyatlar.</p></div>
+    <div class="page-actions">
         <a href="{{ url_for('treatments.import_treatments') }}" class="btn btn-outline-secondary">
             <i class="bi bi-upload"></i> İçe aktar
         </a>

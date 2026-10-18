@@ -77,6 +77,8 @@
   {{ stat('Ortalama iş', ((period_total / total_work_orders_count) if total_work_orders_count else 0)|tl, note=total_work_orders_count ~ ' iş emri · ' ~ doctor_count ~ ' doktor', icon='bar-chart') }}
 </div>
 
+<nav class="segmented mb-3" aria-label="İş emri görünümü"><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='tablo')) }}"{% if request.args.get('gorunum') != 'defter' %} class="active" aria-current="page"{% endif %}>Tablo</a><a href="{{ url_for('work_orders.list_work_orders', **dict(request.args, gorunum='defter')) }}"{% if request.args.get('gorunum') == 'defter' %} class="active" aria-current="page"{% endif %}>Günlük defter</a></nav>
+{% if request.args.get('gorunum') == 'defter' %}
 {% set weekdays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] %}
 {% set month_names = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'] %}
 <section class="work-panel wo-book" aria-label="{{ period_label }} iş emirleri">
@@ -133,5 +135,18 @@
     </div>
     {% endfor %}
 </section>
+{% else %}
+{% from 'components/data_table.html' import data_table with context %}
+<form id="orders-bulk" method="POST" action="{{ url_for('work_orders.export_selected_work_orders') }}" data-bulk-label="Seçili işleri indir"></form>
+{% set columns = [{'key':'date','label':'Tarih','sort':'tarih'}, {'key':'doctor','label':'Doktor / hasta','sort':'doktor','required':true}, {'key':'items','label':'İşlemler'}, {'key':'total','label':'Tutar','sort':'tutar','align':'end'}, {'key':'actions','label':'İşlem'}] %}
+{% call(wo, column) data_table('orders', columns, work_orders, period_label ~ ' iş emirleri', 'orders-bulk') %}
+{% if column == 'date' %}<time>{{ wo.work_date.strftime('%d.%m.%Y') }}</time>
+{% elif column == 'doctor' %}<a class="record-name" href="{{ url_for('parties.detail_party', party_id=wo.party_id) }}">{{ wo.party.display_name }}</a><span class="record-meta">{{ wo.patient_name }}</span>
+{% elif column == 'items' %}{% for line in line_items(wo) %}<span class="table-item-line">{{ line.name }} <small>{{ line.amount|tl }}</small></span>{% endfor %}{% if wo.is_remake %}<span class="badge badge-tint-warning">Tamir / garanti</span>{% endif %}{% if wo.notes|clean_optional %}<small class="record-meta">{{ wo.notes }}</small>{% endif %}
+{% elif column == 'total' %}<strong>{{ (wo.total_price + wo_vat(wo))|tl }}</strong>{% if wo_vat(wo) %}<small class="record-meta">KDV {{ wo_vat(wo)|tl }} dahil</small>{% endif %}
+{% elif column == 'actions' %}<div class="row-actions"><a class="btn-icon" href="{{ url_for('work_orders.copy_work_order', party_id=wo.party_id, wo_id=wo.id) }}" aria-label="{{ wo.patient_name }} iş emrini kopyala"><i class="bi bi-copy" aria-hidden="true"></i></a><a class="btn-icon" href="{{ url_for('work_orders.edit_work_order', party_id=wo.party_id, wo_id=wo.id) }}" aria-label="{{ wo.patient_name }} iş emrini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i></a></div>{% endif %}
+{% endcall %}
+{% if not work_orders %}<p class="list-note">Bu dönemde iş emri yok</p>{% endif %}
+{% endif %}
 {% include "components/list_pagination.html" %}
 {% endblock %}

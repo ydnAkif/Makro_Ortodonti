@@ -2,17 +2,19 @@
 {% block title %}İşlem İçe Aktar - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<header class="page-header">
-    <div><span class="page-eyebrow">Toplu işlem</span><h1>İşlemleri içe aktar</h1><p class="page-description">Kataloğu Excel dosyasından güvenli biçimde ekleyin veya güncelleyin.</p></div>
+<header class="page-head">
+    <div><span class="page-eyebrow">Toplu işlem</span><h1>İşlemleri içe aktar</h1><p class="page-lede">Kataloğu Excel dosyasından güvenli biçimde ekleyin veya güncelleyin.</p></div>
     <a href="{{ url_for('treatments.list_treatments') }}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Geri
     </a>
 </header>
+{% from 'components/stats.html' import stat %}<div class="stat-strip form-context">{{ stat('Dosya biçimi', '.xlsx', note='Katalog sütun düzeni korunur', icon='file-earmark-spreadsheet') }}</div>
+
 
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
+        <div class="work-panel">
+            <div class="panel-body">
                 <div class="alert alert-info mb-4">
                     <h6 class="alert-heading"><i class="bi bi-info-circle"></i> Dosya Formatı</h6>
                     <p class="mb-2">Excel dosyası aşağıdaki sütun sırasına uygun olmalıdır:</p>

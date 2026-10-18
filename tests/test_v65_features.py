@@ -240,4 +240,6 @@ def test_catalogue_inline_save_controls(app, client):
 def test_asset_version_changes_with_files(app, client):
     login(client, "admin", "admin-pass")
     html = client.get("/").get_data(as_text=True)
-    assert "css/v6.css?v=6." in html and "js/app.js?v=6." in html
+    from app import __version__
+
+    assert f"css/v6.css?v={__version__}." in html and f"js/app.js?v={__version__}." in html

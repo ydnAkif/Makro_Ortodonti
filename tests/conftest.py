@@ -236,6 +236,7 @@ def authenticated_page(page, live_server_url):
     page.get_by_label("Şifre").fill("admin-pass")
     page.get_by_role("button", name="Giriş Yap").click()
     page.wait_for_url(f"{live_server_url}/")
+    page.wait_for_function("document.fonts.status === 'loaded'")
     return page
 
 

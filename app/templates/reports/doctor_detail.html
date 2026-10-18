@@ -3,11 +3,11 @@
 
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header">
+<header class="page-head">
     <div>
         <div class="page-eyebrow">Doktor Raporu</div>
-        <h1>{{ detail.doctor.doctor_name }}</h1>
-        <p>{{ start_date.strftime('%d.%m.%Y') }} – {{ end_date.strftime('%d.%m.%Y') }} dönemi detaylı muhasebe raporu.</p>
+        <h1 class="page-title">{{ detail.doctor.doctor_name }}</h1>
+        <p class="page-lede">{{ start_date.strftime('%d.%m.%Y') }} – {{ end_date.strftime('%d.%m.%Y') }} dönemi detaylı muhasebe raporu.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ url_for('reports.index', period=selected_period, start_date=start_date.isoformat(), end_date=end_date.isoformat()) }}" class="btn btn-outline-secondary btn-sm">
@@ -124,7 +124,7 @@
     <div class="col-xl-5">
         <section class="work-panel mb-4" aria-labelledby="vat-detail-title">
             <div class="work-panel__header"><div><h2 id="vat-detail-title">KDV Özeti</h2></div></div>
-            <div class="card-body">
+            <div class="panel-body">
                 {% for v in vat_summary %}
                 <div class="status-count-row"><span>{{ v.label }}</span><strong>{{ (v.vat_amount)|tl }}</strong></div>
                 {% else %}<div class="empty-state">KDV verisi yok.</div>{% endfor %}
@@ -133,7 +133,7 @@
 
         <section class="work-panel" aria-labelledby="aging-detail-title">
             <div class="work-panel__header"><div><h2 id="aging-detail-title">Devreden & Vadesi Geçen Borçlar</h2><p>Toplam: {{ (detail.total_outstanding)|tl }}</p></div></div>
-            <div class="card-body">
+            <div class="panel-body">
                 {% for b in detail.aging %}
                 {% if b.amount > 0 %}
                 <div class="aging-row">

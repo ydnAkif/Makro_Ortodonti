@@ -4,15 +4,15 @@
 {% block content %}
 {% from "components/stats.html" import stat %}
 <nav class="workspace-breadcrumb" aria-label="Konum"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a><i class="bi bi-chevron-right" aria-hidden="true"></i><span>{{ party.display_name }}</span></nav>
-<header class="workspace-header doctor-heading">
+<header class="page-head doctor-heading">
   <div class="doctor-identity"><span class="doctor-portrait" aria-hidden="true">{{ (party.display_name|replace('Dr. ', ''))[:2]|upper }}</span><div>
-    <h1>{{ party.display_name }}</h1>
+    <h1 class="page-title">{{ party.display_name }}</h1>
     <p class="doctor-contact">{% if party.phone %}<a href="{{ url_for('whatsapp.index', message_party_id=party.id, _anchor='message-compose') }}"><i class="bi bi-whatsapp" aria-hidden="true"></i>{{ party.phone|phone_display }}</a>{% endif %}{% if party.applies_kdv %}<span>KDV uygulanır</span>{% endif %}{% if not party.is_active %}<span>Pasif kayıt</span>{% endif %}</p>
   </div></div>
-  <div class="workspace-actions">
+  <div class="page-actions">
     <a href="{{ url_for('parties.edit_party', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm" aria-label="Diş hekimi bilgilerini düzenle"><i class="bi bi-pencil" aria-hidden="true"></i>Düzenle</a>
     <a href="{{ url_for('ledger.party_ledger', party_id=party.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text" aria-hidden="true"></i>Cari ekstre</a>
-    {% if collection_url %}<a href="{{ collection_url }}" data-quick-collect class="btn btn-outline-success btn-sm"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a>{% endif %}
+
     {% if party.is_active %}<a href="{{ url_for('work_orders.add_work_order', party_id=party.id) }}" class="btn btn-primary btn-sm" data-shortcut-new><i class="bi bi-plus-lg" aria-hidden="true"></i>İş emri ekle</a>{% endif %}
   </div>
 </header>
@@ -26,18 +26,9 @@
   {{ stat('Devreden borç', devreden_total|tl, note='Seçili dönemden önceki açık tutar', icon='arrow-return-right') }}
   {{ stat('Toplam açık bakiye', account_outstanding|tl, note='Tüm dönemler · ödemeler düşülmüş', icon='hourglass-split', tone='balance' if account_outstanding > 0 else 'positive', href=collection_url, extra_class='balance-metric') }}
 </div>
-<section class="work-panel" aria-labelledby="doctor-orders-heading">
-  <div class="work-panel__header"><div><h2 id="doctor-orders-heading">İş emirleri</h2><p>{{ period_label }}{% if search %} · “{{ search }}” için {{ work_orders|length }} sonuç{% endif %}</p></div>
-    <div class="workspace-actions">
-      {% if view == 'month' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id, year=year, month=month) }}"><i class="bi bi-file-text" aria-hidden="true"></i>Hesap özeti</a>{% endif %}
-      <div class="dropdown"><button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Dışa aktar</button><div class="dropdown-menu dropdown-menu-end">
-        <a class="dropdown-item" href="{{ url_for('parties.export_party_summary_pdf', party_id=party.id, view='month', year=year, month=month or 1) }}" target="_blank">Aylık PDF</a>
-        <a class="dropdown-item" href="{{ url_for('parties.export_party_summary_pdf', party_id=party.id, view='year', year=year) }}" target="_blank">Yıllık PDF</a>
-      </div></div>
-    </div>
-  </div>
-  {% include 'parties/_work_orders.html' %}
-</section>
+<nav class="doctor-tabs" aria-label="Doktor çalışma alanı">{% for key, label, icon in [('ozet','Özet','grid'), ('isler','İş emirleri','clipboard2-check'), ('ekstre','Ekstre','journal-text'), ('odemeler','Ödemeler','wallet2'), ('bilgiler','Bilgiler','person-vcard')] %}<a href="{{ url_for('parties.detail_party', party_id=party.id, sekme=key, year=year, month=month, view=view) }}"{% if active_tab == key %} class="active" aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i>{{ label }}</a>{% endfor %}</nav>
+<div class="doctor-workspace"><div class="doctor-workspace__content">
+{% if active_tab == 'ozet' %}
 {% if not search %}
 <section class="work-panel" aria-labelledby="timeline-title">
   <div class="work-panel__header"><div><h2 id="timeline-title">Son hareketler</h2><p>İş emirleri, ödemeler ve gönderimler</p></div><a class="text-link" href="{{ url_for('ledger.party_ledger', party_id=party.id) }}">Cari ekstre <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
@@ -59,8 +50,27 @@
   {% endif %}
 </section>
 {% endif %}
+<section class="work-panel p-4"><span class="page-eyebrow">Hesabın durumu</span><h2 class="h5">{{ 'Açık hesaplarınızı gözden geçirin' if account_outstanding > 0 else 'Doktorun açık borcu yok' }}</h2><p class="text-muted">İş emirleri, dönem ekstresi ve ödemeler yukarıdaki sekmelerde bir arada.</p><a class="text-link" href="{{ url_for('parties.detail_party', party_id=party.id, sekme='isler') }}">İş emirlerini aç →</a></section>
+{% elif active_tab == 'isler' %}
+<section class="work-panel" aria-labelledby="doctor-orders-heading">
+  <div class="work-panel__header"><div><h2 id="doctor-orders-heading">İş emirleri</h2><p>{{ period_label }}{% if search %} · “{{ search }}” için {{ work_orders|length }} sonuç{% endif %}</p></div>
+    <div class="page-actions">
+      {% if view == 'month' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('makbuzlar.detail_makbuz', party_id=party.id, year=year, month=month) }}"><i class="bi bi-file-text" aria-hidden="true"></i>Hesap özeti</a>{% endif %}
+      <div class="dropdown"><button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Dışa aktar</button><div class="dropdown-menu dropdown-menu-end">
+        <a class="dropdown-item" href="{{ url_for('parties.export_party_summary_pdf', party_id=party.id, view='month', year=year, month=month or 1) }}" target="_blank">Aylık PDF</a>
+        <a class="dropdown-item" href="{{ url_for('parties.export_party_summary_pdf', party_id=party.id, view='year', year=year) }}" target="_blank">Yıllık PDF</a>
+      </div></div>
+    </div>
+  </div>
+  {% include 'parties/_work_orders.html' %}
+</section>
+{% elif active_tab == 'ekstre' %}
+{% include 'parties/_workspace_ledger.html' %}
+{% elif active_tab == 'odemeler' %}
+<section class="work-panel"><div class="work-panel__header"><div><h2>Ödemeler</h2><p>Numaralı ödeme fişleri</p></div></div><div class="table-responsive"><table class="table"><thead><tr><th>Tarih / Fiş</th><th class="text-end">Ödenen</th><th>İşlem</th></tr></thead><tbody>{% for receipt in receipts %}<tr><td>{{ receipt.payment_date.strftime('%d.%m.%Y') }}<small class="d-block">{{ receipt.receipt_no }}</small></td><td class="text-end num-cell">{{ receipt.amount|tl }}</td><td><a class="text-link" href="{{ url_for('payments.receipt_detail', receipt_id=receipt.id) }}">Fişi aç</a></td></tr>{% else %}<tr><td colspan="3"><div class="empty-state-card"><h2 class="h5">Henüz ödeme yok</h2><p>Kaydedilen ödemeler burada görünür.</p></div></td></tr>{% endfor %}</tbody></table></div></section>
+{% elif active_tab == 'bilgiler' %}
 <div class="doctor-secondary-grid">
-  <details class="disclosure-panel"><summary><span><i class="bi bi-person-vcard" aria-hidden="true"></i><strong>İletişim ve hesap bilgileri</strong><small>Adres, fatura bilgileri ve devreden borç</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content">
+  <details class="disclosure-panel" open><summary><span><i class="bi bi-person-vcard" aria-hidden="true"></i><strong>İletişim ve hesap bilgileri</strong><small>Adres, fatura bilgileri ve devreden borç</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content">
     <dl class="account-facts">
       {% if party.email %}<div><dt>E-posta</dt><dd>{{ party.email }}</dd></div>{% endif %}
       {% if party.address %}<div><dt>Adres</dt><dd>{{ party.address }}</dd></div>{% endif %}
@@ -76,12 +86,18 @@
       {% else %}<form method="POST" class="d-inline" action="{{ url_for('parties.activate_party', party_id=party.id) }}"><button class="btn btn-sm btn-outline-secondary" type="submit">Aktifleştir</button></form>{% endif %}
     {% endif %}
   </div></details>
-  <details class="disclosure-panel"><summary><span><i class="bi bi-calendar3" aria-hidden="true"></i><strong>{{ year }} yılı</strong><small>{{ year_work_order_count }} iş emri · {{ (year_total_with_vat)|tl }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Ay</th><th class="text-end">İş emri</th><th class="text-end">Toplam</th></tr></thead><tbody>{% for mt in monthly_totals %}<tr><td>{{ mt.month_name }}</td><td class="text-end">{{ mt.count }}</td><td class="text-end">{{ (mt.grand_total)|tl }}</td></tr>{% endfor %}</tbody></table></div></details>
+  <details class="disclosure-panel" open><summary><span><i class="bi bi-calendar3" aria-hidden="true"></i><strong>{{ year }} yılı</strong><small>{{ year_work_order_count }} iş emri · {{ (year_total_with_vat)|tl }}</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Ay</th><th class="text-end">İş emri</th><th class="text-end">Toplam</th></tr></thead><tbody>{% for mt in monthly_totals %}<tr><td>{{ mt.month_name }}</td><td class="text-end">{{ mt.count }}</td><td class="text-end">{{ (mt.grand_total)|tl }}</td></tr>{% endfor %}</tbody></table></div></details>
 </div>
 {% if current_user.role == 'admin' and portal_enabled %}
 <details class="disclosure-panel mt-3"><summary><span><i class="bi bi-person-lock" aria-hidden="true"></i><strong>Doktor portalı</strong><small>Giriş bilgileri</small></span><i class="bi bi-chevron-down disclosure-chevron" aria-hidden="true"></i></summary><div class="disclosure-content"><form method="POST" action="{{ url_for('parties.manage_portal_account', party_id=party.id) }}" class="row g-2 align-items-end"><div class="col-sm-5"><label class="form-label" for="portal-user">Kullanıcı adı</label><input id="portal-user" name="portal_username" class="form-control" value="{{ portal_user.username if portal_user else '' }}" required></div><div class="col-sm-5"><label class="form-label" for="portal-pass">Şifre</label><input id="portal-pass" type="password" name="portal_password" class="form-control" minlength="8" required></div><div class="col-sm-2"><button class="btn btn-outline-secondary" type="submit">Kaydet</button></div></form><a class="text-link d-inline-block mt-3" href="{{ url_for('portal.index', party_id=party.id) }}">Portalı görüntüle</a></div></details>
 {% endif %}
 <section class="work-panel p-4" aria-labelledby="quick-note-title"><h2 id="quick-note-title" class="h6">Hızlı not</h2><form method="POST" action="{{ url_for('parties.quick_note', party_id=party.id) }}"><label class="form-label" for="quick-note">Kısa not</label><textarea id="quick-note" class="form-control mb-3" name="quick_note" maxlength="280" rows="2">{{ party.quick_note or '' }}</textarea><label class="form-label" for="reminder-date">Hatırlatma tarihi</label><input id="reminder-date" type="date" class="form-control mb-3" name="reminder_date" value="{{ party.reminder_date.isoformat() if party.reminder_date else '' }}"><button class="btn btn-outline-secondary">Notu kaydet</button></form></section>
+{% endif %}
+</div><aside class="doctor-account-card" aria-labelledby="account-card-title"><span class="page-eyebrow" id="account-card-title">Doktor hesabı</span><p class="text-muted mb-1">Toplam açık bakiye</p><strong class="account-card-balance">{{ account_outstanding|tl }}</strong><div class="account-card-last"><span>Son ödeme</span>{% if last_receipt %}<strong>{{ last_receipt.amount|tl }}</strong><time>{{ last_receipt.payment_date.strftime('%d.%m.%Y') }}</time>{% else %}<strong>Henüz ödeme yok</strong>{% endif %}</div>
+{% if collection_url and has_permission(current_user, 'billing.edit') %}<a href="{{ collection_url }}" data-quick-collect class="btn btn-primary w-100"><i class="bi bi-cash-coin" aria-hidden="true"></i>Tahsilat al</a><small class="text-muted d-block mt-2">Alt + Enter</small>{% endif %}
+<a class="btn btn-outline-secondary w-100 mt-2" href="{{ url_for('parties.detail_party', party_id=party.id, sekme='ekstre') }}">Ekstreyi incele</a>
+{% if party.quick_note %}<div class="account-card-note"><i class="bi bi-sticky" aria-hidden="true"></i><p>{{ party.quick_note }}</p>{% if party.reminder_date %}<small>{{ party.reminder_date.strftime('%d.%m.%Y') }} hatırlatması</small>{% endif %}</div>{% endif %}
+<a class="text-link d-block mt-3" href="{{ url_for('parties.detail_party', party_id=party.id, sekme='bilgiler') }}#quick-note-title">Not ve hatırlatma ekle</a></aside></div>
 {% endblock %}
 {% block scripts %}<script>
 document.querySelectorAll('.wo-row').forEach(function(row) {

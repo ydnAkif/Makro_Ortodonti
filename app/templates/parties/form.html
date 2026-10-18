@@ -2,25 +2,13 @@
 {% block title %}{% if party %}Düzenle{% else %}Yeni Diş Hekimi{% endif %} - {{ clinic_name }}{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="{{ url_for('parties.list_parties') }}">Doktorlar</a></li>
-            <li class="breadcrumb-item active">{% if party %}{{ party.display_name }}{% else %}Yeni Diş Hekimi{% endif %}</li>
-        </ol>
-    </nav>
-</div>
-
+{% from 'components/stats.html' import stat %}
+<header class="page-head"><div><span class="page-eyebrow">Doktorlar</span><h1 class="page-title">{{ 'Doktor bilgilerini düzenle' if party else 'Yeni doktor' }}</h1><p class="page-lede">İletişim ve fatura bilgilerini bir arada yönetin.</p></div></header>
+<div class="stat-strip form-context">{{ stat('Hesap / kayıt', 'Kayıtlı doktor' if party else 'Yeni kayıt', icon='person-vcard', tone='accent') }}</div>
 <div class="row justify-content-center">
     <div class="col-md-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white">
-                <h5 class="mb-0">
-                    <i class="bi bi-person-plus"></i>
-                    {% if party %}Diş Hekimi Düzenle{% else %}Yeni Diş Hekimi Ekle{% endif %}
-                </h5>
-            </div>
-            <div class="card-body">
+        <div class="work-panel form-panel">
+            <div class="form-panel__body">
                 <form method="POST" action="{{ url_for('parties.edit_party', party_id=party.id) if party else url_for('parties.add_party') }}">
                     <div class="row g-3">
                         <div class="col-12">

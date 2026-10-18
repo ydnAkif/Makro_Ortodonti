@@ -1,6 +1,6 @@
 {% set ep = request.endpoint|default('') %}
 {% macro nav(endpoint, label, icon, active) -%}
-<a class="nav-link{% if active %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if active %} aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span></a>
+<a class="nav-link{% if active %} active{% endif %}" href="{{ url_for(endpoint) }}" aria-label="{{ label }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i><span>{{ label }}</span>{% if endpoint == 'whatsapp.index' %}<span class="wa-status-dot wa-status-{{ whatsapp_state }}" role="img" aria-label="WhatsApp: {{ 'bağlı' if whatsapp_state == 'connected' else 'bağlı değil' }}"></span>{% endif %}</a>
 {%- endmacro %}
 <div class="sidebar-inner">
     <a class="sidebar-brand" href="{{ url_for('dashboard.index') }}" aria-label="{{ clinic_name }} ana sayfa">
@@ -12,21 +12,29 @@
     </button>
     <a class="nav-link notification-bell" href="{{ url_for('notifications.index') }}" aria-label="Bildirimler, {{ notification_count }} okunmamış"><i class="bi bi-bell" aria-hidden="true"></i><span>Bildirimler</span>{% if notification_count %}<span class="badge badge-tint-warning">{{ notification_count }}</span>{% endif %}</a>
     <nav class="sidebar-nav" aria-label="Uygulama bölümleri">
+        <details class="nav-group" data-nav-group="daily" open><summary><i class="bi bi-sun" aria-hidden="true"></i><span>Günlük</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
         {{ nav('dashboard.index', 'Genel bakış', 'grid-1x2', ep == 'dashboard.index') }}
-        {{ nav('parties.list_parties', 'Doktorlar', 'person-vcard', ep.startswith('parties.') and 'work_order' not in ep) }}
-        {{ nav('work_orders.list_work_orders', 'İş emirleri', 'clipboard2-check', 'work_order' in ep) }}
-        {{ nav('makbuzlar.list_makbuzlar', 'Hesap özetleri', 'file-text', ep.startswith('makbuzlar.')) }}
-        {{ nav('payments.list_payments', 'Tahsilatlar', 'wallet2', ep.startswith('payments.')) }}
-
-        <div class="nav-section-label">Analiz</div>
+        {{ nav('work_orders.list_work_orders', 'İş emirleri', 'clipboard2-check', ep.startswith('work_orders.')) }}
+        {{ nav('payments.collect', 'Tahsilat al', 'cash-coin', ep == 'payments.collect') }}
+        {{ nav('parties.list_parties', 'Doktorlar', 'person-vcard', ep.startswith('parties.') or ep.startswith('party_imports.') or ep.startswith('ledger.')) }}
+        </div></details>
+        <details class="nav-group" data-nav-group="closing" open><summary><i class="bi bi-calendar-check" aria-hidden="true"></i><span>Ay sonu</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
+        {{ nav('makbuzlar.month_close', 'Ay kapanışı', 'calendar-check', 'month_close' in ep) }}
+        {{ nav('makbuzlar.list_makbuzlar', 'Hesap özetleri', 'file-text', ep.startswith('makbuzlar.') and 'month_close' not in ep) }}
+        {{ nav('payments.list_payments', 'Tahsilatlar', 'wallet2', ep.startswith('payments.') and ep != 'payments.collect') }}
+        {{ nav('einvoices.index', 'Faturalanacaklar', 'file-earmark-check', ep.startswith('einvoices.')) }}
+        </div></details>
+        <details class="nav-group" data-nav-group="analysis" open><summary><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Analiz</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
         {{ nav('reports.cashflow', 'Nakit akışı', 'graph-up-arrow', ep == 'reports.cashflow') }}
         {{ nav('reports.index', 'Raporlar', 'bar-chart-line', ep.startswith('reports.') and ep != 'reports.cashflow') }}
-
-        <div class="nav-section-label">Araçlar</div>
-        {{ nav('treatments.list_treatments', 'İşlem kataloğu', 'clipboard2-pulse', ep.startswith('treatments.')) }}
-        <a class="nav-link{% if ep.startswith('whatsapp.') %} active{% endif %}" href="{{ url_for('whatsapp.index') }}"{% if ep.startswith('whatsapp.') %} aria-current="page"{% endif %}><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span><span class="wa-status-dot wa-status-{{ whatsapp_state|default('disconnected') }}" role="img" aria-label="WhatsApp: {{ {'connected': 'bağlı', 'connecting': 'bağlanıyor'}.get(whatsapp_state, 'bağlı değil') }}"></span></a>
+        </div></details>
+        <details class="nav-group" data-nav-group="settings" open><summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Ayarlar</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div>
+        {{ nav('treatments.list_treatments', 'Katalog', 'clipboard2-pulse', ep.startswith('treatments.')) }}
+        {{ nav('whatsapp.index', 'WhatsApp', 'whatsapp', ep.startswith('whatsapp.')) }}
         {% if current_user.role == 'admin' %}{{ nav('settings.index', 'Ayarlar', 'sliders', ep.startswith('settings.') or ep.startswith('privacy.')) }}{% endif %}
+        </div></details>
     </nav>
+    <button class="sidebar-collapse" type="button" data-sidebar-collapse aria-label="Kenar çubuğunu daralt" aria-expanded="true"><i class="bi bi-layout-sidebar" aria-hidden="true"></i><span>Menüyü daralt</span></button>
     <div class="sidebar-footer">
         <div class="dropup flex-grow-1 min-w-0">
             <a class="user-menu" href="#" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ current_user.full_name }} kullanıcı menüsü">

@@ -3,9 +3,9 @@
 
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header">
-    <div><h1>Hesap özeti</h1><p>Dönem tutarları, tahsilatlar ve açık bakiyeler</p></div>
-    <div class="workspace-actions">
+<header class="page-head">
+    <div><h1 class="page-title">Hesap özeti</h1><p class="page-lede">Dönem tutarları, tahsilatlar ve açık bakiyeler</p></div>
+    <div class="page-actions">
         <a href="{{ url_for('makbuzlar.export_makbuzlar_pdf', view=view, date=selected_date.isoformat() if selected_date else '', year=year, month=month, status_filter=status_filter) }}" class="btn btn-outline-secondary btn-sm me-1" target="_blank">
             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF indir
         </a>
@@ -84,126 +84,20 @@
 </div>
 {% endif %}
 
-<!-- Doctor List -->
-<form method="POST" action="{{ url_for('makbuzlar.bulk_send_makbuzlar') }}">
-    <input type="hidden" name="year" value="{{ year }}">
-    <input type="hidden" name="month" value="{{ month }}">
-    <div class="work-panel">
-        <div class="work-panel__header">
-            <div><h2>{{ period_label }}</h2><p>Doktor bazlı hesap ve bakiye özeti</p></div>
-            <div class="d-flex align-items-center justify-content-end gap-2">
-                {% if view == 'month' %}<span class="small text-muted" id="makbuz-selected-count">0 doktor seçildi</span>{% else %}<span class="small text-muted">Gönderim için ay görünümünü seçin.</span>{% endif %}
-                <button type="submit" class="btn btn-outline-secondary btn-sm" id="bulk-send-button" data-confirm="Seçili doktor hesap özetleri WhatsApp üzerinden gönderilsin mi?" disabled>
-                    <i class="bi bi-whatsapp me-1" aria-hidden="true"></i> WhatsApp’tan gönder
-                </button>
-            </div>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th class="col-w-checkbox text-center" style="width: 30px;">
-                                <input type="checkbox" class="form-check-input" {% if view != 'month' %}disabled{% endif %} id="select-all-parties" title="Tümünü seç" aria-label="Tüm doktorları seç">
-                            </th>
-                            <th class="text-start" style="min-width: 140px;">Doktor</th>
-                            <th class="text-center">İş Emri</th>
-                            <th class="text-end">Dönem toplamı</th>
-                            <th class="text-end">Devreden</th>
-                            <th class="text-end">Tahsilat</th>
-                            <th class="text-end">Açık bakiye</th>
-                            <th class="text-end">Detay</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for d in doctors %}
-                        {% set m = d.makbuz %}
-                        <tr>
-                            <td class="col-w-checkbox text-center">
-                                <input type="checkbox" class="form-check-input" {% if view != 'month' %}disabled{% endif %} name="party_ids" value="{{ d.party_id }}" aria-label="{{ d.party.display_name if d.party else 'Doktor' }} seç">
-                            </td>
-                            <td class="text-start">
-                                <div class="d-flex align-items-center">
-                                    <div>
-                                        <a href="{{ (url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) if view == 'month' else url_for('parties.detail_party', party_id=d.party_id)) }}" class="fw-bold text-decoration-none text-nowrap">{{ d.party.name if d.party else '-' }}</a>
-                                        {% if d.party and d.party.phone %}<br><small class="text-muted text-nowrap"><i class="bi bi-telephone me-1"></i>{{ d.party.phone|phone_display }}</small>{% endif %}
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="text-center">
-                                <a href="{{ d.work_orders_url }}" class="count-pill" title="İş emirlerini görüntüle">
-                                    <i class="bi bi-clipboard2-check" aria-hidden="true"></i>{{ d.count }} iş
-                                </a>
-                            </td>
-                            <td class="text-end num-cell"><strong>{{ (d.grand_total)|tl }}</strong><small class="record-meta">Net {{ (d.subtotal)|tl }} · KDV {{ (d.vat_amount)|tl }}</small></td>
-                            <td class="text-end num-cell">{{ (d.carried_over_balance)|tl }}</td>
-                            <td class="text-end num-cell">{{ (d.collected_amount)|tl }}</td>
-                            <td class="text-end num-cell fw-semibold">{{ (d.total_due)|tl }}</td>
-                            <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) if view == 'month' else url_for('parties.detail_party', party_id=d.party_id) }}">Detay</a></td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="8">
-                                <div class="empty-state-card">
-                                    <div class="empty-state-icon"><i class="bi bi-receipt-cutoff"></i></div>
-                                    <h5>Bu Dönem İçin Kayıt Bulunmuyor</h5>
-                                    <p>Seçilen dönemde iş emri veya hesap özeti kaydı yok.</p>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                    {% if doctors %}
-                    <tfoot class="table-light">
-                        <tr>
-                            <td></td>
-                            <td class="fw-bold text-start">TOPLAM</td>
-                            <td class="text-center fw-bold">{{ grand_total_count }}</td>
-                            <td class="text-end fw-semibold">{{ (grand_total_price)|tl }}<small class="record-meta">Net {{ (all_doctors|sum(attribute='subtotal'))|tl }} · KDV {{ (all_doctors|sum(attribute='vat_amount'))|tl }}</small></td>
-                            <td class="text-end">{{ (all_doctors|sum(attribute='carried_over_balance'))|tl }}</td>
-                            <td class="text-end">{{ (all_doctors|sum(attribute='collected_amount'))|tl }}</td>
-                            <td class="text-end fw-semibold">{{ (all_doctors|sum(attribute='total_due'))|tl }}</td>
-                            <td></td>
-                        </tr>
-                    </tfoot>
-                    {% endif %}
-                </table>
-            </div>
-        </div>
-    </div>
-</form>
-
-<p class="list-note">{{ total_doctors }} doktor · Dönem toplamına KDV dahildir. Fatura listesi, muhasebe aktarımı içindir; resmi fatura düzenlemez.</p>
+{% from 'components/data_table.html' import data_table with context %}
+<form id="statements-bulk" method="POST" action="{{ url_for('makbuzlar.bulk_send_makbuzlar') }}" data-bulk-label="WhatsApp’tan gönder" data-confirm="Seçili doktor hesap özetleri WhatsApp üzerinden gönderilsin mi?"><input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}"></form>
+{% if view != 'month' %}<p class="list-note">Gönderim için ay görünümünü seçin.</p>{% endif %}
+{% set columns = [{'key':'doctor','label':'Doktor','sort':'doktor','required':true}, {'key':'count','label':'İş emri','sort':'is'}, {'key':'total','label':'Dönem toplamı','sort':'tutar','align':'end'}, {'key':'carry','label':'Devreden','sort':'devreden','align':'end'}, {'key':'paid','label':'Ödenen','sort':'odenen','align':'end'}, {'key':'balance','label':'Açık bakiye','sort':'bakiye','align':'end'}, {'key':'actions','label':'Detay'}] %}
+{% call(d, column) data_table('statements', columns, doctors, period_label ~ ' hesap özetleri', 'statements-bulk', selection_key='party_id', selection_name='party_ids', selection_enabled=view == 'month', select_all_id='select-all-parties', bulk_button_id='bulk-send-button') %}
+{% if column == 'doctor' %}<a href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) if view == 'month' else url_for('parties.detail_party', party_id=d.party_id) }}" class="record-name">{{ d.party.display_name }}</a><small class="record-meta">{{ d.party.phone|phone_display if d.party.phone else 'Telefon yok' }}</small>
+{% elif column == 'count' %}<a class="count-pill" href="{{ d.work_orders_url }}">{{ d.count }} iş</a>
+{% elif column == 'total' %}<strong>{{ d.grand_total|tl }}</strong><small class="record-meta">Net {{ d.subtotal|tl }} · KDV {{ d.vat_amount|tl }}</small>
+{% elif column == 'carry' %}{{ d.carried_over_balance|tl }}
+{% elif column == 'paid' %}{{ d.collected_amount|tl }}
+{% elif column == 'balance' %}<strong>{{ d.total_due|tl }}</strong>
+{% elif column == 'actions' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('makbuzlar.detail_makbuz', party_id=d.party_id, year=year, month=month) if view == 'month' else url_for('parties.detail_party', party_id=d.party_id) }}">Detay</a>{% endif %}
+{% endcall %}
 {% include "components/list_pagination.html" %}
-
-<script>
-(function () {
-    var selectAll = document.getElementById("select-all-parties");
-    if (!selectAll) return;
-    var boxes = function () {
-        return document.querySelectorAll('input[name="party_ids"]');
-    };
-    var updateSelection = function () {
-        var all = Array.prototype.slice.call(boxes()).filter(function (box) { return !box.disabled; });
-        var selected = all.filter(function (box) { return box.checked; });
-        var count = document.getElementById("makbuz-selected-count");
-        var sendButton = document.getElementById("bulk-send-button");
-        if (count) count.textContent = selected.length + " doktor seçildi";
-        if (sendButton) sendButton.disabled = selected.length === 0;
-        selectAll.checked = all.length > 0 && selected.length === all.length;
-        selectAll.indeterminate = selected.length > 0 && selected.length < all.length;
-    };
-    selectAll.addEventListener("change", function () {
-        boxes().forEach(function (box) { box.checked = selectAll.checked; });
-        updateSelection();
-    });
-    document.addEventListener("change", function (event) {
-        if (event.target.name !== "party_ids") return;
-        updateSelection();
-    });
-    updateSelection();
-})();
-</script>
 
 {% if sending %}
 <script>

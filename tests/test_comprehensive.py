@@ -632,7 +632,7 @@ def test_reports_use_payments_for_collections_without_double_counting(client, ap
 
     report = client.get("/reports/").get_data(as_text=True)
     assert "Tahsil edilen" in report
-    assert "<h1>Raporlar</h1>" in report
+    assert '<h1 class="page-title">Raporlar</h1>' in report
     assert re.search(r"Tahsil edilen</span>.*?<strong>₺0,00</strong>", report, re.S)
     assert re.search(r"Açık bakiye</span>.*?<strong>₺2.000,00</strong>", report, re.S)
 
@@ -884,9 +884,9 @@ def test_work_order_ledger_filters_by_day_and_month(client, app):
     ).get_data(as_text=True)
     assert "Önceki Ay Hastası" in month_html
     assert "Bugünkü Hasta" not in month_html
-    previous_row = month_html.split("Önceki Ay Hastası", 1)[1].split("</li>", 1)[0]
+    previous_row = month_html.split("Önceki Ay Hastası", 1)[1].split("</tr>", 1)[0]
     # Ekstrası olmayan iş emrinde boş "Ekstra -" satırı ya da "None" görünmez.
-    assert "wo-chip" in previous_row
+    assert "table-item-line" in previous_row
     assert ">-<" not in previous_row
     assert "None" not in previous_row
 

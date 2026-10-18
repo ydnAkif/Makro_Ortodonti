@@ -3,10 +3,10 @@
 
 {% block content %}
 {% from "components/stats.html" import stat %}
-<header class="workspace-header">
+<header class="page-head">
     <div>
-        <h1>Raporlar</h1>
-        <p>Doktor bazlı iş emirleri, devreden borçlar, KDV özeti, tahsilat ve açık alacak takibi.</p>
+        <h1 class="page-title">Raporlar</h1>
+        <p class="page-lede">Doktor bazlı iş emirleri, devreden borçlar, KDV özeti, tahsilat ve açık alacak takibi.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ url_for('reports.export_xlsx', period=selected_period, start_date=start_date.isoformat(), end_date=end_date.isoformat()) }}" class="btn btn-outline-success btn-sm">
@@ -46,17 +46,17 @@
 
 {# ——— Sekmeli İçerik ——— #}
 <ul class="nav nav-tabs mb-4" id="reportTabs" role="tablist">
-    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button">Genel Bakış</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-doctors" type="button">Doktorlar</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-daily" type="button">Günlük</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-aging" type="button">Devreden & Açık Borçlar</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-vat" type="button">KDV Özeti</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link active" id="tab-overview-label" role="tab" aria-controls="tab-overview" aria-selected="true" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button">Genel Bakış</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="tab-doctors-label" role="tab" aria-controls="tab-doctors" aria-selected="false" data-bs-toggle="tab" data-bs-target="#tab-doctors" type="button">Doktorlar</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="tab-daily-label" role="tab" aria-controls="tab-daily" aria-selected="false" data-bs-toggle="tab" data-bs-target="#tab-daily" type="button">Günlük</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="tab-aging-label" role="tab" aria-controls="tab-aging" aria-selected="false" data-bs-toggle="tab" data-bs-target="#tab-aging" type="button">Devreden & Açık Borçlar</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" id="tab-vat-label" role="tab" aria-controls="tab-vat" aria-selected="false" data-bs-toggle="tab" data-bs-target="#tab-vat" type="button">KDV Özeti</button></li>
 </ul>
 
 <div class="tab-content">
 
 {# ——— Genel Bakış Sekmesi ——— #}
-<div class="tab-pane fade show active" id="tab-overview">
+<div class="tab-pane fade show active" id="tab-overview" role="tabpanel" aria-labelledby="tab-overview-label">
 
     {# Trend #}
     <section class="work-panel mb-4" aria-labelledby="trend-title">
@@ -64,7 +64,7 @@
             <div><h2 id="trend-title">Aylık / Haftalık Trend</h2><p>{{ start_date.strftime('%d.%m.%Y') }} – {{ end_date.strftime('%d.%m.%Y') }}</p></div>
             <div class="report-legend"><span><i class="issued"></i>İş tutarı</span><span><i class="collected"></i>Tahsilat</span></div>
         </div>
-        <div class="card-body">
+        <div class="panel-body">
             {% if trend_rows %}
             <div class="trend-chart-wrap">
                 <canvas id="trend-chart" role="img" aria-label="İş tutarı ve tahsilat trend grafiği"></canvas>
@@ -97,7 +97,7 @@
         <div class="col-xl-5">
             <section class="work-panel h-100" aria-labelledby="category-title">
                 <div class="work-panel__header"><div><h2 id="category-title">Kategori dağılımı</h2><p>Toplam tutara göre (₺)</p></div></div>
-                <div class="card-body">
+                <div class="panel-body">
                     {% for stat in category_stats %}<div class="report-category-row"><div><span>{{ category_labels.get(stat.category, stat.category) }}</span><strong>{{ (stat.amount_try)|tl }}</strong></div><div class="progress"><span style="width: {{ (stat.amount_try / max_category * 100)|round(1) }}%"></span></div><small>{{ stat.count }} kalem</small></div>
                     {% else %}<div class="empty-state">Kategori verisi yok.</div>{% endfor %}
                 </div>
@@ -107,7 +107,7 @@
 </div>
 
 {# ——— Doktorlar Sekmesi ——— #}
-<div class="tab-pane fade" id="tab-doctors">
+<div class="tab-pane fade" id="tab-doctors" role="tabpanel" aria-labelledby="tab-doctors-label">
     <section class="work-panel mb-4" aria-labelledby="doctor-summary-title">
         <div class="work-panel__header">
             <div><h2 id="doctor-summary-title">Doktor Bazlı Özet</h2><p>{{ doctor_summaries|length }} doktor — dönem içi toplam iş emri ve aylık hesap özeti</p></div>
@@ -145,7 +145,7 @@
 </div>
 
 {# ——— Günlük Sekmesi ——— #}
-<div class="tab-pane fade" id="tab-daily">
+<div class="tab-pane fade" id="tab-daily" role="tabpanel" aria-labelledby="tab-daily-label">
     <section class="work-panel mb-4" aria-labelledby="daily-title">
         <div class="work-panel__header">
             <div><h2 id="daily-title">Günlük Hareket Dökümü</h2><p>{{ start_date.strftime('%d.%m.%Y') }} – {{ end_date.strftime('%d.%m.%Y') }}</p></div>
@@ -184,12 +184,12 @@
 </div>
 
 {# ——— Alacak Yaşlandırma Sekmesi ——— #}
-<div class="tab-pane fade" id="tab-aging">
+<div class="tab-pane fade" id="tab-aging" role="tabpanel" aria-labelledby="tab-aging-label">
     <div class="row g-4">
         <div class="col-lg-7">
             <section class="work-panel h-100" aria-labelledby="aging-title">
                 <div class="work-panel__header"><div><h2 id="aging-title">Devreden & Vadesi Geçen Borçlar</h2><p>Toplam açık bakiye: {{ (aging|map(attribute='amount')|sum)|tl }}</p></div></div>
-                <div class="card-body">
+                <div class="panel-body">
                     {% for row in aging %}
                     <div class="aging-row">
                         <div><span>{{ row.label }}</span><small>{{ row.count }} özet</small></div>
@@ -203,7 +203,7 @@
         <div class="col-lg-5">
             <section class="work-panel h-100" aria-labelledby="rate-title">
                 <div class="work-panel__header"><div><h2 id="rate-title">Kur Bilgisi</h2><p>{% if current_rate %}Son kur: ₺{{ (current_rate.eur_to_try)|num(4) }} ({{ current_rate.rate_date.strftime('%d.%m.%Y') }}){% else %}Kur bulunamadı{% endif %}</p></div></div>
-                <div class="card-body">
+                <div class="panel-body">
                     <div class="status-count-row"><span>Toplam aylık özet</span><strong>{{ aging|map(attribute='count')|sum }}</strong></div>
                     <div class="status-count-row"><span>Toplam açık</span><strong>{{ (aging|map(attribute='amount')|sum)|tl }}</strong></div>
                 </div>
@@ -213,7 +213,7 @@
 </div>
 
 {# ——— KDV Özeti Sekmesi ——— #}
-<div class="tab-pane fade" id="tab-vat">
+<div class="tab-pane fade" id="tab-vat" role="tabpanel" aria-labelledby="tab-vat-label">
     <section class="work-panel mb-4" aria-labelledby="vat-title">
         <div class="work-panel__header">
             <div><h2 id="vat-title">KDV Özeti</h2><p>Dönem içindeki aylık hesap özetlerine göre KDV kırılımı</p></div>

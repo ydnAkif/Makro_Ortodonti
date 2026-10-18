@@ -88,7 +88,7 @@
             <h2 id="statement-actions-title">Gönderim ve tahsilat</h2>
             <p>Bilgilendirme belgesidir; resmi fatura veya makbuz değildir.</p>
         </div>
-        <div class="workspace-actions">
+        <div class="page-actions">
             <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF önizle</a>
             <a href="{{ url_for('makbuzlar.pdf_makbuz', makbuz_id=makbuz.id, download=1) }}" class="btn btn-outline-secondary btn-sm" aria-label="PDF indir"><i class="bi bi-download" aria-hidden="true"></i></a>
             <form method="POST" action="{{ url_for('makbuzlar.send_makbuz_email_route', makbuz_id=makbuz.id) }}" data-confirm="Aylık hesap özeti PDF'i doktorun e-posta adresine gönderilsin mi?">
