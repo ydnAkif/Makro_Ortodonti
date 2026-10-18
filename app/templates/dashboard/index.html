@@ -18,14 +18,14 @@
 
 <section class="daily-agenda" aria-labelledby="daily-title">
   <div class="section-heading"><div><span class="page-eyebrow">Günün odağı</span><h2 id="daily-title">Bugün yapılacaklar</h2></div></div>
-  {% if pending_send_count or overdue_count or missing_count %}
+  {% if pending_send_count or overdue_count %}
   <div class="agenda-grid">
     {% if pending_send_count %}<a class="agenda-card is-warn" href="{{ url_for('makbuzlar.month_close', year=prev_period[0], month=prev_period[1]) }}"><i class="bi bi-send" aria-hidden="true"></i><strong>{{ pending_send_count }}</strong><span>Gönderilmemiş özet</span><small>{{ months_tr[prev_period[1]] }} kapanışını aç →</small></a>{% endif %}
     {% if overdue_count %}<a class="agenda-card is-warn" href="{{ url_for('reports.cashflow') }}#debtors"><i class="bi bi-hourglass-split" aria-hidden="true"></i><strong>{{ overdue_count }}</strong><span>60 günü aşan borç</span><small>Tahsilatı planla →</small></a>{% endif %}
-    {% if missing_count %}<a class="agenda-card" href="{{ url_for('parties.list_parties', eksik=1) }}"><i class="bi bi-person-exclamation" aria-hidden="true"></i><strong>{{ missing_count }}</strong><span>Eksik doktor bilgisi</span><small>Bilgileri tamamla →</small></a>{% endif %}
   </div>
-  {% else %}<p class="agenda-clear"><i class="bi bi-check2-circle" aria-hidden="true"></i>Gönderilmemiş özet, 60 günü aşan borç veya eksik doktor bilgisi yok.</p>{% endif %}
-  <div class="system-health" aria-label="Bağlantı ve yedek durumu">
+  {% elif not missing_count %}<p class="agenda-clear"><i class="bi bi-check2-circle" aria-hidden="true"></i>Gönderilmemiş özet, 60 günü aşan borç veya eksik doktor bilgisi yok.</p>{% endif %}
+  <div class="system-health" aria-label="Doktor bilgisi, bağlantı ve yedek durumu">
+    {% if missing_count %}<a class="system-health__item" href="{{ url_for('parties.list_parties', eksik=1) }}"><i class="bi bi-person-exclamation" aria-hidden="true"></i>{{ missing_count }} eksik doktor bilgisi · Tamamla →</a>{% endif %}
     <a {% if whatsapp_state != 'connected' %}id="wa-connect-banner"{% endif %} href="{{ url_for('whatsapp.index') }}" class="system-health__item{% if whatsapp_state != 'connected' %} is-warn{% endif %}"><i class="bi bi-whatsapp" aria-hidden="true"></i>WhatsApp {{ 'bağlı' if whatsapp_state == 'connected' else ('bağlanıyor' if whatsapp_state == 'connecting' else 'bağlı değil') }}</a>
     <span class="system-health__item{% if backup_stale %} is-warn{% endif %}"><i class="bi bi-shield-check" aria-hidden="true"></i>Son yedek: {{ last_backup.strftime('%d.%m.%Y %H:%M') if last_backup else 'Henüz yok' }}{% if backup_stale %} · Güncel yedek gerekli{% endif %}</span>
     {% if has_permission(current_user, 'settings.manage') %}<form method="POST" action="{{ url_for('settings.create_backup') }}"><button class="text-link" type="submit">Şimdi yedek al →</button></form>{% endif %}
