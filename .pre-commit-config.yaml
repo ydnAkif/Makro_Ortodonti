@@ -6,7 +6,7 @@ default_language_version:
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Keep in sync with ruff== in requirements-dev.txt (Dependabot bumps both).
-    rev: v0.17.0
+    rev: v0.17.3
     hooks:
       - id: ruff
         args: [--fix]
